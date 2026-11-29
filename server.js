@@ -165,8 +165,8 @@ function ttlCache(key, ttlMs, fn) {
 //  y vuelve completa cuando renueva. (Los mismos números están en dashboard.html → PLAN_LIMITS)
 // ══════════════════════════════════════════
 const PLAN_LIMITS = {
-  free: { music_queue: 10, music_per_user: 1, music_max_min: 6, media_alerts: 5, ab_variations: 2, upload_bytes: 10 * 1024 * 1024, storage_bytes: 100 * 1024 * 1024, commands: 15, goals: 1 },
-  pro:  { music_queue: 50, music_per_user: 10, music_max_min: 180, media_alerts: 20, ab_variations: 5, upload_bytes: 15 * 1024 * 1024, storage_bytes: 1024 * 1024 * 1024, commands: 50, goals: 3 },
+  free: { music_queue: 10, music_per_user: 1, music_max_min: 6, media_alerts: 5, ab_variations: 2, upload_bytes: 10 * 1024 * 1024, storage_bytes: 100 * 1024 * 1024, commands: 15, goals: 1, scenes: 1 },
+  pro:  { music_queue: 50, music_per_user: 10, music_max_min: 180, media_alerts: 20, ab_variations: 5, upload_bytes: 15 * 1024 * 1024, storage_bytes: 1024 * 1024 * 1024, commands: 50, goals: 3, scenes: 3 },
 };
 const AB_FREE_STYLES = ['tarjeta', 'neon', 'limpio', 'telarana'];
 const TICKER_FREE_STYLES = ['rotar', 'barra'];
@@ -2129,6 +2129,77 @@ app.post('/api/alert-history/replay', requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/overlay/ultimos/:username', (req, res) => res.sendFile(path.join(__dirname, 'ticker-overlay.html')));
+
+// ══════════════════════════════════════════
+//  ESCENAS: todos los overlays en UN solo link de OBS. El streamer acomoda cada uno en una pantalla de 1920x1080
+//  desde el dashboard. Los links sueltos de siempre siguen funcionando igual.
+//  streamers.overlay_scenes = [{ id, name, items:[{ id, type, src, x, y, w, h, zoom, vol, on }] }]
+//  Plan gratis: 1 escena · Pro: 3 (si un Pro vence, se guardan todas pero solo carga la primera)
+// ══════════════════════════════════════════
+const SCENE_TYPES = ['alerts', 'spotify', 'youtube', 'goal', 'ultimos', 'shoutout', 'subathon', 'counter', 'sorteo'];
+const SCENE_MAX_ITEMS = 20;
+const sceneId = (v) => String(v || '').replace(/[^a-z0-9]/gi, '').slice(0, 12);
+const sceneNum = (v, min, max, def) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.min(max, Math.max(min, n))) : def; };
+function cleanScenes(input, username) {
+  const user = String(username || '').toLowerCase();
+  const srcRe = new RegExp(`^/overlay/(${SCENE_TYPES.join('|')})/${user}(\\?[A-Za-z0-9_\\-.,%=&]*)?$`);
+  return (Array.isArray(input) ? input : []).slice(0, 10).map((sc, i) => ({
+    id: sceneId(sc?.id) || ('e' + Date.now().toString(36) + i),
+    name: String(sc?.name || 'Escena').replace(/[<>]/g, '').trim().slice(0, 30) || 'Escena',
+    items: (Array.isArray(sc?.items) ? sc.items : []).slice(0, SCENE_MAX_ITEMS).map((it, j) => {
+      const src = String(it?.src || '');
+      const m = src.match(srcRe);
+      if (!m) return null;
+      return {
+        id: sceneId(it.id) || ('i' + j), type: m[1], src,
+        x: sceneNum(it.x, -1920, 3840, 0), y: sceneNum(it.y, -1080, 2160, 0),
+        w: sceneNum(it.w, 40, 3840, 400), h: sceneNum(it.h, 30, 2160, 200),
+        zoom: sceneNum(it.zoom, 20, 300, 100), vol: sceneNum(it.vol, 0, 100, 100), on: it.on !== false,
+        label: String(it.label || '').replace(/[<>"]/g, '').slice(0, 40),
+      };
+    }).filter(Boolean),
+  }));
+}
+app.get('/api/scenes', requireAuth, async (req, res) => {
+  try {
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'twitch_username,plan,plan_expires_at,overlay_scenes');
+    res.json({ scenes: Array.isArray(s?.overlay_scenes) ? s.overlay_scenes : [], max: limitsFor(effectivePlan(s)).scenes, username: s?.twitch_username });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/scenes', requireAuth, async (req, res) => {
+  try {
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'twitch_username,plan,plan_expires_at,overlay_scenes');
+    if (!s) return res.status(404).json({ error: 'Streamer no encontrado' });
+    const scenes = cleanScenes(req.body?.scenes, s.twitch_username);
+    const max = limitsFor(effectivePlan(s)).scenes;
+    const before = Array.isArray(s.overlay_scenes) ? s.overlay_scenes.length : 0;
+    // Un plan gratis no puede crear más escenas (pero no pierde las que ya tenía de cuando era Pro)
+    if (scenes.length > max && scenes.length > before) return res.status(403).json({ error: `Tu plan permite ${max} escena${max > 1 ? 's' : ''}. Con Pro puedes tener hasta ${PLAN_LIMITS.pro.scenes}.` });
+    await sbUpdate('streamers', { overlay_scenes: scenes }, { twitch_id: req.session.user.id });
+    _ttlCache.delete('scenes:' + String(s.twitch_username).toLowerCase());
+    res.json({ success: true, scenes });
+  } catch (e) { res.status(500).json({ error: /overlay_scenes/.test(e.message) ? 'Falta correr el SQL de escenas en Supabase' : e.message }); }
+});
+// Lo que carga el overlay de escena (público, como los demás overlays)
+app.get('/api/scene/:username', async (req, res) => {
+  try {
+    const u = String(req.params.username || '').toLowerCase();
+    if (!/^[a-z0-9_]{3,25}$/.test(u)) return res.status(404).json({ items: [] });
+    const all = await ttlCache('scenes:' + u, 5000, async () => {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${u}&select=overlay_scenes,plan,plan_expires_at&limit=1`, { headers: sbHeaders });
+      const row = (await r.json())?.[0];
+      return { scenes: Array.isArray(row?.overlay_scenes) ? row.overlay_scenes : [], max: limitsFor(effectivePlan(row)).scenes };
+    });
+    const usable = all.scenes.slice(0, all.max);
+    const want = sceneId(req.query.s);
+    const sc = (want && usable.find(x => x.id === want)) || usable[0];
+    res.set('Cache-Control', 'no-store');
+    if (!sc) return res.json({ items: [], missing: true });
+    res.json({ id: sc.id, name: sc.name, items: sc.items.filter(i => i.on), locked: !!want && !usable.some(x => x.id === want) });
+  } catch (e) { res.json({ items: [] }); }
+});
+app.get('/overlay/escena/:username', (req, res) => res.sendFile(path.join(__dirname, 'escena.html')));
+
 
 // Marca "SilklyBot" en los overlays del plan gratis (brand.js la pone; Pro no la lleva)
 app.get('/api/brand/:username', async (req, res) => {
