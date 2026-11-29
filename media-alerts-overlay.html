@@ -288,7 +288,9 @@ function showVoice(v) {
 }
 
 const sbBrand = document.getElementById('sbBrand');
-function brand(a) { sbBrand.classList.toggle('on', !!(a && a.brand)); }
+let inScene = false;
+try { inScene = window.parent !== window && /^\/overlay\/escena\//.test(window.parent.location.pathname); } catch (e) {}
+function brand(a) { sbBrand.classList.toggle('on', !inScene && !!(a && a.brand)); } // en una escena la marquita va una sola vez
 function showTip(t) {
   brand(t);
   const money = (SYM[t.currency] || '') + Number(t.amount || 0).toFixed(2) + ' ' + String(t.currency || '');
