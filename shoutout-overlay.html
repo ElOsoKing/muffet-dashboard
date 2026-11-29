@@ -654,6 +654,11 @@ async function handleSo(targetUser) {
   } catch(e) { console.error('[!so]', e); }
 }
 
+// Prueba desde el editor de escenas (misma página de SilklyBot)
+window.addEventListener('message', (e) => {
+  if (e.origin === location.origin && e.data?.type === 'silkly-so-test' && e.data.user) handleSo(String(e.data.user).toLowerCase());
+});
+
 // IRC WebSocket — usa el comando configurado
 function connectIRC() {
   const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
