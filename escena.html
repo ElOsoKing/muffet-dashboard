@@ -73,6 +73,18 @@ window.addEventListener('message', (e) => {
   last = JSON.stringify(items);
   render(items);
 });
+// "Ver ejemplo" y "Probar clip" desde el editor
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin) return;
+  const m = e.data || {}, el = els[m.id];
+  if (!el) return;
+  if (m.type === 'silkly-scene-demo' && m.src) {
+    el.fr.src = m.src + (m.src.includes('?') ? '&' : '?') + 'escena=1';
+    clearTimeout(el.demoT);
+    el.demoT = setTimeout(() => { el.fr.src = el.src + (el.src.includes('?') ? '&' : '?') + 'escena=1'; }, 10000);
+  }
+  if (m.type === 'silkly-so-test') { try { el.fr.contentWindow.postMessage({ type: 'silkly-so-test', user: m.user }, location.origin); } catch (x) {} }
+});
 async function load() {
   if (Date.now() - liveAt < 20000) return; // el editor está mandando los cambios en vivo
   try {
