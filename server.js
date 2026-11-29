@@ -2199,6 +2199,29 @@ app.get('/api/scene/:username', async (req, res) => {
   } catch (e) { res.json({ items: [] }); }
 });
 app.get('/overlay/escena/:username', (req, res) => res.sendFile(path.join(__dirname, 'escena.html')));
+// Botón "Probar" del editor de escenas: lanza una alerta o una nota de voz de ejemplo (sale en OBS también, como las otras pruebas)
+let _vozPrueba = null;
+app.get('/api/voz-prueba.mp3', async (req, res) => {
+  try {
+    if (!_vozPrueba) _vozPrueba = (await makeTTS('¡Hola! Esta es una nota de voz de prueba de SilklyBot.', null, 'es', { premium: false })).audio;
+    res.set({ 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=86400' });
+    res.send(_vozPrueba);
+  } catch (e) { res.status(500).end(); }
+});
+app.post('/api/scenes/test', requireAuth, async (req, res) => {
+  try {
+    const channel = String(req.session.user.username || '').toLowerCase();
+    const what = String(req.body?.what || '');
+    if (what === 'voice') {
+      const sent = pushMediaAlert(channel, { type: 'voice', url: '/api/voz-prueba.mp3', name: 'SilklyBot', text: '¡Hola! Esta es una nota de voz de prueba de SilklyBot.', kind: 'tts', volume: 90, brand: false });
+      return res.json({ success: true, sent: !!sent });
+    }
+    if (!['follow', 'sub', 'tip', 'raid'].includes(what) || !ALERT_EVENTS.includes(what)) return res.status(400).json({ error: 'Prueba inválida' });
+    _ttlCache.delete('alertbox:' + channel);
+    const sent = await sendBoxAlert(channel, { event: what, ...AB_SAMPLES[what] }, { force: true });
+    res.json({ success: true, sent: !!sent });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 
 
 // Marca "SilklyBot" en los overlays del plan gratis (brand.js la pone; Pro no la lleva)
