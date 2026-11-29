@@ -1660,6 +1660,49 @@ async function initMediaAlertsSection() {
 
 
 // ── Escena: todos los overlays en un solo link ──
+// ── Probar desde el editor ──
+async function scTest(what) {
+  try {
+    const r = await fetch('/api/scenes/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ what }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { showToast(d.error || 'No se pudo probar', 'error'); return; }
+    showToast(d.sent === false ? 'No hay ningún overlay de alertas abierto' : '▶ Prueba enviada (sale en OBS también)');
+  } catch (e) { showToast('Error de conexión', 'error'); }
+}
+function scFrameMsg(msg) { try { document.getElementById('scLiveFrame').contentWindow.postMessage(msg, location.origin); } catch (e) {} }
+function scDemo(id) {
+  const it = scScene().items.find(x => x.id === id); if (!it) return;
+  if (!document.getElementById('scLive').checked) { document.getElementById('scLive').checked = true; scRenderLive(); }
+  if (it.type === 'shoutout') { scFrameMsg({ type: 'silkly-so-test', id, user: scUser() }); showToast('▶ Probando el clip aquí en el editor'); return; }
+  let src = it.src;
+  if (it.type === 'goal' || it.type === 'ultimos') src += (src.includes('?') ? '&' : '?') + 'preview=1';
+  if (it.type === 'spotify') { const c = streamerData.spotify_config || {}; src += `?demo=${encodeURIComponent(c.theme || 'classic')}${c.layout ? '&layout=' + c.layout : ''}${c.cover ? '&cover=' + c.cover : ''}`; }
+  scFrameMsg({ type: 'silkly-scene-demo', id, src });
+  showToast('👀 Ejemplo por 10 segundos aquí en el editor');
+}
+// ── Plantillas ──
+const SC_TEMPLATES = {
+  juego:  { label: '🎮 Para juegos', items: [['alerts', 480, 60, 960, 540], ['ultimos', 20, 20, 660, 150], ['goal', 1260, 20, 640, 130], ['spotify', 20, 880, 420, 180], ['shoutout', 1260, 690, 640, 360]] },
+  charla: { label: '💬 Charlando', items: [['alerts', 360, 120, 1200, 675], ['goal', 20, 20, 640, 130], ['ultimos', 1240, 20, 660, 150], ['spotify', 1480, 880, 420, 180], ['shoutout', 30, 640, 720, 405]] },
+  pausa:  { label: '☕ Pausa / empezando', items: [['alerts', 480, 160, 960, 540], ['goal', 640, 40, 640, 130], ['ultimos', 630, 720, 660, 150], ['spotify', 760, 880, 420, 180]] },
+};
+async function scTemplate(key) {
+  const t = SC_TEMPLATES[key], sc = scScene(); if (!t) return;
+  if (sc.items.length && !confirm('Esto reemplaza lo que tiene esta escena. ¿Seguir?')) return;
+  const goals = (typeof goalList === 'function' ? goalList() : []) || [];
+  const items = [];
+  for (const [type, x, y, w, h] of t.items) {
+    let opt = null, label = SC_TYPES[type].label;
+    if (type === 'goal') { if (!goals.length) continue; opt = goals[0].id; label = `🎯 ${goals[0].title || goals[0].name || 'Meta'}`; }
+    items.push({ id: scNewId('i'), type, src: await scSrcFor(type, opt), x, y, w, h, zoom: 100, vol: 100, on: true, label });
+  }
+  sc.items = items; scSel = null; scRenderBoxes(); scRenderList(); scSave(true);
+  showToast(`${t.label} lista ✓ Muévela a tu gusto`);
+}
+function scTemplateButtons() {
+  return Object.entries(SC_TEMPLATES).map(([k, t]) => `<button class="btn btn-secondary" style="padding:6px 11px;font-size:12px;" onclick="scTemplate('${k}')">${t.label}</button>`).join('');
+}
+
 const SC_TYPES = {
   alerts:   { label: '🔔 Alertas y notas de voz', box: [480, 140, 960, 540], vol: true, color: '255,111,181' },
   spotify:  { label: '🎵 Spotify', box: [20, 860, 400, 200], color: '30,215,96' },
@@ -1734,12 +1777,18 @@ function scRenderBar() {
   const el = document.getElementById('scBar'); if (!el) return;
   const add = `<select class="form-input" style="width:auto;margin-left:auto;padding:7px 10px;font-size:12px;" onchange="scAddFromSelect(this)"><option value="">➕ Agregar overlay…</option>${scAddOptions().map((o, i) => `<option value="${i}">${scEsc(o.label)}${o.lock ? ' (PRO)' : ''}</option>`).join('')}</select>`;
   const it = scSel && scScene().items.find(x => x.id === scSel);
-  if (!it) { el.innerHTML = `<span style="font-size:12px;color:var(--text-dim);">👆 Toca una caja para editarla aquí mismo</span>${add}`; return; }
+  if (!it) {
+    el.innerHTML = scScene().items.length ? `<span style="font-size:12px;color:var(--text-dim);">👆 Toca una caja para editarla aquí mismo</span>${add}`
+      : `<span style="font-size:12px;color:var(--text-dim);">✨ Empieza con una plantilla:</span>${scTemplateButtons()}${add}`;
+    return;
+  }
   const T = SC_TYPES[it.type] || {}, btn = 'class="btn btn-secondary" style="padding:5px 9px;font-size:12px;"';
   el.innerHTML = `<b style="font-size:13px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${scEsc(it.label || T.label)}</b>
     <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" ${it.on ? 'checked' : ''} onchange="scSet('${it.id}','on',this.checked)"> Mostrar</label>
     ${T.vol ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;">🔊 <input type="range" min="0" max="100" step="5" value="${it.vol}" style="width:110px;" oninput="this.nextElementSibling.textContent=this.value+'%';scLiveSet('${it.id}','vol',+this.value)" onchange="scSet('${it.id}','vol',+this.value)"><span style="min-width:34px;">${it.vol}%</span></label>` : ''}
     ${T.full ? '' : `<label style="display:flex;align-items:center;gap:6px;font-size:12px;" title="Tamaño del contenido">🔍 <input type="range" min="40" max="200" step="10" value="${it.zoom}" style="width:110px;" oninput="this.nextElementSibling.textContent=this.value+'%';scLiveSet('${it.id}','zoom',+this.value)" onchange="scSet('${it.id}','zoom',+this.value)"><span style="min-width:38px;">${it.zoom}%</span></label>`}
+    ${it.type === 'alerts' ? `<select class="form-input" style="width:auto;padding:6px 9px;font-size:12px;" onchange="if(this.value){scTest(this.value);this.value=''}"><option value="">▶ Probar…</option><option value="follow">💜 Follow</option><option value="sub">⭐ Sub</option><option value="tip">💸 Propina</option><option value="raid">🚀 Raid</option><option value="voice">🎙️ Nota de voz</option></select>` : ''}
+    ${['shoutout', 'goal', 'ultimos', 'spotify'].includes(it.type) ? `<button ${btn} onclick="scDemo('${it.id}')">${it.type === 'shoutout' ? '▶ Probar clip' : '👀 Ver ejemplo'}</button>` : ''}
     <span style="display:flex;gap:5px;"><button ${btn} title="Más adelante" onclick="scOrder('${it.id}',1)">⬆</button><button ${btn} title="Más atrás" onclick="scOrder('${it.id}',-1)">⬇</button><button ${btn} title="Quitar" onclick="scRemove('${it.id}')">🗑️</button><button ${btn} title="Listo" onclick="scSel=null;scRenderBoxes();scRenderList()">✓</button></span>
     ${add}`;
 }
@@ -1806,7 +1855,7 @@ function scUp() { if (!scDrag) return; scDrag = null; scRenderList(); scSave(); 
 function scRenderList() {
   scRenderBar();
   const sc = scScene(), el = document.getElementById('scList');
-  if (!sc.items.length) { el.innerHTML = `<div style="font-size:13px;color:var(--text-dim);text-align:center;padding:18px 6px;">Todavía no hay nada. Agrega tus overlays desde “➕ Agregar”.</div>`; return; }
+  if (!sc.items.length) { el.innerHTML = `<div style="font-size:13px;color:var(--text-dim);text-align:center;padding:18px 6px;">Todavía no hay nada. Agrega tus overlays desde “➕ Agregar” o empieza con una plantilla:<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:10px;">${scTemplateButtons()}</div></div>`; return; }
   el.innerHTML = sc.items.map((it, i) => {
     const T = SC_TYPES[it.type] || {}, sel = it.id === scSel;
     return `<div style="border:1px solid ${sel ? 'rgba(183,148,255,.6)' : 'rgba(255,255,255,.08)'};background:${sel ? 'rgba(145,71,255,.08)' : 'transparent'};border-radius:10px;padding:10px 12px;margin-bottom:8px;" onclick="if(event.target.closest('button,input'))return;scSel='${it.id}';scRenderBoxes();scRenderList();">
