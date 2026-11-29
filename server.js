@@ -2147,6 +2147,21 @@ function cleanScenes(input, username) {
     id: sceneId(sc?.id) || ('e' + Date.now().toString(36) + i),
     name: String(sc?.name || 'Escena').replace(/[<>]/g, '').trim().slice(0, 30) || 'Escena',
     items: (Array.isArray(sc?.items) ? sc.items : []).slice(0, SCENE_MAX_ITEMS).map((it, j) => {
+      const base = { id: sceneId(it?.id) || ('i' + j), x: sceneNum(it?.x, -1920, 3840, 0), y: sceneNum(it?.y, -1080, 2160, 0),
+        w: sceneNum(it?.w, 20, 3840, 400), h: sceneNum(it?.h, 20, 2160, 200), zoom: 100, vol: 100, on: it?.on !== false,
+        label: String(it?.label || '').replace(/[<>"]/g, '').slice(0, 40) };
+      // Elementos propios: imagen/logo (o video corto en bucle) y texto que va rotando
+      if (it?.type === 'image') {
+        const img = String(it.img || '');
+        if (!/^https:\/\/[^\s"'<>()]{5,500}$/.test(img)) return null;
+        return { ...base, type: 'image', src: '', img, opacity: sceneNum(it.opacity, 10, 100, 100) };
+      }
+      if (it?.type === 'text') {
+        const lines = (Array.isArray(it.lines) ? it.lines : []).map(l => String(l || '').replace(/[<>]/g, '').trim().slice(0, 140)).filter(Boolean).slice(0, 10);
+        return { ...base, type: 'text', src: '', lines: lines.length ? lines : ['💜'], every: sceneNum(it.every, 3, 120, 8),
+          size: sceneNum(it.size, 12, 200, 42), color: /^#[0-9a-f]{6}$/i.test(it.color) ? it.color : '#ffffff',
+          bg: ['none', 'dark', 'card', 'neon'].includes(it.bg) ? it.bg : 'card', align: ['left', 'center', 'right'].includes(it.align) ? it.align : 'center' };
+      }
       const src = String(it?.src || '');
       const m = src.match(srcRe);
       if (!m) return null;
@@ -2162,8 +2177,8 @@ function cleanScenes(input, username) {
 }
 app.get('/api/scenes', requireAuth, async (req, res) => {
   try {
-    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'twitch_username,plan,plan_expires_at,overlay_scenes');
-    res.json({ scenes: Array.isArray(s?.overlay_scenes) ? s.overlay_scenes : [], max: limitsFor(effectivePlan(s)).scenes, username: s?.twitch_username });
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'twitch_username,plan,plan_expires_at,overlay_scenes,feature_flags');
+    res.json({ scenes: Array.isArray(s?.overlay_scenes) ? s.overlay_scenes : [], max: limitsFor(effectivePlan(s)).scenes, username: s?.twitch_username, active: s?.feature_flags?.scene_active || null });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.post('/api/scenes', requireAuth, async (req, res) => {
@@ -2186,19 +2201,45 @@ app.get('/api/scene/:username', async (req, res) => {
     const u = String(req.params.username || '').toLowerCase();
     if (!/^[a-z0-9_]{3,25}$/.test(u)) return res.status(404).json({ items: [] });
     const all = await ttlCache('scenes:' + u, 5000, async () => {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${u}&select=overlay_scenes,plan,plan_expires_at&limit=1`, { headers: sbHeaders });
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${u}&select=overlay_scenes,plan,plan_expires_at,feature_flags&limit=1`, { headers: sbHeaders });
       const row = (await r.json())?.[0];
-      return { scenes: Array.isArray(row?.overlay_scenes) ? row.overlay_scenes : [], max: limitsFor(effectivePlan(row)).scenes };
+      return { scenes: Array.isArray(row?.overlay_scenes) ? row.overlay_scenes : [], max: limitsFor(effectivePlan(row)).scenes, active: row?.feature_flags?.scene_active || null };
     });
     const usable = all.scenes.slice(0, all.max);
     const want = sceneId(req.query.s);
-    const sc = (want && usable.find(x => x.id === want)) || usable[0];
+    // Con ?s= siempre la misma escena; el link sin ?s= muestra la escena activa (la que se cambia con !escena)
+    const sc = (want && usable.find(x => x.id === want)) || (!want && all.active && usable.find(x => x.id === all.active)) || usable[0];
     res.set('Cache-Control', 'no-store');
     if (!sc) return res.json({ items: [], missing: true });
     res.json({ id: sc.id, name: sc.name, items: sc.items.filter(i => i.on), locked: !!want && !usable.some(x => x.id === want) });
   } catch (e) { res.json({ items: [] }); }
 });
 app.get('/overlay/escena/:username', (req, res) => res.sendFile(path.join(__dirname, 'escena.html')));
+// !escena <nombre> desde el chat (lo llama el bot): cambia lo que muestra el link principal de la escena
+app.post('/api/internal/scene', async (req, res) => {
+  const d = req.body || {};
+  if (d.secret !== (process.env.BOT_SECRET || 'muffetbot-internal-2026')) return res.status(403).end();
+  try {
+    const u = String(d.channel || '').toLowerCase();
+    const s = await sbSelect('streamers', { twitch_username: u }, 'overlay_scenes,plan,plan_expires_at,feature_flags');
+    if (!s) return res.json({ ok: false, error: 'none' });
+    const usable = (Array.isArray(s.overlay_scenes) ? s.overlay_scenes : []).slice(0, limitsFor(effectivePlan(s)).scenes);
+    const activeId = s.feature_flags?.scene_active;
+    const active = usable.find(x => x.id === activeId) || usable[0];
+    const list = usable.map(x => x.name);
+    const norm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const want = norm(d.name);
+    if (!want) return res.json({ ok: true, list, active: active?.name || null });
+    if (usable.length < 2) return res.json({ ok: false, error: 'one', list, pro: isProPlan(effectivePlan(s)) });
+    const sc = usable.find(x => norm(x.name) === want) || usable.find(x => norm(x.name).startsWith(want)) || usable.find(x => norm(x.name).includes(want));
+    if (!sc) return res.json({ ok: false, error: 'notfound', list });
+    await sbUpdate('streamers', { feature_flags: { ...(s.feature_flags || {}), scene_active: sc.id } }, { twitch_username: u });
+    _ttlCache.delete('scenes:' + u);
+    console.log(`[escena] #${u} cambió a "${sc.name}" (${d.by || 'chat'})`);
+    res.json({ ok: true, scene: sc.name, list });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
 // Botón "Probar" del editor de escenas: lanza una alerta o una nota de voz de ejemplo (sale en OBS también, como las otras pruebas)
 let _vozPrueba = null;
 app.get('/api/voz-prueba.mp3', async (req, res) => {
