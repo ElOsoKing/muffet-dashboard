@@ -2024,23 +2024,53 @@ function renderVozSettings() {
   const c = vozCfg.config || {}, el = document.getElementById('vozSettings');
   const alertsUrl = `${location.origin}/overlay/alerts/${(userData.username || '').toLowerCase()}`;
   const copyRow = (label, val, hint) => `<div style="margin-top:14px;"><div class="form-label">${label}</div><div style="display:flex;gap:8px;"><input class="form-input" readonly value="${esc(val)}" style="flex:1;font-size:12px;font-family:var(--mono,monospace);color:var(--purple-light);"><button class="btn btn-secondary" onclick="navigator.clipboard.writeText('${esc(val)}');showToast('Copiado ✓')">📋 Copiar</button></div>${hint ? `<div style="font-size:11px;color:var(--text-dim);margin-top:5px;">${hint}</div>` : ''}</div>`;
+  const silkly = c.pay === 'silkly';
+  const payCard = (v, icon, title, desc) => `<label style="flex:1;min-width:230px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;padding:12px 14px;border-radius:12px;border:1px solid ${(c.pay || 'twitch') === v ? 'rgba(183,148,255,.7)' : 'rgba(255,255,255,.08)'};background:${(c.pay || 'twitch') === v ? 'rgba(145,71,255,.1)' : 'transparent'};">
+    <input type="radio" name="vozPay" ${(c.pay || 'twitch') === v ? 'checked' : ''} onchange="vozSetPay('${v}')" style="margin-top:3px;"><span><b style="font-size:13px;">${icon} ${title}</b><br><span style="font-size:11px;color:var(--text-dim);line-height:1.5;">${desc}</span></span></label>`;
+  const payPick = `<div class="form-label" style="margin-bottom:8px;">¿Cómo pagan tus viewers?</div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+    ${payCard('twitch', '🟣', 'Puntos del canal de Twitch', 'Canjean la recompensa “🎙️ Nota de voz” en Twitch. Tu canal tiene que ser afiliado o partner.')}
+    ${payCard('silkly', '🕷️', 'Puntos de SilklyBot (!puntos)', 'Pagan en la misma página con los puntos que juntan en tu chat. Más fácil: un solo paso, y sirve aunque no seas afiliado.')}</div>`;
+  if (silkly) {
+    el.innerHTML = payPick + `
+    <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;font-weight:700;"><input type="checkbox" ${c.enabled ? 'checked' : ''} onchange="vozSave({enabled:this.checked})" style="width:18px;height:18px;"> Recibir notas de voz</label>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:16px;">
+      <div><div class="form-label">Precio (puntos de SilklyBot)</div><div style="display:flex;gap:6px;"><input class="form-input" id="vozPtsCost" type="number" min="1" value="${c.points_cost || 500}"><button class="btn btn-secondary" onclick="vozSave({points_cost:document.getElementById('vozPtsCost').value})">Guardar</button></div></div>
+      <div><div class="form-label">Volumen: <span id="vozVolTxt">${c.volume ?? 90}</span>%</div><input type="range" min="0" max="100" value="${c.volume ?? 90}" style="width:100%;" oninput="document.getElementById('vozVolTxt').textContent=this.value" onchange="vozSave({volume:this.value})"></div>
+    </div>
+    <div style="font-size:11px;color:var(--text-dim);margin-top:8px;">Necesitas tener los puntos activados en la sección 🏆 Puntos. Si los mods borran una nota, el viewer recupera sus puntos solo.</div>
+    <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;margin-top:14px;"><input type="checkbox" ${c.allow_tts !== false ? 'checked' : ''} onchange="vozSave({allow_tts:this.checked})"> Dejar que escriban un mensaje y lo lea una voz (para quien no tiene micrófono)</label>
+    <div style="font-size:12px;margin-top:12px;color:${vozCfg.pro ? '#7dffb2' : 'var(--text-dim)'};">${vozCfg.pro ? '✨ Tus viewers pueden ponerle efectos de voz (robot, ardilla, grave, eco, radio, cueva).' : '✨ Con Pro tus viewers pueden ponerle efectos de voz: robot, ardilla, grave, eco… 💎'}</div>
+    ${copyRow('🔗 Link para tus viewers', vozCfg.link, 'El bot lo pasa en el chat con <b>!voz</b>.')}
+    ${copyRow('🛡️ Panel para tus mods (sirve en el celular)', vozCfg.mods_link, 'Entran con su cuenta de Twitch: solo pasan los mods de tu canal.')}
+    ${copyRow('📺 Overlay (el mismo de alertas multimedia)', alertsUrl, 'Si ya lo tienes en OBS no tienes que hacer nada. Si no, agrégalo como Browser Source de 1920x1080.')}`;
+    return;
+  }
   if (!c.reward_id) {
-    el.innerHTML = `<div style="font-size:13px;color:var(--text-dim);line-height:1.6;margin-bottom:12px;">Primero crea la recompensa en tu Twitch. Después puedes cambiar el precio cuando quieras.<br>Ya viene con una descripción que les explica a tus viewers a qué página entrar para grabar su nota.</div>
+    el.innerHTML = payPick + `<div style="font-size:13px;color:var(--text-dim);line-height:1.6;margin-bottom:12px;">Primero crea la recompensa en tu Twitch. Después puedes cambiar el precio cuando quieras.<br>Ya viene con una descripción que les explica a tus viewers a qué página entrar para grabar su nota.</div>
       <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;"><div><div class="form-label">Precio (puntos del canal)</div><input class="form-input" id="vozCost" type="number" min="1" value="${c.cost || 5000}" style="width:160px;"></div>
       <button class="btn btn-primary" id="vozCreateBtn" onclick="vozCreateReward()">✨ Crear “🎙️ Nota de voz” en Twitch</button></div>`;
     return;
   }
-  el.innerHTML = `
+  el.innerHTML = payPick + `
     <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;font-weight:700;"><input type="checkbox" id="vozEnabled" ${c.enabled ? 'checked' : ''} onchange="vozSave({enabled:this.checked})" style="width:18px;height:18px;"> Recibir notas de voz <span style="font-size:12px;font-weight:500;color:var(--text-dim);">(si lo apagas, la recompensa se pausa en Twitch)</span></label>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:16px;">
       <div><div class="form-label">Precio (puntos del canal)</div><div style="display:flex;gap:6px;"><input class="form-input" id="vozCost" type="number" min="1" value="${c.cost || 5000}"><button class="btn btn-secondary" onclick="vozSave({cost:document.getElementById('vozCost').value})">Guardar</button></div></div>
       <div><div class="form-label">Volumen: <span id="vozVolTxt">${c.volume ?? 90}</span>%</div><input type="range" min="0" max="100" value="${c.volume ?? 90}" style="width:100%;" oninput="document.getElementById('vozVolTxt').textContent=this.value" onchange="vozSave({volume:this.value})"></div>
     </div>
     <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;margin-top:14px;"><input type="checkbox" ${c.allow_tts !== false ? 'checked' : ''} onchange="vozSave({allow_tts:this.checked})"> Dejar que escriban un mensaje y lo lea una voz (para quien no tiene micrófono)</label>
+    <div style="font-size:12px;margin-top:12px;color:${vozCfg.pro ? '#7dffb2' : 'var(--text-dim)'};">${vozCfg.pro ? '✨ Tus viewers pueden ponerle efectos de voz (robot, ardilla, grave, eco, radio, cueva).' : '✨ Con Pro tus viewers pueden ponerle efectos de voz: robot, ardilla, grave, eco… 💎'}</div>
     ${copyRow('🔗 Link para tus viewers', vozCfg.link, 'El bot lo pasa en el chat con <b>!voz</b>.')}
     ${copyRow('🛡️ Panel para tus mods (sirve en el celular)', vozCfg.mods_link, 'Entran con su cuenta de Twitch: solo pasan los mods de tu canal.')}
     ${copyRow('📺 Overlay (el mismo de alertas multimedia)', alertsUrl, 'Si ya lo tienes en OBS no tienes que hacer nada. Si no, agrégalo como Browser Source de 1920x1080.')}
     ${(vozCfg.bans || []).length ? `<div style="font-size:12px;color:var(--text-dim);margin-top:14px;">🚫 ${(vozCfg.bans || []).length} viewer(s) baneado(s) de las notas de voz. Los puedes desbanear en la pestaña “Baneados” del panel de abajo.</div>` : ''}`;
+}
+async function vozSetPay(pay) {
+  try {
+    const r = await fetch('/api/voz-config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pay }) }); const d = await r.json();
+    if (!r.ok) { showToast(d.error || 'Error', 'error'); return; }
+    vozCfg.config = d.config; renderVozSettings();
+    showToast(pay === 'silkly' ? '🕷️ Ahora se pagan con puntos de SilklyBot ✓' : '🟣 Ahora se pagan con puntos del canal de Twitch ✓');
+  } catch (e) { showToast('Error de conexión', 'error'); }
 }
 async function vozCreateReward() {
   const btn = document.getElementById('vozCreateBtn'); btn.disabled = true;
