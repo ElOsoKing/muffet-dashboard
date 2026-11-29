@@ -7,11 +7,21 @@
   html, body { margin:0; padding:0; width:1920px; height:1080px; background:transparent; overflow:hidden; }
   .it { position:absolute; overflow:hidden; pointer-events:none; }
   .it iframe { position:absolute; left:0; top:0; border:0; background:transparent; transform-origin:0 0; }
+  .own { position:absolute; inset:0; display:flex; align-items:center; overflow:hidden; font-family:Inter,system-ui,sans-serif; font-weight:800; line-height:1.2; }
+  .own img, .own video { width:100%; height:100%; object-fit:contain; }
+  .own .tx { width:100%; padding:0 .6em; transition:opacity .45s, transform .45s; text-shadow:0 2px 6px rgba(0,0,0,.55); word-wrap:break-word; }
+  .own .tx.out { opacity:0; transform:translateY(10px); }
+  .own.bg-dark { background:rgba(8,6,14,.72); border-radius:14px; }
+  .own.bg-card { background:linear-gradient(135deg,rgba(32,20,56,.92),rgba(16,12,28,.92)); border:2px solid rgba(183,148,255,.55); border-radius:16px; }
+  .own.bg-neon { background:rgba(10,6,20,.82); border:2px solid #ff6fb5; border-radius:16px; box-shadow:0 0 22px rgba(255,111,181,.55), inset 0 0 14px rgba(255,111,181,.25); }
+  #brand { position:absolute; right:14px; bottom:12px; font:600 13px/1 Inter,system-ui,sans-serif; color:rgba(255,255,255,.85); background:rgba(10,8,20,.55); padding:5px 10px; border-radius:10px; display:none; }
+  #brand b { color:#c9a7ff; font-weight:800; }
   #msg { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font:600 22px Inter,system-ui,sans-serif; color:#fff; background:rgba(20,14,34,.85); border:1px solid rgba(183,148,255,.4); padding:16px 24px; border-radius:14px; display:none; text-align:center; }
 </style>
 </head>
 <body>
 <div id="msg"></div>
+<div id="brand" translate="no">🕷️ <b>SilklyBot</b></div>
 <script>
 // Overlay de escena: carga cada overlay de SilklyBot en su lugar dentro de 1920x1080.
 // Los overlays que ocupan toda la pantalla (clips de !so, YouTube, sorteo) se encogen; los demás se acomodan al tamaño de su caja.
@@ -44,12 +54,44 @@ function place(e, it) {
   e.vol = qs.get('preview') === '1' ? 0 : (it.vol ?? 100) / 100; // en la vista previa del dashboard no suena nada
   setVolume(e.fr, e.vol);
 }
+// Imagen/logo y texto propios: se dibujan aquí mismo, sin iframe
+function ownKey(it) { return it.type === 'image' ? 'img:' + it.img : 'txt:' + JSON.stringify([it.lines, it.every, it.size, it.color, it.bg, it.align]); }
+function makeOwn(it) {
+  const box = document.createElement('div'); box.className = 'it';
+  const o = document.createElement('div'); o.className = 'own';
+  if (it.type === 'image') {
+    const isVid = /\.(mp4|webm)(\?|$)/i.test(it.img);
+    const m = document.createElement(isVid ? 'video' : 'img');
+    if (isVid) { m.autoplay = true; m.loop = true; m.muted = true; m.playsInline = true; }
+    m.src = it.img; o.appendChild(m); o.style.opacity = (it.opacity ?? 100) / 100;
+  } else {
+    o.classList.add('bg-' + (it.bg || 'card'));
+    const tx = document.createElement('div'); tx.className = 'tx';
+    tx.style.cssText += `font-size:${it.size || 42}px;color:${it.color || '#fff'};text-align:${it.align || 'center'}`;
+    o.appendChild(tx);
+    const lines = it.lines || []; let i = 0;
+    tx.textContent = lines[0] || '';
+    if (lines.length > 1) box._timer = setInterval(() => {
+      tx.classList.add('out');
+      setTimeout(() => { i = (i + 1) % lines.length; tx.textContent = lines[i]; tx.classList.remove('out'); }, 450);
+    }, (it.every || 8) * 1000);
+  }
+  box.appendChild(o); document.body.appendChild(box);
+  return { box, own: true, key: ownKey(it) };
+}
 function render(items) {
   const seen = new Set();
   items.forEach((it, i) => {
     seen.add(it.id);
     let e = els[it.id];
-    if (e && e.src !== it.src) { e.box.remove(); e = null; }
+    if (it.type === 'image' || it.type === 'text') {
+      if (e && e.key !== ownKey(it)) { clearInterval(e.box._timer); e.box.remove(); e = null; }
+      if (!e) e = els[it.id] = makeOwn(it);
+      e.box.style.zIndex = 10 + i;
+      Object.assign(e.box.style, { left: it.x + 'px', top: it.y + 'px', width: it.w + 'px', height: it.h + 'px' });
+      return;
+    }
+    if (e && (e.own || e.src !== it.src)) { clearInterval(e.box._timer); e.box.remove(); e = null; }
     if (!e) {
       const box = document.createElement('div'); box.className = 'it';
       const fr = document.createElement('iframe'); fr.allow = 'autoplay'; fr.setAttribute('scrolling', 'no');
@@ -61,7 +103,7 @@ function render(items) {
     e.box.style.zIndex = 10 + i;
     place(e, it);
   });
-  Object.keys(els).forEach(id => { if (!seen.has(id)) { els[id].box.remove(); delete els[id]; } });
+  Object.keys(els).forEach(id => { if (!seen.has(id)) { clearInterval(els[id].box._timer); els[id].box.remove(); delete els[id]; } });
 }
 let last = '', liveAt = 0;
 // Vista previa del dashboard: el editor manda la escena al instante (incluso mientras arrastras), sin esperar a que se guarde
@@ -98,6 +140,8 @@ async function load() {
     if (sig !== last) { last = sig; render(d.locked ? [] : (d.items || [])); }
   } catch (e) {}
 }
+// Plan gratis: una sola marquita para toda la escena (los overlays de adentro no la ponen)
+fetch('/api/brand/' + encodeURIComponent(user), { cache: 'no-store' }).then(r => r.json()).then(d => { if (d.brand) document.getElementById('brand').style.display = 'block'; }).catch(() => {});
 load();
 setInterval(load, qs.get('preview') === '1' ? 5000 : 1500); // los cambios del editor llegan solos a OBS en 1-2 segundos
 </script>
