@@ -59,6 +59,13 @@ audio{width:100%;margin-top:10px;height:38px}
 .foot{font-size:11.5px;color:var(--dim);text-align:center;margin-top:16px;line-height:1.5}
 .foot a{color:var(--purple-l)}
 .warn{background:rgba(255,77,109,.08);border:1px solid rgba(255,77,109,.25);color:#ffb3c2;font-size:12px;border-radius:12px;padding:10px 12px;margin-top:14px;line-height:1.5}
+.fx{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.fx button{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:7px 12px;font:600 12px 'Inter';cursor:pointer}
+.fx button.on{border-color:var(--pink);background:rgba(255,111,181,.16);color:#fff}
+.fx .lbl{flex-basis:100%;font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
+.wallet{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(240,192,96,.08);border:1px solid rgba(240,192,96,.25);font-size:13px}
+.wallet b{color:var(--yellow)}
+.wallet.low{background:rgba(255,77,109,.08);border-color:rgba(255,77,109,.3)}
 .hidden{display:none!important}
 </style>
 </head>
@@ -109,7 +116,9 @@ audio{width:100%;margin-top:10px;height:38px}
         <li data-c="dur">○ Dura entre 1 y 15 segundos</li>
         <li data-c="clean">○ Rehecho como un audio limpio (sin nada escondido)</li>
       </ul>
+      <div class="fx hidden" id="fx"></div>
       <audio id="preview" controls class="hidden"></audio>
+      <div class="wallet hidden" id="wallet"></div>
       <div class="err" id="err"></div>
       <button class="btn full" id="send" disabled>📨 Enviar mi nota</button>
     </div>
@@ -118,9 +127,9 @@ audio{width:100%;margin-top:10px;height:38px}
       <h3>Cómo funciona</h3>
       <ol class="steps">
         <li><span class="n">1</span><span><b>Graba, sube o escribe</b> tu nota aquí (máximo 15 segundos).</span></li>
-        <li><span class="n">2</span><span>En el chat de Twitch, <b>canjea “🎙️ Nota de voz”</b> con tus puntos del canal (<b id="costTxt">…</b>). Puede ser antes o después de enviarla.</span></li>
+        <li><span class="n">2</span><span id="step2">En el chat de Twitch, <b>canjea “🎙️ Nota de voz”</b> con tus puntos del canal (<b id="costTxt">…</b>). Puede ser antes o después de enviarla.</span></li>
         <li><span class="n">3</span><span><b>Un mod la escucha.</b> Si la aprueba, suena en el stream con tu nombre.</span></li>
-        <li><span class="n">4</span><span>Si no la aprueban, <b>Twitch te devuelve los puntos</b> solo.</span></li>
+        <li><span class="n">4</span><span id="step4">Si no la aprueban, <b>Twitch te devuelve los puntos</b> solo.</span></li>
       </ol>
       <div class="warn">⚠️ Nada de insultos ni cosas fuertes: los mods pueden <b>banearte</b> de las notas de voz.</div>
     </div>
@@ -141,7 +150,10 @@ const fmtPts = n => Number(n || 0).toLocaleString();
 async function load() {
   try { info = await (await fetch('/api/voz/' + encodeURIComponent(canal) + '/info', { cache: 'no-store' })).json(); } catch (e) { return; }
   if (info.error) { $('off').classList.remove('hidden'); $('off').querySelector('h2').textContent = info.error; return; }
-  $('costTxt').textContent = fmtPts(info.cost) + ' puntos';
+  if (info.pay === 'silkly') {
+    $('step2').innerHTML = `Pulsa <b>Enviar</b>: se paga con tus <b>puntos de SilklyBot</b> de este canal (<b>${fmtPts(info.points_cost)} ${esc(info.points_name)}</b>). Los juntas estando en el chat; mira cuántos tienes con <b>!puntos</b>.`;
+    $('step4').innerHTML = 'Si no la aprueban, <b>te devolvemos los puntos</b> solo.';
+  } else $('costTxt').textContent = fmtPts(info.cost) + ' puntos';
   if (info.can_moderate) $('modLink').innerHTML = '🛡️ Eres mod de este canal: <a href="/voz/' + encodeURIComponent(canal) + '/mods">abrir el panel de mods</a>';
   const sel = $('ttsLang'); if (!sel.options.length) sel.innerHTML = Object.entries(info.tts_langs || { es: 'Español' }).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   $('tabTts').classList.toggle('hidden', !info.allow_tts);
@@ -161,9 +173,12 @@ function render() {
   else if (n && n.status === 'awaiting_audio') html = `<div class="big">👇</div><h2>Ya canjeaste: ahora manda tu audio</h2><p>Graba, sube o escribe tu nota abajo y pulsa Enviar. Si no la mandas en ${info.wait_min} minutos, Twitch te devuelve los puntos.</p>`;
   else if (n && n.status === 'pending') { composer = false; html = `<div class="big">🎧</div><h2>Un mod la está por escuchar</h2><p>Si la aprueban, suena en el stream con tu nombre. Puedes dejar esta página abierta para ver qué pasa.</p>`; }
   else if (n && n.status === 'approved' && Date.now() - Date.parse(n.decided_at || n.created_at) < 3600e3) html = `<div class="big">🎉</div><h2>¡Tu nota sonó en el stream!</h2><p>Si quieres, puedes mandar otra.</p>`;
-  else if (n && (n.status === 'deleted') && Date.now() - Date.parse(n.decided_at || n.created_at) < 3600e3) html = `<div class="big">🙈</div><h2>Los mods no aprobaron tu nota</h2><p>Twitch ya te devolvió los puntos. Puedes intentar con otra.</p>`;
+  else if (n && (n.status === 'deleted') && Date.now() - Date.parse(n.decided_at || n.created_at) < 3600e3) html = `<div class="big">🙈</div><h2>Los mods no aprobaron tu nota</h2><p>${info.pay === 'silkly' ? 'Ya te devolvimos los puntos.' : 'Twitch ya te devolvió los puntos.'} Puedes intentar con otra.</p>`;
+  if (info.pay === 'silkly' && info.points_off) { composer = false; html = html || `<div class="big">🔇</div><h2>Los puntos de este canal están apagados</h2><p>Vuelve cuando el canal los active.</p>`; }
   st.innerHTML = html; show('status', !!html);
   show('composer', composer);
+  renderWallet();
+  show('fx', composer && !!info.effects && mode !== 'tts' && !!lastBuf);
   clearInterval(poll);
   if (n && ['awaiting_redemption', 'awaiting_audio', 'pending'].includes(n.status)) poll = setInterval(load, 5000);
 }
@@ -172,11 +187,23 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   mode = b.dataset.t;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('[data-p]').forEach(p => p.classList.toggle('hidden', p.dataset.p !== mode));
-  resetAudio(); updateSend();
+  resetAudio(); updateSend(); $('fx').classList.add('hidden');
 });
-function resetAudio() { wavB64 = null; $('preview').classList.add('hidden'); $('checks').classList.add('hidden'); $('err').textContent = ''; setCheck('audio', 0); setCheck('dur', 0); setCheck('clean', 0); }
+function resetAudio() { lastBuf = null; fxCur = 'normal'; wavB64 = null; $('preview').classList.add('hidden'); $('checks').classList.add('hidden'); $('err').textContent = ''; setCheck('audio', 0); setCheck('dur', 0); setCheck('clean', 0); }
 function setCheck(c, s) { const li = document.querySelector(`[data-c="${c}"]`); li.className = s === 1 ? 'ok' : s === -1 ? 'bad' : ''; li.textContent = (s === 1 ? '✓ ' : s === -1 ? '✕ ' : '○ ') + li.textContent.replace(/^[✓✕○] /, ''); }
-function updateSend() { $('send').disabled = mode === 'tts' ? $('ttsText').value.trim().length < 2 : !wavB64; }
+function updateSend() {
+  const low = info && info.pay === 'silkly' && info.balance != null && info.balance < info.points_cost;
+  $('send').disabled = low || (mode === 'tts' ? $('ttsText').value.trim().length < 2 : !wavB64);
+}
+function renderWallet() {
+  const w = $('wallet');
+  if (!info || info.pay !== 'silkly' || !info.viewer || $('composer').classList.contains('hidden')) { w.classList.add('hidden'); $('send').textContent = '📨 Enviar mi nota'; return; }
+  const low = info.balance != null && info.balance < info.points_cost;
+  w.classList.remove('hidden'); w.classList.toggle('low', low);
+  w.innerHTML = `<span>${esc(info.points_emoji)} Tienes <b>${info.balance == null ? '?' : fmtPts(info.balance)}</b> ${esc(info.points_name)}</span><span>La nota cuesta <b>${fmtPts(info.points_cost)}</b></span>`;
+  $('send').textContent = low ? `😅 Te faltan ${fmtPts(info.points_cost - info.balance)} ${info.points_name}` : `📨 Enviar (${fmtPts(info.points_cost)} ${info.points_name})`;
+  updateSend();
+}
 $('ttsText').oninput = updateSend;
 
 // ── Grabar ──
@@ -208,12 +235,62 @@ async function processBlob(blob) {
   catch (e) { setCheck('audio', -1); $('err').textContent = 'Ese archivo no es un audio que se pueda reproducir.'; return; }
   if (buf.duration < 1 || buf.duration > 15.3) { setCheck('dur', -1); $('err').textContent = `Tu audio dura ${buf.duration.toFixed(1)} s: tiene que durar entre 1 y 15 segundos.`; return; }
   setCheck('dur', 1);
-  const rate = 24000, off = new OfflineAudioContext(1, Math.ceil(buf.duration * rate), rate);
-  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
-  const out = await off.startRendering();
-  const wav = encodeWav(out.getChannelData(0), rate);
+  lastBuf = buf; fxCur = 'normal';
+  renderFxButtons();
+  await applyFx();
+}
+// ── Efectos de voz (canales Pro): se aplican aquí antes de enviar, y la nota viaja ya con el efecto ──
+const FX = { normal: '🎙️ Normal', robot: '🤖 Robot', ardilla: '🐿️ Ardilla', grave: '🐻 Grave', eco: '🏟️ Eco', radio: '📻 Radio', cueva: '🕳️ Cueva' };
+let lastBuf = null, fxCur = 'normal';
+function renderFxButtons() {
+  const el = $('fx');
+  if (!info || !info.effects || !lastBuf) { el.classList.add('hidden'); return; }
+  el.innerHTML = '<span class="lbl">✨ Efecto de voz</span>' + Object.entries(FX).map(([k, v]) => `<button data-fx="${k}" class="${k === fxCur ? 'on' : ''}">${v}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = async () => { fxCur = b.dataset.fx; renderFxButtons(); await applyFx(true); });
+  el.classList.remove('hidden');
+}
+function impulse(ctx, secs) {
+  const len = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+  return b;
+}
+async function applyFx(play) {
+  const buf = lastBuf; if (!buf) return;
+  const rate = 24000, fx = fxCur;
+  const speed = fx === 'ardilla' ? 1.45 : fx === 'grave' ? 0.78 : 1;
+  const body = buf.duration / speed;
+  if (body > 15.3) { setCheck('dur', -1); $('err').textContent = 'Con ese efecto la nota dura más de 15 segundos: grábala un poco más corta.'; wavB64 = null; updateSend(); return; }
+  setCheck('dur', 1); $('err').textContent = '';
+  const tail = fx === 'eco' || fx === 'cueva' ? 1.3 : 0;
+  const len = Math.ceil(Math.min(body + tail, 15.4) * rate);
+  const off = new OfflineAudioContext(1, len, rate);
+  const src = off.createBufferSource(); src.buffer = buf; src.playbackRate.value = speed;
+  const out = off.createGain(); out.connect(off.destination);
+  if (fx === 'robot') {
+    const ring = off.createGain(); ring.gain.value = 0;
+    const osc = off.createOscillator(); osc.frequency.value = 60; osc.connect(ring.gain); osc.start();
+    src.connect(ring); ring.connect(out); out.gain.value = 1.6;
+  } else if (fx === 'radio') {
+    const bp = off.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 0.9;
+    const ws = off.createWaveShaper(), curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 3); }
+    ws.curve = curve; src.connect(bp); bp.connect(ws); ws.connect(out); out.gain.value = 0.9;
+  } else if (fx === 'eco') {
+    const dl = off.createDelay(1); dl.delayTime.value = 0.28; const fb = off.createGain(); fb.gain.value = 0.42; const wet = off.createGain(); wet.gain.value = 0.55;
+    src.connect(out); src.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(out);
+  } else if (fx === 'cueva') {
+    const cv = off.createConvolver(); cv.buffer = impulse(off, 1.6); const wet = off.createGain(); wet.gain.value = 0.45; const dry = off.createGain(); dry.gain.value = 0.75;
+    src.connect(dry); dry.connect(out); src.connect(cv); cv.connect(wet); wet.connect(out);
+  } else src.connect(out);
+  src.start();
+  const res = await off.startRendering();
+  const data = res.getChannelData(0);
+  let peak = 0; for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+  if (peak > 0.97) { const k = 0.95 / peak; for (let i = 0; i < data.length; i++) data[i] *= k; }
+  const wav = encodeWav(data, rate);
   setCheck('clean', 1);
   $('preview').src = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })); $('preview').classList.remove('hidden');
+  if (play) $('preview').play().catch(() => {});
   let bin = ''; const u8 = new Uint8Array(wav); for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
   wavB64 = btoa(bin); updateSend();
 }
@@ -232,7 +309,7 @@ $('send').onclick = async () => {
   try {
     const r = await fetch('/api/voz/' + encodeURIComponent(canal) + '/note', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { $('err').textContent = d.error || 'No se pudo enviar'; $('send').disabled = false; return; }
+    if (!r.ok) { $('err').textContent = d.error || 'No se pudo enviar'; if (d.balance != null && info) { info.balance = d.balance; renderWallet(); } else $('send').disabled = false; return; }
     resetAudio(); $('ttsText').value = ''; await load();
   } catch (e) { $('err').textContent = 'Error de conexión'; $('send').disabled = false; }
 };
