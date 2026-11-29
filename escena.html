@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Escena — SilklyBot</title>
+<style>
+  html, body { margin:0; padding:0; width:1920px; height:1080px; background:transparent; overflow:hidden; }
+  .it { position:absolute; overflow:hidden; pointer-events:none; }
+  .it iframe { position:absolute; left:0; top:0; border:0; background:transparent; transform-origin:0 0; }
+  #msg { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font:600 22px Inter,system-ui,sans-serif; color:#fff; background:rgba(20,14,34,.85); border:1px solid rgba(183,148,255,.4); padding:16px 24px; border-radius:14px; display:none; text-align:center; }
+</style>
+</head>
+<body>
+<div id="msg"></div>
+<script>
+// Overlay de escena: carga cada overlay de SilklyBot en su lugar dentro de 1920x1080.
+// Los overlays que ocupan toda la pantalla (clips de !so, YouTube, sorteo) se encogen; los demás se acomodan al tamaño de su caja.
+const user = decodeURIComponent(location.pathname.split('/')[3] || '').toLowerCase();
+const qs = new URLSearchParams(location.search);
+const sceneQ = qs.get('s') ? '?s=' + encodeURIComponent(qs.get('s')) : '';
+const FULL = ['shoutout', 'youtube', 'sorteo'];
+const els = {}; // id -> { box, fr, src }
+
+// Volumen por elemento: los overlays están en el mismo sitio, así que se puede bajar el volumen de lo que suenen adentro
+function setVolume(fr, v) {
+  try {
+    const w = fr.contentWindow; if (!w || !w.HTMLMediaElement) return;
+    w.__sceneVol = v;
+    if (!w.__scenePatched) {
+      const P = w.HTMLMediaElement.prototype, d = Object.getOwnPropertyDescriptor(P, 'volume'), play = P.play;
+      Object.defineProperty(P, 'volume', { configurable: true, get() { return this.__rawVol ?? d.get.call(this); }, set(x) { this.__rawVol = x; d.set.call(this, Math.max(0, Math.min(1, x * w.__sceneVol))); } });
+      P.play = function () { if (this.__rawVol === undefined) this.volume = 1; return play.apply(this, arguments); };
+      w.__scenePatched = true;
+    }
+    w.document.querySelectorAll('audio,video').forEach(m => { m.volume = m.__rawVol ?? 1; });
+  } catch (e) {}
+}
+function place(e, it) {
+  const b = e.box.style;
+  b.left = it.x + 'px'; b.top = it.y + 'px'; b.width = it.w + 'px'; b.height = it.h + 'px';
+  const f = e.fr.style;
+  if (FULL.includes(it.type)) { const k = it.w / 1920; f.width = '1920px'; f.height = '1080px'; f.transform = `scale(${k})`; }
+  else { const z = (it.zoom || 100) / 100; f.width = (it.w / z) + 'px'; f.height = (it.h / z) + 'px'; f.transform = `scale(${z})`; }
+  e.vol = qs.get('preview') === '1' ? 0 : (it.vol ?? 100) / 100; // en la vista previa del dashboard no suena nada
+  setVolume(e.fr, e.vol);
+}
+function render(items) {
+  const seen = new Set();
+  items.forEach((it, i) => {
+    seen.add(it.id);
+    let e = els[it.id];
+    if (e && e.src !== it.src) { e.box.remove(); e = null; }
+    if (!e) {
+      const box = document.createElement('div'); box.className = 'it';
+      const fr = document.createElement('iframe'); fr.allow = 'autoplay'; fr.setAttribute('scrolling', 'no');
+      fr.src = it.src + (it.src.includes('?') ? '&' : '?') + 'escena=1';
+      box.appendChild(fr); document.body.appendChild(box);
+      e = els[it.id] = { box, fr, src: it.src, vol: 1 };
+      fr.addEventListener('load', () => setVolume(fr, e.vol));
+    }
+    e.box.style.zIndex = 10 + i;
+    place(e, it);
+  });
+  Object.keys(els).forEach(id => { if (!seen.has(id)) { els[id].box.remove(); delete els[id]; } });
+}
+let last = '';
+async function load() {
+  try {
+    const r = await fetch(`/api/scene/${encodeURIComponent(user)}${sceneQ}`, { cache: 'no-store' });
+    const d = await r.json();
+    const sig = JSON.stringify(d.items || []);
+    const msg = document.getElementById('msg');
+    if (qs.get('preview') === '1' && (d.missing || !(d.items || []).length)) { msg.textContent = '🕷️ Esta escena todavía no tiene elementos'; msg.style.display = 'block'; }
+    else if (d.locked) { msg.textContent = '🔒 Esta escena es del plan Pro'; msg.style.display = 'block'; }
+    else msg.style.display = 'none';
+    if (sig !== last) { last = sig; render(d.locked ? [] : (d.items || [])); }
+  } catch (e) {}
+}
+load();
+setInterval(load, 5000); // los cambios del editor se ven solos en OBS
+</script>
+</body>
+</html>
