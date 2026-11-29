@@ -638,6 +638,7 @@ body.read-only-mode button:not([onclick*="showSection"]):not([onclick*="window.l
     </div>
     <div class="nav-section collapsible active" onclick="toggleNav(this)">En vivo <span class="nav-arrow">▾</span></div>
     <div class="nav-group">
+      <div class="nav-item" onclick="showSection('escena')"><span class="nav-icon">🧩</span> Escena (un solo link) <span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(64,208,144,0.15);color:#40d090;margin-left:4px;">NUEVO</span></div>
       <div class="nav-item" onclick="showSection('music')"><span class="nav-icon">🎵</span> Música <span class="pro-badge" id="badge-music" style="display:none;">PRO</span></div>
       <div class="nav-item" onclick="showSection('alertbox')"><span class="nav-icon">🔔</span> Alertas <span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(64,208,144,0.15);color:#40d090;margin-left:4px;">NUEVO</span></div>
       <div class="nav-item" onclick="showSection('mediaalerts')"><span class="nav-icon">🔊</span> Alertas multimedia <span class="pro-badge" id="badge-mediaalerts" style="display:none;">PRO</span></div>
@@ -1614,6 +1615,7 @@ function showSection(name) {
   if(name === 'emojigame') renderPokedleRanking();
   if(name === 'mediaalerts') initMediaAlertsSection();
   if(name === 'voz') initVozSection();
+  if(name === 'escena') initSceneSection();
   setupSectionTabs(name);
   if(name === 'overview') loadOverviewLive();
   if(name === 'tips') initTipsSection();
@@ -1654,6 +1656,169 @@ async function initMediaAlertsSection() {
       else { console.error('[media-alerts] Error al cargar recompensas:', data.error); showToast(data.error || 'No se pudieron cargar las recompensas de Twitch', 'error'); }
     } catch(e) { console.error('[media-alerts] Error de red:', e); showToast('Error de conexión al cargar recompensas', 'error'); }
   }
+}
+
+
+// ── Escena: todos los overlays en un solo link ──
+const SC_TYPES = {
+  alerts:   { label: '🔔 Alertas y notas de voz', box: [480, 140, 960, 540], vol: true, color: '255,111,181' },
+  spotify:  { label: '🎵 Spotify', box: [20, 860, 400, 200], color: '30,215,96' },
+  youtube:  { label: '▶️ Música de YouTube', box: [1260, 700, 640, 360], full: true, color: '255,70,70' },
+  goal:     { label: '🎯 Meta', box: [1260, 20, 640, 130], color: '240,192,96' },
+  ultimos:  { label: '📰 Últimos apoyos', box: [20, 20, 660, 150], color: '90,200,250' },
+  shoutout: { label: '📣 Clip de !so', box: [1260, 330, 640, 360], full: true, vol: true, color: '120,140,255' },
+  subathon: { label: '⏱️ Subatón', box: [1480, 160, 420, 140], color: '183,148,255' },
+  counter:  { label: '🔢 Contador', box: [1480, 320, 420, 140], color: '64,208,144' },
+  sorteo:   { label: '🎉 Sorteo', box: [480, 140, 960, 540], full: true, pro: true, color: '255,170,60' },
+};
+let scData = null, scCur = 0, scSel = null, scSaveT = null;
+const scEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const scUser = () => (userData.username || '').toLowerCase();
+const scScene = () => scData.scenes[scCur];
+const scNewId = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+async function initSceneSection() {
+  try { const r = await fetch('/api/scenes'); scData = await r.json(); if (!r.ok) throw new Error(scData.error); }
+  catch (e) { document.getElementById('scList').innerHTML = `<div style="color:#ff6b8a;font-size:13px;">No se pudo cargar: ${scEsc(e.message || '')}</div>`; return; }
+  if (!scData.scenes.length) scData.scenes = [{ id: scNewId('e'), name: 'Principal', items: [] }];
+  scCur = Math.min(scCur, scData.scenes.length - 1);
+  scRenderAll();
+  if (!window._scResize) { window._scResize = true; window.addEventListener('resize', () => { if (document.getElementById('sec-escena').classList.contains('active')) scRenderLive(true); }); }
+}
+function scRenderAll() { scRenderBar(); scRenderBoxes(); scRenderList(); scRenderAdd(); scRenderLive(); }
+function scRenderBar() {
+  document.getElementById('scSel').innerHTML = scData.scenes.map((x, i) => `<option value="${i}" ${i === scCur ? 'selected' : ''}>${scEsc(x.name)}${i >= scData.max ? ' 🔒' : ''}</option>`).join('');
+  const sc = scScene();
+  document.getElementById('scLink').value = `${location.origin}/overlay/escena/${scUser()}${scCur > 0 ? '?s=' + sc.id : ''}`;
+}
+function scPick(i) { scCur = +i; scSel = null; scRenderAll(); }
+function scNew() {
+  if (scData.scenes.length >= scData.max) { showToast(scData.max >= PLAN_LIMITS.pro.scenes ? `Máximo ${scData.max} escenas` : 'Con Pro puedes tener hasta 3 escenas 💎', 'error'); return; }
+  const name = prompt('Nombre de la escena', 'Escena ' + (scData.scenes.length + 1)); if (!name) return;
+  scData.scenes.push({ id: scNewId('e'), name: name.slice(0, 30), items: [] }); scCur = scData.scenes.length - 1; scSel = null; scRenderAll(); scSave(true);
+}
+function scRename() { const n = prompt('Nuevo nombre', scScene().name); if (!n) return; scScene().name = n.slice(0, 30); scRenderBar(); scSave(true); }
+function scDeleteScene() {
+  if (scData.scenes.length <= 1) { showToast('Tiene que quedar al menos una escena', 'error'); return; }
+  if (!confirm(`¿Borrar la escena “${scScene().name}”? Su link deja de funcionar.`)) return;
+  scData.scenes.splice(scCur, 1); scCur = 0; scSel = null; scRenderAll(); scSave(true);
+}
+// Link de cada overlay (los mismos que usarías por separado)
+async function scSrcFor(type, opt) {
+  const u = encodeURIComponent(scUser());
+  if (type === 'goal') return `/overlay/goal/${u}${opt ? '?meta=' + encodeURIComponent(opt) : ''}`;
+  if (type === 'counter') { const t = (typeof counterStyleTheme !== 'undefined' && counterStyleTheme) || 'clasico'; return `/overlay/counter/${u}?name=${encodeURIComponent(opt)}${t !== 'clasico' ? '&theme=' + t : ''}`; }
+  if (type === 'ultimos') {
+    const t = { estilo: 'rotar', color: '#b794ff', mostrar: ['follow', 'sub', 'gift', 'bits', 'tip', 'raid'], ...(streamerData.alert_box?.ticker || {}) };
+    return `/overlay/ultimos/${u}?` + new URLSearchParams({ estilo: t.estilo, mostrar: t.mostrar.join(','), color: String(t.color).replace('#', '') });
+  }
+  if (type === 'youtube') { const full = await ytGetOverlayUrl(); try { const x = new URL(full, location.origin); return x.pathname + x.search; } catch (e) { return `/overlay/youtube/${u}?channel=${u}`; } }
+  return `/overlay/${type}/${u}`;
+}
+function scRenderAdd() {
+  const pro = userIsPro();
+  const goals = (typeof goalList === 'function' ? goalList() : []) || [];
+  const counters = Object.keys(streamerData.counters || {});
+  const row = (type, extra, label, opt) => {
+    const T = SC_TYPES[type], lock = T.pro && !pro;
+    return `<button class="btn btn-secondary" style="justify-content:flex-start;width:100%;margin-bottom:7px;${lock ? 'opacity:.55;' : ''}" onclick="${lock ? "showToast('El sorteo en pantalla es del plan Pro 💎','error')" : `scAdd('${type}',${opt != null ? `'${scEsc(opt)}'` : 'null'})`}">${label || T.label}${extra ? ` <span style="font-size:11px;color:var(--text-dim);margin-left:6px;">${extra}</span>` : ''}${lock ? ' <span class="pro-tag">PRO</span>' : ''}</button>`;
+  };
+  let h = row('alerts', 'follows, subs, propinas, alertas multimedia y notas de voz') + row('spotify') + row('youtube') + row('ultimos');
+  h += goals.length ? goals.map(g => row('goal', '', `🎯 Meta: ${scEsc(g.title || g.name || g.id)}`, g.id)).join('') : row('goal');
+  h += row('shoutout', 'el clip que sale con !so') + row('subathon');
+  h += counters.length ? counters.map(c => row('counter', '', `🔢 Contador: ${scEsc(c)}`, c)).join('') : `<div style="font-size:11px;color:var(--text-dim);margin:2px 0 9px;">🔢 Crea un contador en Comandos → Contadores para poder agregarlo</div>`;
+  h += row('sorteo');
+  document.getElementById('scAdd').innerHTML = h;
+}
+async function scAdd(type, opt) {
+  const T = SC_TYPES[type], sc = scScene();
+  if (sc.items.length >= 20) { showToast('Máximo 20 elementos por escena', 'error'); return; }
+  let [x, y, w, h] = T.box;
+  if (type === 'ultimos') { const est = streamerData.alert_box?.ticker?.estilo || 'rotar'; if (est === 'barra') [x, y, w, h] = [0, 1000, 1920, 80]; if (est === 'tarjetas') [x, y, w, h] = [20, 200, 460, 560]; }
+  const n = sc.items.filter(i => i.type === type).length; x += n * 30; y += n * 30;
+  const it = { id: scNewId('i'), type, src: await scSrcFor(type, opt), x, y, w, h, zoom: 100, vol: 100, on: true, label: opt ? `${T.label}: ${opt}` : T.label };
+  if (type === 'goal' && opt) { const g = goalList().find(g => g.id === opt); it.label = `🎯 ${g?.title || g?.name || 'Meta'}`; }
+  if (type === 'counter') it.label = `🔢 ${opt}`;
+  sc.items.push(it); scSel = it.id; scRenderBoxes(); scRenderList(); scSave();
+}
+function scRenderBoxes() {
+  const wrap = document.getElementById('scBoxes'), sc = scScene();
+  wrap.innerHTML = sc.items.map((it, i) => {
+    const T = SC_TYPES[it.type] || {}, sel = it.id === scSel;
+    return `<div class="sc-box" data-id="${it.id}" style="position:absolute;left:${it.x / 19.2}%;top:${it.y / 10.8}%;width:${it.w / 19.2}%;height:${it.h / 10.8}%;z-index:${10 + i};border:${sel ? '2px solid #fff' : `1.5px dashed rgba(${T.color},.9)`};background:rgba(${T.color},${document.getElementById('scLive').checked ? '.10' : '.22'});border-radius:6px;cursor:move;opacity:${it.on ? 1 : .35};box-sizing:border-box;">
+      <div style="position:absolute;left:4px;top:3px;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none;">${scEsc(it.label || T.label)}${it.on ? '' : ' (oculto)'}</div>
+      <div class="sc-rs" style="position:absolute;right:-1px;bottom:-1px;width:14px;height:14px;background:rgba(${T.color},1);border-radius:3px 0 5px 0;cursor:nwse-resize;"></div></div>`;
+  }).join('');
+  wrap.querySelectorAll('.sc-box').forEach(b => b.addEventListener('pointerdown', scDown));
+}
+let scDrag = null;
+function scDown(e) {
+  e.preventDefault();
+  const b = e.currentTarget, it = scScene().items.find(x => x.id === b.dataset.id); if (!it) return;
+  const r = document.getElementById('scCanvas').getBoundingClientRect(), k = 1920 / r.width;
+  scDrag = { b, it, k, sx: e.clientX, sy: e.clientY, ox: it.x, oy: it.y, ow: it.w, oh: it.h, resize: e.target.classList.contains('sc-rs') };
+  if (scSel !== it.id) { scSel = it.id; scRenderBoxes(); scRenderList(); scDrag.b = document.querySelector(`.sc-box[data-id="${it.id}"]`); }
+  scDrag.b.setPointerCapture?.(e.pointerId);
+  scDrag.b.addEventListener('pointermove', scMove); scDrag.b.addEventListener('pointerup', scUp); scDrag.b.addEventListener('pointercancel', scUp);
+}
+function scMove(e) {
+  const d = scDrag; if (!d) return;
+  const dx = (e.clientX - d.sx) * d.k, dy = (e.clientY - d.sy) * d.k, it = d.it, snap = v => Math.round(v / 10) * 10;
+  if (d.resize) {
+    it.w = Math.max(60, snap(d.ow + dx));
+    it.h = SC_TYPES[it.type]?.full ? Math.round(it.w * 9 / 16) : Math.max(40, snap(d.oh + dy));
+  } else {
+    it.x = Math.min(1920 - 20, Math.max(-it.w + 20, snap(d.ox + dx)));
+    it.y = Math.min(1080 - 20, Math.max(-it.h + 20, snap(d.oy + dy)));
+  }
+  Object.assign(d.b.style, { left: it.x / 19.2 + '%', top: it.y / 10.8 + '%', width: it.w / 19.2 + '%', height: it.h / 10.8 + '%' });
+}
+function scUp() { if (!scDrag) return; scDrag = null; scRenderList(); scSave(); }
+function scRenderList() {
+  const sc = scScene(), el = document.getElementById('scList');
+  if (!sc.items.length) { el.innerHTML = `<div style="font-size:13px;color:var(--text-dim);text-align:center;padding:18px 6px;">Todavía no hay nada. Agrega tus overlays desde “➕ Agregar”.</div>`; return; }
+  el.innerHTML = sc.items.map((it, i) => {
+    const T = SC_TYPES[it.type] || {}, sel = it.id === scSel;
+    return `<div style="border:1px solid ${sel ? 'rgba(183,148,255,.6)' : 'rgba(255,255,255,.08)'};background:${sel ? 'rgba(145,71,255,.08)' : 'transparent'};border-radius:10px;padding:10px 12px;margin-bottom:8px;" onclick="if(event.target.closest('button,input'))return;scSel='${it.id}';scRenderBoxes();scRenderList();">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" ${it.on ? 'checked' : ''} title="Mostrar" onchange="scSet('${it.id}','on',this.checked)" style="width:16px;height:16px;">
+        <b style="font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${scEsc(it.label || T.label)}</b>
+        <button class="btn btn-secondary" style="padding:3px 8px;font-size:11px;" title="Más adelante" onclick="scOrder('${it.id}',1)">⬆</button>
+        <button class="btn btn-secondary" style="padding:3px 8px;font-size:11px;" title="Más atrás" onclick="scOrder('${it.id}',-1)">⬇</button>
+        <button class="btn btn-secondary" style="padding:3px 8px;font-size:11px;" title="Quitar" onclick="scRemove('${it.id}')">🗑️</button>
+      </div>
+      ${sel ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+        ${T.vol ? `<div><div class="form-label" style="font-size:11px;">🔊 Volumen: ${it.vol}%</div><input type="range" min="0" max="100" step="5" value="${it.vol}" style="width:100%;" onchange="scSet('${it.id}','vol',+this.value)"></div>` : ''}
+        ${T.full ? '' : `<div><div class="form-label" style="font-size:11px;">🔍 Tamaño del contenido: ${it.zoom}%</div><input type="range" min="40" max="200" step="10" value="${it.zoom}" style="width:100%;" onchange="scSet('${it.id}','zoom',+this.value)"></div>`}
+        <div style="grid-column:1/-1;font-size:11px;color:var(--text-dim);">Posición ${it.x}, ${it.y} · Caja ${it.w} × ${it.h}</div>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+}
+function scSet(id, k, v) { const it = scScene().items.find(x => x.id === id); if (!it) return; it[k] = v; scRenderBoxes(); scRenderList(); scSave(); }
+function scOrder(id, dir) {
+  const a = scScene().items, i = a.findIndex(x => x.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; scRenderBoxes(); scRenderList(); scSave();
+}
+function scRemove(id) { const sc = scScene(); sc.items = sc.items.filter(x => x.id !== id); if (scSel === id) scSel = null; scRenderBoxes(); scRenderList(); scSave(); }
+function scRenderLive(onlyScale) {
+  const fr = document.getElementById('scLiveFrame'), cv = document.getElementById('scCanvas'), on = document.getElementById('scLive').checked;
+  fr.style.display = on ? '' : 'none';
+  fr.style.transform = `scale(${cv.clientWidth / 1920})`;
+  if (onlyScale) return;
+  if (on) { const want = `/overlay/escena/${encodeURIComponent(scUser())}?s=${scScene().id}&preview=1`; if (fr.getAttribute('src') !== want) fr.src = want; }
+  scRenderBoxes();
+}
+function scSave(now) {
+  clearTimeout(scSaveT);
+  scSaveT = setTimeout(async () => {
+    try {
+      const r = await fetch('/api/scenes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenes: scData.scenes }) });
+      const d = await r.json();
+      if (!r.ok) { showToast(d.error || 'No se pudo guardar', 'error'); return; }
+      const labels = {}; scData.scenes.forEach(sc => sc.items.forEach(i => labels[i.id] = i.label));
+      d.scenes.forEach(sc => sc.items.forEach(i => { if (labels[i.id]) i.label = labels[i.id]; }));
+    } catch (e) { showToast('Error de conexión', 'error'); }
+  }, now ? 0 : 700);
 }
 
 // ── Notas de voz ──
@@ -1712,8 +1877,8 @@ async function vozSave(data) {
 
 // ── Planes: lo mismo que PLAN_LIMITS en server.js (el servidor es el que manda; esto es para mostrarlo) ──
 const PLAN_LIMITS = {
-  free: { music_queue: 10, music_per_user: 1, music_max_min: 6, media_alerts: 5, ab_variations: 2, upload_mb: 10, storage_mb: 100, commands: 15, goals: 1 },
-  pro:  { music_queue: 50, music_per_user: 10, music_max_min: 180, media_alerts: 20, ab_variations: 5, upload_mb: 15, storage_mb: 1024, commands: 50, goals: 3 },
+  free: { music_queue: 10, music_per_user: 1, music_max_min: 6, media_alerts: 5, ab_variations: 2, upload_mb: 10, storage_mb: 100, commands: 15, goals: 1, scenes: 1 },
+  pro:  { music_queue: 50, music_per_user: 10, music_max_min: 180, media_alerts: 20, ab_variations: 5, upload_mb: 15, storage_mb: 1024, commands: 50, goals: 3, scenes: 3 },
 };
 const AB_FREE_STYLES = ['tarjeta', 'neon', 'limpio', 'telarana'];
 const TICKER_FREE_STYLES = ['rotar', 'barra'];
@@ -4649,6 +4814,46 @@ function renderMain() {
   </div>
 
   <!-- ALERTAS MULTIMEDIA -->
+  <div id="sec-escena" class="section">
+    <div class="page-header">
+      <div class="page-title">🧩 Escena: todos tus overlays en un solo link</div>
+      <div class="page-subtitle">Acomoda cada overlay donde quieras y pon un solo link en OBS. Los links sueltos siguen funcionando igual si prefieres usarlos por separado</div>
+    </div>
+    ${planNote(`Plan gratis: <b>1 escena</b>. Con Pro: hasta <b>3</b> (por ejemplo “Juego”, “Charlando” y “Pausa”).`)}
+    <div class="panel">
+      <div class="panel-body">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+          <select class="form-input" id="scSel" onchange="scPick(this.value)" style="max-width:240px;"></select>
+          <button class="btn btn-secondary" onclick="scNew()">➕ Nueva escena</button>
+          <button class="btn btn-secondary" onclick="scRename()">✏️ Nombre</button>
+          <button class="btn btn-secondary" onclick="scDeleteScene()">🗑️</button>
+          <label style="margin-left:auto;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-dim);cursor:pointer;"><input type="checkbox" id="scLive" checked onchange="scRenderLive()"> Ver los overlays reales</label>
+        </div>
+        <div id="scCanvas" style="position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:repeating-conic-gradient(#1b1b22 0 25%,#16161c 0 50%) 0 0/28px 28px;border:1px solid rgba(255,255,255,0.08);user-select:none;touch-action:none;">
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:rgba(255,255,255,0.18);font-weight:700;letter-spacing:1px;">🎮 TU JUEGO AQUÍ · 1920 × 1080</div>
+          <iframe id="scLiveFrame" title="Vista en vivo" style="position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none;background:transparent;"></iframe>
+          <div id="scBoxes" style="position:absolute;inset:0;"></div>
+        </div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:6px;">Arrastra para mover · la esquina de abajo a la derecha cambia el tamaño · se guarda solo</div>
+        <div style="display:flex;gap:8px;margin-top:14px;align-items:center;">
+          <input class="form-input" id="scLink" readonly style="flex:1;font-size:12px;font-family:var(--mono,monospace);color:var(--purple-light);">
+          <button class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('scLink').value);showToast('Link copiado ✓')">📋 Copiar link</button>
+        </div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:5px;">En OBS: Fuente → Navegador (Browser Source) → pega el link · Ancho 1920 · Alto 1080. Marca “Controlar audio vía OBS” si quieres manejar el volumen desde OBS.</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
+      <div class="panel" style="margin:0;">
+        <div class="panel-header"><span class="panel-title-text">📋 Elementos de esta escena</span></div>
+        <div class="panel-body" id="scList"></div>
+      </div>
+      <div class="panel" style="margin:0;">
+        <div class="panel-header"><span class="panel-title-text">➕ Agregar</span></div>
+        <div class="panel-body" id="scAdd"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="sec-voz" class="section">
     <div class="page-header">
       <div class="page-title">🎙️ Notas de voz</div>
