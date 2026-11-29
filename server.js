@@ -3175,7 +3175,12 @@ const VOZ_FREE_PER_STREAM = 10;    // plan gratis: notas aprobadas por stream
 const VOZ_MAX_WAV_BYTES = 2.5 * 1024 * 1024;
 const vozDefaults = (c) => ({ enabled: false, cost: 5000, pay: 'twitch', points_cost: 500, allow_tts: true, volume: 90, bans: [], reward_id: null, managed_reward_id: null, ...(c || {}) });
 // Cómo se paga: 'twitch' = canjeando la recompensa con puntos del canal · 'silkly' = con los puntos de SilklyBot (!puntos), en la misma página
-const vozIsOpen = (cfg) => !!cfg.enabled && (cfg.pay === 'silkly' || !!cfg.reward_id);
+// Las dos formas se pueden tener prendidas a la vez (el viewer elige). Los canales de antes solo tenían "pay".
+const vozPay = (cfg) => ({
+  twitch: (cfg.pay_twitch ?? (cfg.pay !== 'silkly')) && !!cfg.reward_id,
+  silkly: !!(cfg.pay_silkly ?? (cfg.pay === 'silkly')),
+});
+const vozIsOpen = (cfg) => { const p = vozPay(cfg); return !!cfg.enabled && (p.twitch || p.silkly); };
 // Cobrar o devolver puntos de SilklyBot: lo hace el bot, que tiene los puntos al día en memoria
 async function vozBotPoints(channel, user, delta, reason) {
   try {
@@ -3256,7 +3261,7 @@ async function vozTranscribe(buf, filename) {
 }
 function vozPublicNote(n) {
   return { id: n.id, status: n.status, kind: n.kind, viewer: n.viewer_name || n.viewer_login, viewer_login: n.viewer_login, text: n.text || null, flagged: !!n.flagged,
-    duration: n.duration, url: vozPublicUrl(n.audio_path), favorite: !!n.favorite, created_at: n.created_at, decided_at: n.decided_at, decided_by: n.decided_by, has_redemption: !!n.redemption_id };
+    duration: n.duration, url: vozPublicUrl(n.audio_path), favorite: !!n.favorite, paid_silkly: n.reward_id === 'silkly', created_at: n.created_at, decided_at: n.decided_at, decided_by: n.decided_by, has_redemption: !!n.redemption_id };
 }
 function vozNotifyBot(canal, note) {
   botEvent('voice.new', { channel: canal, user: note.viewer_name || note.viewer_login });
@@ -3332,10 +3337,11 @@ app.get('/api/voz/:canal/info', async (req, res) => {
       if (rows?.[0]) my = vozPublicNote(rows[0]);
     }
     let wallet = null;
-    if (v && cfg.pay === 'silkly') wallet = await vozBotPoints(canal, v.login, 0, 'saldo');
+    const pm = vozPay(cfg);
+    if (v && pm.silkly) wallet = await vozBotPoints(canal, v.login, 0, 'saldo');
     res.set('Cache-Control', 'no-store');
     res.json({
-      canal, enabled: vozIsOpen(cfg), cost: cfg.cost, pay: cfg.pay === 'silkly' ? 'silkly' : 'twitch', points_cost: cfg.points_cost,
+      canal, enabled: vozIsOpen(cfg), cost: cfg.cost, pay_twitch: pm.twitch, pay_silkly: pm.silkly, points_cost: cfg.points_cost,
       balance: wallet?.ok ? wallet.balance : null, points_name: wallet?.name || 'puntos', points_emoji: wallet?.emoji || '🏆', points_off: wallet?.error === 'disabled',
       effects: isProPlan(effectivePlan(s)),
       allow_tts: cfg.allow_tts !== false, tts_langs: TTS_LANGS,
@@ -3356,11 +3362,14 @@ app.post('/api/voz/:canal/note', express.json({ limit: '4mb' }), async (req, res
     const s = await vozStreamer(canal); if (!s) return res.status(404).json({ error: 'Canal no encontrado' });
     const cfg = vozDefaults(s.voice_config);
     if (!vozIsOpen(cfg)) return res.status(400).json({ error: 'Este canal no está recibiendo notas de voz ahora' });
-    const paySilkly = cfg.pay === 'silkly';
+    const pm = vozPay(cfg);
     if (vozBanned(cfg, v.id, v.login)) return res.status(403).json({ error: 'No puedes mandar notas de voz en este canal' });
     if (await vozLimitReached(s)) return res.status(400).json({ error: `Este canal ya llegó al límite de ${VOZ_FREE_PER_STREAM} notas en este stream` });
     const open = await vozRest('GET', `streamer=eq.${canal}&viewer_id=eq.${v.id}&status=in.(${VOZ_OPEN.join(',')})&order=created_at.desc&limit=5`);
-    const waitingAudio = paySilkly ? null : (open || []).find(n => n.status === 'awaiting_audio');
+    // Si ya canjeó en Twitch y solo falta el audio, se usa ese canje; si no, paga como eligió en la página
+    const waitingAudio = pm.twitch ? (open || []).find(n => n.status === 'awaiting_audio') : null;
+    const paySilkly = !waitingAudio && pm.silkly && (req.body?.pay === 'silkly' || !pm.twitch);
+    if (!waitingAudio && !paySilkly && !pm.twitch) return res.status(400).json({ error: 'Este canal no está recibiendo notas de voz ahora' });
     if (!waitingAudio && (open || []).length) return res.status(400).json({ error: 'Ya tienes una nota esperando. Cuando la revisen podrás mandar otra.' });
 
     const kind = req.body?.kind === 'tts' ? 'tts' : 'audio';
@@ -3438,7 +3447,7 @@ async function handleVoiceRedemption(streamer, event) {
   const viewerId = String(event.user_id || ''), login = String(event.user_login || event.user_name || '').toLowerCase();
   const rewardId = event.reward?.id, redemptionId = event.id;
   const refund = () => isManagedReward(cfg) ? settleRedemption(streamer, rewardId, redemptionId, 'CANCELED') : null;
-  if (!cfg.enabled || cfg.pay === 'silkly' || vozBanned(cfg, viewerId, login)) { await refund(); return; }
+  if (!cfg.enabled || !vozPay(cfg).twitch || vozBanned(cfg, viewerId, login)) { await refund(); return; }
   if (await vozLimitReached(streamer)) { await refund(); botEvent('voice.limit', { channel: canal, user: event.user_name || login }); return; }
   const open = await vozRest('GET', `streamer=eq.${canal}&viewer_id=eq.${viewerId}&status=in.(${VOZ_OPEN.join(',')})&order=created_at.desc&limit=5`).catch(() => []);
   const waiting = (open || []).find(n => n.status === 'awaiting_redemption');
@@ -3542,8 +3551,12 @@ app.post('/api/voz-config', requireAuth, async (req, res) => {
     const cfg = vozDefaults(s?.voice_config), b = req.body || {};
     if (typeof b.enabled === 'boolean') cfg.enabled = b.enabled;
     if (typeof b.allow_tts === 'boolean') cfg.allow_tts = b.allow_tts;
-    const payBefore = cfg.pay;
-    if (b.pay === 'twitch' || b.pay === 'silkly') cfg.pay = b.pay;
+    const twitchBefore = vozPay(cfg).twitch;
+    if (typeof b.pay_twitch === 'boolean') cfg.pay_twitch = b.pay_twitch;
+    if (typeof b.pay_silkly === 'boolean') cfg.pay_silkly = b.pay_silkly;
+    if (cfg.pay_twitch === undefined) cfg.pay_twitch = cfg.pay !== 'silkly';
+    if (cfg.pay_silkly === undefined) cfg.pay_silkly = cfg.pay === 'silkly';
+    delete cfg.pay;
     if (b.points_cost != null) {
       const pc = parseInt(b.points_cost);
       if (!Number.isInteger(pc) || pc < 1 || pc > 10000000) return res.status(400).json({ error: 'El precio debe ser de 1 punto o más' });
@@ -3563,10 +3576,10 @@ app.post('/api/voz-config', requireAuth, async (req, res) => {
       cfg.cost = cost;
     }
     // Pausar/activar la recompensa en Twitch junto con el interruptor (y pausarla si ahora se paga con puntos de SilklyBot)
-    if ((typeof b.enabled === 'boolean' || cfg.pay !== payBefore) && isManagedReward(cfg)) {
+    if ((typeof b.enabled === 'boolean' || vozPay(cfg).twitch !== twitchBefore) && isManagedReward(cfg)) {
       const tok = await getFreshTwitchToken(s);
       await fetch(`https://api.twitch.tv/helix/channel_points/custom_rewards?broadcaster_id=${s.twitch_id}&id=${cfg.reward_id}`, {
-        method: 'PATCH', headers: { Authorization: `Bearer ${tok}`, 'Client-Id': TWITCH_CLIENT_ID, 'Content-Type': 'application/json' }, body: JSON.stringify({ is_paused: !cfg.enabled || cfg.pay === 'silkly', prompt: vozRewardPrompt(String(s.twitch_username).toLowerCase()) }) }).catch(() => {});
+        method: 'PATCH', headers: { Authorization: `Bearer ${tok}`, 'Client-Id': TWITCH_CLIENT_ID, 'Content-Type': 'application/json' }, body: JSON.stringify({ is_paused: !cfg.enabled || !vozPay(cfg).twitch, prompt: vozRewardPrompt(String(s.twitch_username).toLowerCase()) }) }).catch(() => {});
     }
     await sbUpdate('streamers', { voice_config: cfg }, { twitch_id: req.session.user.id });
     res.json({ success: true, config: { ...cfg, bans: undefined }, warning: rewardMsg });
@@ -3578,7 +3591,7 @@ app.post('/api/voz-config/reward', requireAuth, async (req, res) => {
     const cfg = vozDefaults(s?.voice_config);
     const result = await createTwitchReward(s, { title: '🎙️ Nota de voz', cost: cfg.cost || 5000, prompt: vozRewardPrompt(String(s.twitch_username).toLowerCase()) });
     if (!result.ok) return res.status(result.status === 401 || result.status === 403 ? result.status : 400).json({ error: friendlyRewardError(result.status, result.message) });
-    cfg.reward_id = result.reward.id; cfg.managed_reward_id = result.reward.id; cfg.enabled = true;
+    cfg.reward_id = result.reward.id; cfg.managed_reward_id = result.reward.id; cfg.enabled = true; cfg.pay_twitch = true;
     await sbUpdate('streamers', { voice_config: cfg }, { twitch_id: req.session.user.id });
     console.log(`[voz] ${s.twitch_username} creó la recompensa de notas de voz`);
     res.json({ success: true, config: { ...cfg, bans: undefined } });
