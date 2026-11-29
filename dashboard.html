@@ -1684,8 +1684,8 @@ async function initSceneSection() {
   scRenderAll();
   if (!window._scResize) { window._scResize = true; window.addEventListener('resize', () => { if (document.getElementById('sec-escena').classList.contains('active')) scRenderLive(true); }); }
 }
-function scRenderAll() { scRenderBar(); scRenderBoxes(); scRenderList(); scRenderAdd(); scRenderLive(); }
-function scRenderBar() {
+function scRenderAll() { scRenderTop(); scRenderBoxes(); scRenderList(); scRenderAdd(); scRenderLive(); }
+function scRenderTop() {
   document.getElementById('scSel').innerHTML = scData.scenes.map((x, i) => `<option value="${i}" ${i === scCur ? 'selected' : ''}>${scEsc(x.name)}${i >= scData.max ? ' 🔒' : ''}</option>`).join('');
   const sc = scScene();
   document.getElementById('scLink').value = `${location.origin}/overlay/escena/${scUser()}${scCur > 0 ? '?s=' + sc.id : ''}`;
@@ -1696,7 +1696,7 @@ function scNew() {
   const name = prompt('Nombre de la escena', 'Escena ' + (scData.scenes.length + 1)); if (!name) return;
   scData.scenes.push({ id: scNewId('e'), name: name.slice(0, 30), items: [] }); scCur = scData.scenes.length - 1; scSel = null; scRenderAll(); scSave(true);
 }
-function scRename() { const n = prompt('Nuevo nombre', scScene().name); if (!n) return; scScene().name = n.slice(0, 30); scRenderBar(); scSave(true); }
+function scRename() { const n = prompt('Nuevo nombre', scScene().name); if (!n) return; scScene().name = n.slice(0, 30); scRenderTop(); scSave(true); }
 function scDeleteScene() {
   if (scData.scenes.length <= 1) { showToast('Tiene que quedar al menos una escena', 'error'); return; }
   if (!confirm(`¿Borrar la escena “${scScene().name}”? Su link deja de funcionar.`)) return;
@@ -1713,6 +1713,35 @@ async function scSrcFor(type, opt) {
   }
   if (type === 'youtube') { const full = await ytGetOverlayUrl(); try { const x = new URL(full, location.origin); return x.pathname + x.search; } catch (e) { return `/overlay/youtube/${u}?channel=${u}`; } }
   return `/overlay/${type}/${u}`;
+}
+function scAddOptions() {
+  const goals = (typeof goalList === 'function' ? goalList() : []) || [];
+  const counters = Object.keys(streamerData.counters || {});
+  const o = [['alerts'], ['spotify'], ['youtube'], ['ultimos']];
+  if (goals.length) goals.forEach(g => o.push(['goal', g.id, `🎯 Meta: ${g.title || g.name || g.id}`])); else o.push(['goal']);
+  o.push(['shoutout'], ['subathon']);
+  counters.forEach(c => o.push(['counter', c, `🔢 Contador: ${c}`]));
+  o.push(['sorteo']);
+  return o.map(([type, opt, label]) => ({ type, opt: opt ?? null, label: label || SC_TYPES[type].label, lock: SC_TYPES[type].pro && !userIsPro() }));
+}
+function scAddFromSelect(sel) {
+  const o = scAddOptions()[+sel.value]; sel.value = '';
+  if (!o) return;
+  if (o.lock) { showToast('El sorteo en pantalla es del plan Pro 💎', 'error'); return; }
+  scAdd(o.type, o.opt);
+}
+function scRenderBar() {
+  const el = document.getElementById('scBar'); if (!el) return;
+  const add = `<select class="form-input" style="width:auto;margin-left:auto;padding:7px 10px;font-size:12px;" onchange="scAddFromSelect(this)"><option value="">➕ Agregar overlay…</option>${scAddOptions().map((o, i) => `<option value="${i}">${scEsc(o.label)}${o.lock ? ' (PRO)' : ''}</option>`).join('')}</select>`;
+  const it = scSel && scScene().items.find(x => x.id === scSel);
+  if (!it) { el.innerHTML = `<span style="font-size:12px;color:var(--text-dim);">👆 Toca una caja para editarla aquí mismo</span>${add}`; return; }
+  const T = SC_TYPES[it.type] || {}, btn = 'class="btn btn-secondary" style="padding:5px 9px;font-size:12px;"';
+  el.innerHTML = `<b style="font-size:13px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${scEsc(it.label || T.label)}</b>
+    <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" ${it.on ? 'checked' : ''} onchange="scSet('${it.id}','on',this.checked)"> Mostrar</label>
+    ${T.vol ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;">🔊 <input type="range" min="0" max="100" step="5" value="${it.vol}" style="width:110px;" oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="scSet('${it.id}','vol',+this.value)"><span style="min-width:34px;">${it.vol}%</span></label>` : ''}
+    ${T.full ? '' : `<label style="display:flex;align-items:center;gap:6px;font-size:12px;" title="Tamaño del contenido">🔍 <input type="range" min="40" max="200" step="10" value="${it.zoom}" style="width:110px;" oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="scSet('${it.id}','zoom',+this.value)"><span style="min-width:38px;">${it.zoom}%</span></label>`}
+    <span style="display:flex;gap:5px;"><button ${btn} title="Más adelante" onclick="scOrder('${it.id}',1)">⬆</button><button ${btn} title="Más atrás" onclick="scOrder('${it.id}',-1)">⬇</button><button ${btn} title="Quitar" onclick="scRemove('${it.id}')">🗑️</button><button ${btn} title="Listo" onclick="scSel=null;scRenderBoxes();scRenderList()">✓</button></span>
+    ${add}`;
 }
 function scRenderAdd() {
   const pro = userIsPro();
@@ -1774,6 +1803,7 @@ function scMove(e) {
 }
 function scUp() { if (!scDrag) return; scDrag = null; scRenderList(); scSave(); }
 function scRenderList() {
+  scRenderBar();
   const sc = scScene(), el = document.getElementById('scList');
   if (!sc.items.length) { el.innerHTML = `<div style="font-size:13px;color:var(--text-dim);text-align:center;padding:18px 6px;">Todavía no hay nada. Agrega tus overlays desde “➕ Agregar”.</div>`; return; }
   el.innerHTML = sc.items.map((it, i) => {
@@ -1786,7 +1816,7 @@ function scRenderList() {
         <button class="btn btn-secondary" style="padding:3px 8px;font-size:11px;" title="Más atrás" onclick="scOrder('${it.id}',-1)">⬇</button>
         <button class="btn btn-secondary" style="padding:3px 8px;font-size:11px;" title="Quitar" onclick="scRemove('${it.id}')">🗑️</button>
       </div>
-      ${sel ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+      ${sel ? `<div style="font-size:11px;color:var(--purple-light);margin-top:6px;">⬆ Sus controles están en la barra de arriba de la pantalla</div><div style="display:none;">
         ${T.vol ? `<div><div class="form-label" style="font-size:11px;">🔊 Volumen: ${it.vol}%</div><input type="range" min="0" max="100" step="5" value="${it.vol}" style="width:100%;" onchange="scSet('${it.id}','vol',+this.value)"></div>` : ''}
         ${T.full ? '' : `<div><div class="form-label" style="font-size:11px;">🔍 Tamaño del contenido: ${it.zoom}%</div><input type="range" min="40" max="200" step="10" value="${it.zoom}" style="width:100%;" onchange="scSet('${it.id}','zoom',+this.value)"></div>`}
         <div style="grid-column:1/-1;font-size:11px;color:var(--text-dim);">Posición ${it.x}, ${it.y} · Caja ${it.w} × ${it.h}</div>
@@ -1794,6 +1824,14 @@ function scRenderList() {
     </div>`;
   }).join('');
 }
+document.addEventListener('keydown', e => {
+  if (!scSel || !document.getElementById('sec-escena')?.classList.contains('active') || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  const it = scScene().items.find(x => x.id === scSel); if (!it) return;
+  const st = e.shiftKey ? 50 : 10, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
+  if (mv) { e.preventDefault(); it.x += mv[0]; it.y += mv[1]; scRenderBoxes(); scRenderList(); scSave(); }
+  else if (e.key === 'Delete') { e.preventDefault(); scRemove(it.id); }
+  else if (e.key === 'Escape') { scSel = null; scRenderBoxes(); scRenderList(); }
+});
 function scSet(id, k, v) { const it = scScene().items.find(x => x.id === id); if (!it) return; it[k] = v; scRenderBoxes(); scRenderList(); scSave(); }
 function scOrder(id, dir) {
   const a = scScene().items, i = a.findIndex(x => x.id === id), j = i + dir;
@@ -4829,12 +4867,13 @@ function renderMain() {
           <button class="btn btn-secondary" onclick="scDeleteScene()">🗑️</button>
           <label style="margin-left:auto;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-dim);cursor:pointer;"><input type="checkbox" id="scLive" checked onchange="scRenderLive()"> Ver los overlays reales</label>
         </div>
-        <div id="scCanvas" style="position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:repeating-conic-gradient(#1b1b22 0 25%,#16161c 0 50%) 0 0/28px 28px;border:1px solid rgba(255,255,255,0.08);user-select:none;touch-action:none;">
+        <div id="scBar" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:46px;padding:8px 12px;margin-bottom:10px;border-radius:10px;background:rgba(145,71,255,0.07);border:1px solid rgba(145,71,255,0.2);"></div>
+        <div id="scCanvas" style="position:relative;width:100%;max-width:calc((100vh - 190px) * 16 / 9);min-width:min(100%,560px);margin:0 auto;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:repeating-conic-gradient(#1b1b22 0 25%,#16161c 0 50%) 0 0/28px 28px;border:1px solid rgba(255,255,255,0.08);user-select:none;touch-action:none;">
           <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:rgba(255,255,255,0.18);font-weight:700;letter-spacing:1px;">🎮 TU JUEGO AQUÍ · 1920 × 1080</div>
           <iframe id="scLiveFrame" title="Vista en vivo" style="position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none;background:transparent;"></iframe>
           <div id="scBoxes" style="position:absolute;inset:0;"></div>
         </div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:6px;">Arrastra para mover · la esquina de abajo a la derecha cambia el tamaño · se guarda solo</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:6px;">Arrastra para mover · la esquina de abajo a la derecha cambia el tamaño · con una caja elegida, las flechas del teclado la mueven · se guarda solo</div>
         <div style="display:flex;gap:8px;margin-top:14px;align-items:center;">
           <input class="form-input" id="scLink" readonly style="flex:1;font-size:12px;font-family:var(--mono,monospace);color:var(--purple-light);">
           <button class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('scLink').value);showToast('Link copiado ✓')">📋 Copiar link</button>
