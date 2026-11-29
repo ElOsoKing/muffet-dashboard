@@ -63,8 +63,18 @@ function render(items) {
   });
   Object.keys(els).forEach(id => { if (!seen.has(id)) { els[id].box.remove(); delete els[id]; } });
 }
-let last = '';
+let last = '', liveAt = 0;
+// Vista previa del dashboard: el editor manda la escena al instante (incluso mientras arrastras), sin esperar a que se guarde
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || e.data?.type !== 'silkly-scene' || !Array.isArray(e.data.items)) return;
+  liveAt = Date.now();
+  const items = e.data.items.filter(i => i.on !== false);
+  document.getElementById('msg').style.display = 'none';
+  last = JSON.stringify(items);
+  render(items);
+});
 async function load() {
+  if (Date.now() - liveAt < 20000) return; // el editor está mandando los cambios en vivo
   try {
     const r = await fetch(`/api/scene/${encodeURIComponent(user)}${sceneQ}`, { cache: 'no-store' });
     const d = await r.json();
@@ -77,7 +87,7 @@ async function load() {
   } catch (e) {}
 }
 load();
-setInterval(load, 5000); // los cambios del editor se ven solos en OBS
+setInterval(load, qs.get('preview') === '1' ? 5000 : 1500); // los cambios del editor llegan solos a OBS en 1-2 segundos
 </script>
 </body>
 </html>
