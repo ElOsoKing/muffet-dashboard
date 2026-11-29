@@ -66,6 +66,13 @@ audio{width:100%;margin-top:10px;height:38px}
 .wallet{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(240,192,96,.08);border:1px solid rgba(240,192,96,.25);font-size:13px}
 .wallet b{color:var(--yellow)}
 .wallet.low{background:rgba(255,77,109,.08);border-color:rgba(255,77,109,.3)}
+.paypick{display:grid;gap:8px;margin-top:14px}
+.paypick .lbl{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
+.paypick label{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:12px;border:1px solid var(--line);cursor:pointer;background:rgba(255,255,255,.02)}
+.paypick label.on{border-color:rgba(183,148,255,.7);background:rgba(145,71,255,.12)}
+.paypick input{margin-top:3px;accent-color:#9147ff}
+.paypick b{font-size:13px}
+.paypick small{display:block;font-size:11.5px;color:var(--dim);line-height:1.45;margin-top:2px}
 .hidden{display:none!important}
 </style>
 </head>
@@ -118,6 +125,7 @@ audio{width:100%;margin-top:10px;height:38px}
       </ul>
       <div class="fx hidden" id="fx"></div>
       <audio id="preview" controls class="hidden"></audio>
+      <div class="paypick hidden" id="payPick"></div>
       <div class="wallet hidden" id="wallet"></div>
       <div class="err" id="err"></div>
       <button class="btn full" id="send" disabled>📨 Enviar mi nota</button>
@@ -150,10 +158,8 @@ const fmtPts = n => Number(n || 0).toLocaleString();
 async function load() {
   try { info = await (await fetch('/api/voz/' + encodeURIComponent(canal) + '/info', { cache: 'no-store' })).json(); } catch (e) { return; }
   if (info.error) { $('off').classList.remove('hidden'); $('off').querySelector('h2').textContent = info.error; return; }
-  if (info.pay === 'silkly') {
-    $('step2').innerHTML = `Pulsa <b>Enviar</b>: se paga con tus <b>puntos de SilklyBot</b> de este canal (<b>${fmtPts(info.points_cost)} ${esc(info.points_name)}</b>). Los juntas estando en el chat; mira cuántos tienes con <b>!puntos</b>.`;
-    $('step4').innerHTML = 'Si no la aprueban, <b>te devolvemos los puntos</b> solo.';
-  } else $('costTxt').textContent = fmtPts(info.cost) + ' puntos';
+  if (!payChoice || (payChoice === 'silkly' && !info.pay_silkly) || (payChoice === 'twitch' && !info.pay_twitch)) payChoice = info.pay_silkly ? 'silkly' : 'twitch';
+  renderSteps();
   if (info.can_moderate) $('modLink').innerHTML = '🛡️ Eres mod de este canal: <a href="/voz/' + encodeURIComponent(canal) + '/mods">abrir el panel de mods</a>';
   const sel = $('ttsLang'); if (!sel.options.length) sel.innerHTML = Object.entries(info.tts_langs || { es: 'Español' }).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   $('tabTts').classList.toggle('hidden', !info.allow_tts);
@@ -173,10 +179,12 @@ function render() {
   else if (n && n.status === 'awaiting_audio') html = `<div class="big">👇</div><h2>Ya canjeaste: ahora manda tu audio</h2><p>Graba, sube o escribe tu nota abajo y pulsa Enviar. Si no la mandas en ${info.wait_min} minutos, Twitch te devuelve los puntos.</p>`;
   else if (n && n.status === 'pending') { composer = false; html = `<div class="big">🎧</div><h2>Un mod la está por escuchar</h2><p>Si la aprueban, suena en el stream con tu nombre. Puedes dejar esta página abierta para ver qué pasa.</p>`; }
   else if (n && n.status === 'approved' && Date.now() - Date.parse(n.decided_at || n.created_at) < 3600e3) html = `<div class="big">🎉</div><h2>¡Tu nota sonó en el stream!</h2><p>Si quieres, puedes mandar otra.</p>`;
-  else if (n && (n.status === 'deleted') && Date.now() - Date.parse(n.decided_at || n.created_at) < 3600e3) html = `<div class="big">🙈</div><h2>Los mods no aprobaron tu nota</h2><p>${info.pay === 'silkly' ? 'Ya te devolvimos los puntos.' : 'Twitch ya te devolvió los puntos.'} Puedes intentar con otra.</p>`;
-  if (info.pay === 'silkly' && info.points_off) { composer = false; html = html || `<div class="big">🔇</div><h2>Los puntos de este canal están apagados</h2><p>Vuelve cuando el canal los active.</p>`; }
+  else if (n && (n.status === 'deleted') && Date.now() - Date.parse(n.decided_at || n.created_at) < 3600e3) html = `<div class="big">🙈</div><h2>Los mods no aprobaron tu nota</h2><p>${n.paid_silkly ? 'Ya te devolvimos los puntos.' : 'Twitch ya te devolvió los puntos.'} Puedes intentar con otra.</p>`;
+  if (info.pay_silkly && !info.pay_twitch && info.points_off) { composer = false; html = html || `<div class="big">🔇</div><h2>Los puntos de este canal están apagados</h2><p>Vuelve cuando el canal los active.</p>`; }
   st.innerHTML = html; show('status', !!html);
   show('composer', composer);
+  awaitingAudio = !!(n && n.status === 'awaiting_audio');
+  renderPayPick();
   renderWallet();
   show('fx', composer && !!info.effects && mode !== 'tts' && !!lastBuf);
   clearInterval(poll);
@@ -192,12 +200,35 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
 function resetAudio() { lastBuf = null; fxCur = 'normal'; wavB64 = null; $('preview').classList.add('hidden'); $('checks').classList.add('hidden'); $('err').textContent = ''; setCheck('audio', 0); setCheck('dur', 0); setCheck('clean', 0); }
 function setCheck(c, s) { const li = document.querySelector(`[data-c="${c}"]`); li.className = s === 1 ? 'ok' : s === -1 ? 'bad' : ''; li.textContent = (s === 1 ? '✓ ' : s === -1 ? '✕ ' : '○ ') + li.textContent.replace(/^[✓✕○] /, ''); }
 function updateSend() {
-  const low = info && info.pay === 'silkly' && info.balance != null && info.balance < info.points_cost;
+  const low = info && useSilkly() && info.balance != null && info.balance < info.points_cost;
   $('send').disabled = low || (mode === 'tts' ? $('ttsText').value.trim().length < 2 : !wavB64);
+}
+// ── Con qué paga: puntos de SilklyBot (aquí mismo) o puntos del canal de Twitch (canjeando) ──
+let payChoice = null, awaitingAudio = false;
+const useSilkly = () => !!info && info.pay_silkly && !awaitingAudio && payChoice === 'silkly';
+function renderSteps() {
+  if (useSilkly()) {
+    $('step2').innerHTML = `Pulsa <b>Enviar</b> y listo: se paga aquí mismo con tus <b>puntos de SilklyBot</b> (<b>${fmtPts(info.points_cost)} ${esc(info.points_name)}</b>). <b>No tienes que canjear nada en Twitch.</b> Los puntos los juntas estando en el chat; mira cuántos tienes con <b>!puntos</b>.`;
+    $('step4').innerHTML = 'Si no la aprueban, <b>te devolvemos los puntos</b> solo.';
+  } else {
+    $('step2').innerHTML = `En el chat de Twitch, <b>canjea “🎙️ Nota de voz”</b> con tus puntos del canal (<b>${fmtPts(info.cost)} puntos</b>). Puede ser antes o después de enviarla.`;
+    $('step4').innerHTML = 'Si no la aprueban, <b>Twitch te devuelve los puntos</b> solo.';
+  }
+}
+function renderPayPick() {
+  const el = $('payPick');
+  if (!info || !info.pay_silkly || !info.pay_twitch || awaitingAudio || $('composer').classList.contains('hidden')) { el.classList.add('hidden'); renderSteps(); return; }
+  const opt = (v, icon, title, desc) => `<label class="${payChoice === v ? 'on' : ''}"><input type="radio" name="pay" value="${v}" ${payChoice === v ? 'checked' : ''}><span><b>${icon} ${title}</b><small>${desc}</small></span></label>`;
+  el.innerHTML = '<span class="lbl">💳 ¿Con qué pagas?</span>'
+    + opt('silkly', '🕷️', `Puntos de SilklyBot · ${fmtPts(info.points_cost)} ${esc(info.points_name)}`, 'Pagas aquí mismo al enviar. No tienes que canjear nada en Twitch.')
+    + opt('twitch', '🟣', `Puntos del canal de Twitch · ${fmtPts(info.cost)}`, 'Después de enviarla, canjeas “🎙️ Nota de voz” en el chat de Twitch.');
+  el.querySelectorAll('input').forEach(i => i.onchange = () => { payChoice = i.value; renderPayPick(); renderWallet(); });
+  el.classList.remove('hidden');
+  renderSteps();
 }
 function renderWallet() {
   const w = $('wallet');
-  if (!info || info.pay !== 'silkly' || !info.viewer || $('composer').classList.contains('hidden')) { w.classList.add('hidden'); $('send').textContent = '📨 Enviar mi nota'; return; }
+  if (!info || !useSilkly() || !info.viewer || $('composer').classList.contains('hidden')) { w.classList.add('hidden'); $('send').textContent = '📨 Enviar mi nota'; updateSend(); return; }
   const low = info.balance != null && info.balance < info.points_cost;
   w.classList.remove('hidden'); w.classList.toggle('low', low);
   w.innerHTML = `<span>${esc(info.points_emoji)} Tienes <b>${info.balance == null ? '?' : fmtPts(info.balance)}</b> ${esc(info.points_name)}</span><span>La nota cuesta <b>${fmtPts(info.points_cost)}</b></span>`;
@@ -306,6 +337,7 @@ function encodeWav(samples, rate) {
 $('send').onclick = async () => {
   $('send').disabled = true; $('err').textContent = '';
   const body = mode === 'tts' ? { kind: 'tts', text: $('ttsText').value.trim(), lang: $('ttsLang').value } : { kind: 'audio', data: wavB64 };
+  body.pay = useSilkly() ? 'silkly' : 'twitch';
   try {
     const r = await fetch('/api/voz/' + encodeURIComponent(canal) + '/note', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
