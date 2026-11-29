@@ -1738,8 +1738,8 @@ function scRenderBar() {
   const T = SC_TYPES[it.type] || {}, btn = 'class="btn btn-secondary" style="padding:5px 9px;font-size:12px;"';
   el.innerHTML = `<b style="font-size:13px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${scEsc(it.label || T.label)}</b>
     <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" ${it.on ? 'checked' : ''} onchange="scSet('${it.id}','on',this.checked)"> Mostrar</label>
-    ${T.vol ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;">🔊 <input type="range" min="0" max="100" step="5" value="${it.vol}" style="width:110px;" oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="scSet('${it.id}','vol',+this.value)"><span style="min-width:34px;">${it.vol}%</span></label>` : ''}
-    ${T.full ? '' : `<label style="display:flex;align-items:center;gap:6px;font-size:12px;" title="Tamaño del contenido">🔍 <input type="range" min="40" max="200" step="10" value="${it.zoom}" style="width:110px;" oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="scSet('${it.id}','zoom',+this.value)"><span style="min-width:38px;">${it.zoom}%</span></label>`}
+    ${T.vol ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;">🔊 <input type="range" min="0" max="100" step="5" value="${it.vol}" style="width:110px;" oninput="this.nextElementSibling.textContent=this.value+'%';scLiveSet('${it.id}','vol',+this.value)" onchange="scSet('${it.id}','vol',+this.value)"><span style="min-width:34px;">${it.vol}%</span></label>` : ''}
+    ${T.full ? '' : `<label style="display:flex;align-items:center;gap:6px;font-size:12px;" title="Tamaño del contenido">🔍 <input type="range" min="40" max="200" step="10" value="${it.zoom}" style="width:110px;" oninput="this.nextElementSibling.textContent=this.value+'%';scLiveSet('${it.id}','zoom',+this.value)" onchange="scSet('${it.id}','zoom',+this.value)"><span style="min-width:38px;">${it.zoom}%</span></label>`}
     <span style="display:flex;gap:5px;"><button ${btn} title="Más adelante" onclick="scOrder('${it.id}',1)">⬆</button><button ${btn} title="Más atrás" onclick="scOrder('${it.id}',-1)">⬇</button><button ${btn} title="Quitar" onclick="scRemove('${it.id}')">🗑️</button><button ${btn} title="Listo" onclick="scSel=null;scRenderBoxes();scRenderList()">✓</button></span>
     ${add}`;
 }
@@ -1800,6 +1800,7 @@ function scMove(e) {
     it.y = Math.min(1080 - 20, Math.max(-it.h + 20, snap(d.oy + dy)));
   }
   Object.assign(d.b.style, { left: it.x / 19.2 + '%', top: it.y / 10.8 + '%', width: it.w / 19.2 + '%', height: it.h / 10.8 + '%' });
+  scPushLive();
 }
 function scUp() { if (!scDrag) return; scDrag = null; scRenderList(); scSave(); }
 function scRenderList() {
@@ -1832,6 +1833,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Delete') { e.preventDefault(); scRemove(it.id); }
   else if (e.key === 'Escape') { scSel = null; scRenderBoxes(); scRenderList(); }
 });
+function scLiveSet(id, k, v) { const it = scScene().items.find(x => x.id === id); if (it) { it[k] = v; scPushLive(); } }
 function scSet(id, k, v) { const it = scScene().items.find(x => x.id === id); if (!it) return; it[k] = v; scRenderBoxes(); scRenderList(); scSave(); }
 function scOrder(id, dir) {
   const a = scScene().items, i = a.findIndex(x => x.id === id), j = i + dir;
@@ -1843,10 +1845,24 @@ function scRenderLive(onlyScale) {
   fr.style.display = on ? '' : 'none';
   fr.style.transform = `scale(${cv.clientWidth / 1920})`;
   if (onlyScale) return;
-  if (on) { const want = `/overlay/escena/${encodeURIComponent(scUser())}?s=${scScene().id}&preview=1`; if (fr.getAttribute('src') !== want) fr.src = want; }
+  if (on) {
+    const want = `/overlay/escena/${encodeURIComponent(scUser())}?s=${scScene().id}&preview=1`;
+    if (fr.getAttribute('src') !== want) { fr.onload = () => scPushLive(); fr.src = want; } else scPushLive();
+  }
   scRenderBoxes();
 }
+// Manda la escena a la vista previa al instante (sin esperar a guardar)
+let scLiveRaf = 0;
+function scPushLive() {
+  if (scLiveRaf) return;
+  scLiveRaf = requestAnimationFrame(() => {
+    scLiveRaf = 0;
+    const fr = document.getElementById('scLiveFrame');
+    try { fr?.contentWindow?.postMessage({ type: 'silkly-scene', items: scScene().items }, location.origin); } catch (e) {}
+  });
+}
 function scSave(now) {
+  scPushLive();
   clearTimeout(scSaveT);
   scSaveT = setTimeout(async () => {
     try {
@@ -1856,7 +1872,7 @@ function scSave(now) {
       const labels = {}; scData.scenes.forEach(sc => sc.items.forEach(i => labels[i.id] = i.label));
       d.scenes.forEach(sc => sc.items.forEach(i => { if (labels[i.id]) i.label = labels[i.id]; }));
     } catch (e) { showToast('Error de conexión', 'error'); }
-  }, now ? 0 : 700);
+  }, now ? 0 : 350);
 }
 
 // ── Notas de voz ──
