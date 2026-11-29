@@ -1713,6 +1713,8 @@ const SC_TYPES = {
   subathon: { label: '⏱️ Subatón', box: [1480, 160, 420, 140], color: '183,148,255' },
   counter:  { label: '🔢 Contador', box: [1480, 320, 420, 140], color: '64,208,144' },
   sorteo:   { label: '🎉 Sorteo', box: [480, 140, 960, 540], full: true, pro: true, color: '255,170,60' },
+  image:    { label: '🖼️ Imagen o logo', box: [1640, 40, 240, 240], own: true, color: '210,210,220' },
+  text:     { label: '✏️ Texto', box: [560, 950, 800, 90], own: true, color: '255,255,255' },
 };
 let scData = null, scCur = 0, scSel = null, scSaveT = null;
 const scEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1731,7 +1733,12 @@ function scRenderAll() { scRenderTop(); scRenderBoxes(); scRenderList(); scRende
 function scRenderTop() {
   document.getElementById('scSel').innerHTML = scData.scenes.map((x, i) => `<option value="${i}" ${i === scCur ? 'selected' : ''}>${scEsc(x.name)}${i >= scData.max ? ' 🔒' : ''}</option>`).join('');
   const sc = scScene();
+  // La primera escena usa el link principal (así siguen sirviendo los links que ya están en OBS); las demás, su link fijo
   document.getElementById('scLink').value = `${location.origin}/overlay/escena/${scUser()}${scCur > 0 ? '?s=' + sc.id : ''}`;
+  const hint = document.getElementById('scSwitchHint');
+  if (hint) hint.innerHTML = scData.scenes.length > 1 && scData.max > 1
+    ? `🔀 El link principal (<code>/overlay/escena/${scEsc(scUser())}</code>) muestra la escena activa: tú o tus mods la cambian en el chat con <b>!escena nombre</b>, por ejemplo <b>!escena ${scEsc(scData.scenes[1].name.split(' ')[0].toLowerCase())}</b>. Cada escena tiene además su propio link fijo, por si prefieres ponerlas en escenas distintas de OBS.`
+    : (scData.max > 1 ? '' : '🔀 Con Pro puedes tener varias escenas y cambiarlas desde el chat con <b>!escena nombre</b>.');
 }
 function scPick(i) { scCur = +i; scSel = null; scRenderAll(); }
 function scNew() {
@@ -1764,7 +1771,7 @@ function scAddOptions() {
   if (goals.length) goals.forEach(g => o.push(['goal', g.id, `🎯 Meta: ${g.title || g.name || g.id}`])); else o.push(['goal']);
   o.push(['shoutout'], ['subathon']);
   counters.forEach(c => o.push(['counter', c, `🔢 Contador: ${c}`]));
-  o.push(['sorteo']);
+  o.push(['image'], ['text'], ['sorteo']);
   return o.map(([type, opt, label]) => ({ type, opt: opt ?? null, label: label || SC_TYPES[type].label, lock: SC_TYPES[type].pro && !userIsPro() }));
 }
 function scAddFromSelect(sel) {
@@ -1786,11 +1793,22 @@ function scRenderBar() {
   el.innerHTML = `<b style="font-size:13px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${scEsc(it.label || T.label)}</b>
     <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" ${it.on ? 'checked' : ''} onchange="scSet('${it.id}','on',this.checked)"> Mostrar</label>
     ${T.vol ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;">🔊 <input type="range" min="0" max="100" step="5" value="${it.vol}" style="width:110px;" oninput="this.nextElementSibling.textContent=this.value+'%';scLiveSet('${it.id}','vol',+this.value)" onchange="scSet('${it.id}','vol',+this.value)"><span style="min-width:34px;">${it.vol}%</span></label>` : ''}
-    ${T.full ? '' : `<label style="display:flex;align-items:center;gap:6px;font-size:12px;" title="Tamaño del contenido">🔍 <input type="range" min="40" max="200" step="10" value="${it.zoom}" style="width:110px;" oninput="this.nextElementSibling.textContent=this.value+'%';scLiveSet('${it.id}','zoom',+this.value)" onchange="scSet('${it.id}','zoom',+this.value)"><span style="min-width:38px;">${it.zoom}%</span></label>`}
+    ${it.type === 'image' ? `<button ${btn} onclick="scPickImage(u=>scSet('${it.id}','img',u))">🖼️ Cambiar</button><button ${btn} onclick="scImageLink('${it.id}')">🔗 Link</button>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;" title="Transparencia">👻 <input type="range" min="10" max="100" step="5" value="${it.opacity ?? 100}" style="width:90px;" oninput="this.nextElementSibling.textContent=this.value+'%';scLiveSet('${it.id}','opacity',+this.value)" onchange="scSet('${it.id}','opacity',+this.value)"><span style="min-width:34px;">${it.opacity ?? 100}%</span></label>` : ''}
+    ${T.full || T.own ? '' : `<label style="display:flex;align-items:center;gap:6px;font-size:12px;" title="Tamaño del contenido">🔍 <input type="range" min="40" max="200" step="10" value="${it.zoom}" style="width:110px;" oninput="this.nextElementSibling.textContent=this.value+'%';scLiveSet('${it.id}','zoom',+this.value)" onchange="scSet('${it.id}','zoom',+this.value)"><span style="min-width:38px;">${it.zoom}%</span></label>`}
     ${it.type === 'alerts' ? `<select class="form-input" style="width:auto;padding:6px 9px;font-size:12px;" onchange="if(this.value){scTest(this.value);this.value=''}"><option value="">▶ Probar…</option><option value="follow">💜 Follow</option><option value="sub">⭐ Sub</option><option value="tip">💸 Propina</option><option value="raid">🚀 Raid</option><option value="voice">🎙️ Nota de voz</option></select>` : ''}
     ${['shoutout', 'goal', 'ultimos', 'spotify'].includes(it.type) ? `<button ${btn} onclick="scDemo('${it.id}')">${it.type === 'shoutout' ? '▶ Probar clip' : '👀 Ver ejemplo'}</button>` : ''}
     <span style="display:flex;gap:5px;"><button ${btn} title="Más adelante" onclick="scOrder('${it.id}',1)">⬆</button><button ${btn} title="Más atrás" onclick="scOrder('${it.id}',-1)">⬇</button><button ${btn} title="Quitar" onclick="scRemove('${it.id}')">🗑️</button><button ${btn} title="Listo" onclick="scSel=null;scRenderBoxes();scRenderList()">✓</button></span>
-    ${add}`;
+    ${add}
+    ${it.type === 'text' ? `<div style="flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;padding-top:6px;border-top:1px solid rgba(255,255,255,.06);">
+      <textarea class="form-input" rows="3" style="flex:1;min-width:240px;font-size:12px;resize:vertical;" placeholder="Una frase por línea: van rotando" oninput="scLiveSet('${it.id}','lines',this.value.split('\\n').map(l=>l.trim()).filter(Boolean))" onchange="scSet('${it.id}','lines',this.value.split('\\n').map(l=>l.trim()).filter(Boolean))">${scEsc((it.lines || []).join('\n'))}</textarea>
+      <div style="display:grid;grid-template-columns:auto auto;gap:6px 10px;align-items:center;font-size:12px;">
+        <span>🎨 Color</span><input type="color" value="${it.color || '#ffffff'}" oninput="scLiveSet('${it.id}','color',this.value)" onchange="scSet('${it.id}','color',this.value)" style="width:44px;height:26px;border:0;background:none;">
+        <span>🔠 Letra</span><span><input type="range" min="16" max="120" step="2" value="${it.size || 40}" style="width:100px;" oninput="this.nextElementSibling.textContent=this.value;scLiveSet('${it.id}','size',+this.value)" onchange="scSet('${it.id}','size',+this.value)"><span style="margin-left:4px;">${it.size || 40}</span></span>
+        <span>🖼️ Fondo</span><select class="form-input" style="padding:4px 8px;font-size:12px;" onchange="scSet('${it.id}','bg',this.value)">${[['card', 'Tarjeta'], ['neon', 'Neón'], ['dark', 'Oscuro'], ['none', 'Sin fondo']].map(([v, l]) => `<option value="${v}" ${it.bg === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <span>⏱️ Cambia cada</span><select class="form-input" style="padding:4px 8px;font-size:12px;" onchange="scSet('${it.id}','every',+this.value)">${[4, 6, 8, 12, 20, 30, 60].map(v => `<option value="${v}" ${it.every === v ? 'selected' : ''}>${v} s</option>`).join('')}</select>
+        <span>↔️ Alinear</span><select class="form-input" style="padding:4px 8px;font-size:12px;" onchange="scSet('${it.id}','align',this.value)">${[['center', 'Centro'], ['left', 'Izquierda'], ['right', 'Derecha']].map(([v, l]) => `<option value="${v}" ${it.align === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      </div></div>` : ''}`;
 }
 function scRenderAdd() {
   const pro = userIsPro();
@@ -1807,9 +1825,46 @@ function scRenderAdd() {
   h += row('sorteo');
   document.getElementById('scAdd').innerHTML = h;
 }
+// Sube una imagen, GIF o video corto (usa el mismo espacio que las alertas multimedia)
+function scPickImage(done) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm';
+  inp.onchange = () => {
+    const f = inp.files[0]; if (!f) return;
+    if (f.size > 15 * 1024 * 1024) { showToast('El archivo pesa demasiado', 'error'); return; }
+    const rd = new FileReader();
+    rd.onload = async () => {
+      showToast('Subiendo…');
+      try {
+        const r = await fetch('/api/media-alerts/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: f.name, mime: f.type, data: String(rd.result).split(',')[1] }) });
+        const d = await r.json();
+        if (!r.ok) { showToast(d.error || 'No se pudo subir', 'error'); return; }
+        done(d.url); showToast('Imagen lista ✓');
+      } catch (e) { showToast('Error de conexión', 'error'); }
+    };
+    rd.readAsDataURL(f);
+  };
+  inp.click();
+}
+function scImageLink(id) {
+  const it = scScene().items.find(x => x.id === id); if (!it) return;
+  const u = prompt('Pega el link de la imagen (tiene que empezar con https://)', it.img || 'https://');
+  if (!u) return;
+  if (!/^https:\/\/\S{5,500}$/.test(u.trim())) { showToast('Ese link no sirve: tiene que empezar con https://', 'error'); return; }
+  scSet(id, 'img', u.trim());
+}
 async function scAdd(type, opt) {
   const T = SC_TYPES[type], sc = scScene();
   if (sc.items.length >= 20) { showToast('Máximo 20 elementos por escena', 'error'); return; }
+  if (type === 'image') {
+    scPickImage(url => { const [x, y, w, h] = T.box; const it = { id: scNewId('i'), type, src: '', img: url, x, y, w, h, zoom: 100, vol: 100, opacity: 100, on: true, label: T.label }; sc.items.push(it); scSel = it.id; scRenderBoxes(); scRenderList(); scSave(); });
+    return;
+  }
+  if (type === 'text') {
+    const [x, y, w, h] = T.box;
+    const it = { id: scNewId('i'), type, src: '', lines: ['¡Gracias por estar aquí! 💜', 'Sígueme en redes: @' + scUser()], every: 8, size: 40, color: '#ffffff', bg: 'card', align: 'center', x, y, w, h, zoom: 100, vol: 100, on: true, label: T.label };
+    sc.items.push(it); scSel = it.id; scRenderBoxes(); scRenderList(); scSave();
+    return;
+  }
   let [x, y, w, h] = T.box;
   if (type === 'ultimos') { const est = streamerData.alert_box?.ticker?.estilo || 'rotar'; if (est === 'barra') [x, y, w, h] = [0, 1000, 1920, 80]; if (est === 'tarjetas') [x, y, w, h] = [20, 200, 460, 560]; }
   const n = sc.items.filter(i => i.type === type).length; x += n * 30; y += n * 30;
@@ -1838,20 +1893,48 @@ function scDown(e) {
   scDrag.b.setPointerCapture?.(e.pointerId);
   scDrag.b.addEventListener('pointermove', scMove); scDrag.b.addEventListener('pointerup', scUp); scDrag.b.addEventListener('pointercancel', scUp);
 }
+// Imán: los bordes y el centro de la caja se pegan a los bordes y el centro de la pantalla y de las otras cajas (Alt lo apaga)
+const SC_SNAP = 14;
+function scSnapLines(axis, skip) {
+  const L = axis === 'x' ? [0, 960, 1920] : [0, 540, 1080];
+  scScene().items.forEach(o => { if (o.id === skip || !o.on) return; const p = axis === 'x' ? o.x : o.y, s = axis === 'x' ? o.w : o.h; L.push(p, p + s / 2, p + s); });
+  return L;
+}
+function scSnap(pos, size, lines, edgesOnly) {
+  let best = null;
+  (edgesOnly ? [[size, 1]] : [[0, 0], [size / 2, .5], [size, 1]]).forEach(([off]) => lines.forEach(l => { const dd = l - (pos + off); if (Math.abs(dd) <= SC_SNAP && (!best || Math.abs(dd) < Math.abs(best.d))) best = { d: dd, line: l }; }));
+  return best;
+}
+function scGuide(axis, v) {
+  let g = document.getElementById('scGuide' + axis);
+  if (!g) { g = document.createElement('div'); g.id = 'scGuide' + axis; g.style.cssText = 'position:absolute;z-index:999;pointer-events:none;background:#ff6fb5;box-shadow:0 0 6px #ff6fb5;' + (axis === 'x' ? 'top:0;bottom:0;width:1px;' : 'left:0;right:0;height:1px;'); document.getElementById('scBoxes').appendChild(g); }
+  g.style.display = v == null ? 'none' : 'block';
+  if (v != null) g.style[axis === 'x' ? 'left' : 'top'] = (axis === 'x' ? v / 19.2 : v / 10.8) + '%';
+}
 function scMove(e) {
   const d = scDrag; if (!d) return;
-  const dx = (e.clientX - d.sx) * d.k, dy = (e.clientY - d.sy) * d.k, it = d.it, snap = v => Math.round(v / 10) * 10;
+  const dx = (e.clientX - d.sx) * d.k, dy = (e.clientY - d.sy) * d.k, it = d.it, round = v => Math.round(v);
+  const useSnap = !e.altKey;
+  let gx = null, gy = null;
   if (d.resize) {
-    it.w = Math.max(60, snap(d.ow + dx));
-    it.h = SC_TYPES[it.type]?.full ? Math.round(it.w * 9 / 16) : Math.max(40, snap(d.oh + dy));
+    it.w = Math.max(40, round(d.ow + dx));
+    if (useSnap) { const s = scSnap(it.x, it.w, scSnapLines('x', it.id), true); if (s) { it.w += s.d; gx = s.line; } }
+    if (SC_TYPES[it.type]?.full) it.h = Math.round(it.w * 9 / 16);
+    else { it.h = Math.max(30, round(d.oh + dy)); if (useSnap) { const s = scSnap(it.y, it.h, scSnapLines('y', it.id), true); if (s) { it.h += s.d; gy = s.line; } } }
   } else {
-    it.x = Math.min(1920 - 20, Math.max(-it.w + 20, snap(d.ox + dx)));
-    it.y = Math.min(1080 - 20, Math.max(-it.h + 20, snap(d.oy + dy)));
+    it.x = round(d.ox + dx); it.y = round(d.oy + dy);
+    if (useSnap) {
+      const sx = scSnap(it.x, it.w, scSnapLines('x', it.id)); if (sx) { it.x += sx.d; gx = sx.line; }
+      const sy = scSnap(it.y, it.h, scSnapLines('y', it.id)); if (sy) { it.y += sy.d; gy = sy.line; }
+    }
+    it.x = Math.min(1920 - 20, Math.max(-it.w + 20, it.x));
+    it.y = Math.min(1080 - 20, Math.max(-it.h + 20, it.y));
   }
+  scGuide('x', gx); scGuide('y', gy);
   Object.assign(d.b.style, { left: it.x / 19.2 + '%', top: it.y / 10.8 + '%', width: it.w / 19.2 + '%', height: it.h / 10.8 + '%' });
   scPushLive();
 }
-function scUp() { if (!scDrag) return; scDrag = null; scRenderList(); scSave(); }
+function scUp() { if (!scDrag) return; scDrag = null; scGuide('x', null); scGuide('y', null); scRenderList(); scSave(); }
 function scRenderList() {
   scRenderBar();
   const sc = scScene(), el = document.getElementById('scList');
@@ -4938,11 +5021,12 @@ function renderMain() {
           <iframe id="scLiveFrame" title="Vista en vivo" style="position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none;background:transparent;"></iframe>
           <div id="scBoxes" style="position:absolute;inset:0;"></div>
         </div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:6px;">Arrastra para mover · la esquina de abajo a la derecha cambia el tamaño · con una caja elegida, las flechas del teclado la mueven · se guarda solo</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:6px;">Arrastra para mover (se pega sola a los bordes y al centro; mantén Alt para moverla libre) · la esquina de abajo a la derecha cambia el tamaño · con una caja elegida, las flechas del teclado la mueven · se guarda solo</div>
         <div style="display:flex;gap:8px;margin-top:14px;align-items:center;">
           <input class="form-input" id="scLink" readonly style="flex:1;font-size:12px;font-family:var(--mono,monospace);color:var(--purple-light);">
           <button class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('scLink').value);showToast('Link copiado ✓')">📋 Copiar link</button>
         </div>
+        <div id="scSwitchHint" style="font-size:12px;color:var(--purple-light);margin-top:8px;line-height:1.5;"></div>
         <div style="font-size:11px;color:var(--text-dim);margin-top:5px;">En OBS: Fuente → Navegador (Browser Source) → pega el link · Ancho 1920 · Alto 1080. Marca “Controlar audio vía OBS” si quieres manejar el volumen desde OBS.</div>
       </div>
     </div>
