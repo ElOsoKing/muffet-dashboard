@@ -13,7 +13,10 @@
     + '.silkly-brand.inside{bottom:6px}'
     + '.silkly-brand.top{top:6px;bottom:auto}';
   document.head.appendChild(css);
-  var info = /^[a-z0-9_]{3,25}$/.test(user)
+  // Dentro de una escena (/overlay/escena/...) la marquita la pone la escena una sola vez
+  var inScene = false;
+  try { inScene = window.parent !== window && /^\/overlay\/escena\//.test(window.parent.location.pathname); } catch (e) {}
+  var info = !inScene && /^[a-z0-9_]{3,25}$/.test(user)
     ? fetch('/api/brand/' + encodeURIComponent(user), { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { brand: false, pro: false }; })
     : Promise.resolve({ brand: false, pro: false });
   window.SilklyBrand = {
