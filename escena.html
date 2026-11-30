@@ -28,7 +28,7 @@
 const user = decodeURIComponent(location.pathname.split('/')[3] || '').toLowerCase();
 const qs = new URLSearchParams(location.search);
 const sceneQ = qs.get('s') ? '?s=' + encodeURIComponent(qs.get('s')) : '';
-const FULL = ['shoutout', 'youtube', 'sorteo'];
+const FULL = ['youtube', 'sorteo']; // el clip de !so se adapta solo a su caja
 const els = {}; // id -> { box, fr, src }
 
 // Volumen por elemento: los overlays están en el mismo sitio, así que se puede bajar el volumen de lo que suenen adentro
