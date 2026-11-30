@@ -16,8 +16,11 @@
   // Dentro de una escena (/overlay/escena/...) la marquita la pone la escena una sola vez
   var inScene = false;
   try { inScene = window.parent !== window && /^\/overlay\/escena\//.test(window.parent.location.pathname); } catch (e) {}
-  var info = !inScene && /^[a-z0-9_]{3,25}$/.test(user)
-    ? fetch('/api/brand/' + encodeURIComponent(user), { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { brand: false, pro: false }; })
+  // El plan se consulta siempre (los estilos de Pro dependen de eso); dentro de una escena solo se apaga la marquita
+  var info = /^[a-z0-9_]{3,25}$/.test(user)
+    ? fetch('/api/brand/' + encodeURIComponent(user), { cache: 'no-store' }).then(function (r) { return r.json(); })
+        .then(function (d) { return inScene ? { brand: false, pro: !!d.pro } : d; })
+        .catch(function () { return { brand: false, pro: false }; })
     : Promise.resolve({ brand: false, pro: false });
   window.SilklyBrand = {
     info: info,
