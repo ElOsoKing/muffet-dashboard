@@ -11,7 +11,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 :root{
-  --purple:#8b5cf6;--purple-dim:rgba(139,92,246,0.15);--purple-border:rgba(139,92,246,0.28);
+  --purple:#8b5cf6;--purple-rgb:139,92,246;--purple-dim:rgba(var(--purple-rgb),0.15);--purple-border:rgba(var(--purple-rgb),0.28);
   --purple-light:#b794ff;--pink:#e05a7a;--green:#3ecf8e;--yellow:#f0c060;
   --gold:#c9a876;--gold-dim:rgba(201,168,118,0.14);--gold-border:rgba(201,168,118,0.3);
   --bg:#0b0a10;--bg2:#131118;--bg3:#181620;--bg4:#0e0c13;
@@ -21,7 +21,7 @@
   --web-line:rgba(201,168,118,0.08);
 }
 html,body{width:100%;min-height:100%;background:
-  radial-gradient(ellipse 900px 500px at 15% -10%, rgba(139,92,246,0.10), transparent 60%),
+  radial-gradient(ellipse 900px 500px at 15% -10%, rgba(var(--purple-rgb),0.10), transparent 60%),
   radial-gradient(ellipse 700px 500px at 100% 10%, rgba(201,168,118,0.05), transparent 55%),
   var(--bg);
   font-family:var(--sans);color:var(--text);}
@@ -31,7 +31,7 @@ html,body{width:100%;min-height:100%;background:
   position:fixed;top:0;left:0;width:240px;height:100vh;
   background:linear-gradient(180deg,#151220 0%,#0e0c14 100%);
   border-right:1px solid var(--web-line);
-  box-shadow:2px 0 24px rgba(0,0,0,0.4), inset -1px 0 0 rgba(139,92,246,0.06);
+  box-shadow:2px 0 24px rgba(0,0,0,0.4), inset -1px 0 0 rgba(var(--purple-rgb),0.06);
   display:flex;flex-direction:column;z-index:100;overflow-y:auto;
 }
 .sidebar-logo{
@@ -42,7 +42,7 @@ html,body{width:100%;min-height:100%;background:
   content:'';position:absolute;bottom:-1px;left:20px;right:20px;height:1px;
   background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:0.5;
 }
-.sidebar-logo img{width:32px;height:32px;image-rendering:pixelated;filter:drop-shadow(0 0 10px rgba(139,92,246,0.6));}
+.sidebar-logo img{width:32px;height:32px;image-rendering:pixelated;filter:drop-shadow(0 0 10px rgba(var(--purple-rgb),0.6));}
 .logo-text{font-size:15px;font-weight:600;color:var(--text);letter-spacing:-0.3px;}
 .logo-badge{font-size:10px;color:var(--gold);font-weight:500;letter-spacing:0.3px;}
 
@@ -68,9 +68,9 @@ html,body{width:100%;min-height:100%;background:
   font-size:13px;font-weight:400;color:var(--text-dim);
   transition:all 0.15s;margin-bottom:1px;position:relative;
 }
-.nav-item:hover{background:rgba(139,92,246,0.06);color:var(--text);}
+.nav-item:hover{background:rgba(var(--purple-rgb),0.06);color:var(--text);}
 .nav-item.active{
-  background:linear-gradient(90deg,rgba(139,92,246,0.16),rgba(139,92,246,0.03));
+  background:linear-gradient(90deg,rgba(var(--purple-rgb),0.16),rgba(var(--purple-rgb),0.03));
   color:var(--purple-light);
   font-weight:600;
 }
@@ -78,7 +78,7 @@ html,body{width:100%;min-height:100%;background:
   content:'';position:absolute;left:0;top:20%;height:60%;width:3px;
   background:linear-gradient(180deg,var(--gold),var(--purple));border-radius:0 3px 3px 0;
 }
-.nav-item.active .nav-icon{filter:drop-shadow(0 0 4px rgba(139,92,246,0.6));}
+.nav-item.active .nav-icon{filter:drop-shadow(0 0 4px rgba(var(--purple-rgb),0.6));}
 .nav-icon{font-size:15px;width:20px;text-align:center;flex-shrink:0;transition:filter 0.15s;}
 
 .sidebar-footer{padding:12px;border-top:1px solid var(--web-line);}
@@ -166,7 +166,7 @@ html,body{width:100%;min-height:100%;background:
   background:linear-gradient(135deg,transparent 50%,rgba(201,168,118,0.12) 50%);
   pointer-events:none;
 }
-.stat-card:hover{border-color:var(--purple-border);transform:translateY(-3px);box-shadow:0 0 0 1px rgba(139,92,246,0.18),0 12px 32px rgba(0,0,0,0.35);}
+.stat-card:hover{border-color:var(--purple-border);transform:translateY(-3px);box-shadow:0 0 0 1px rgba(var(--purple-rgb),0.18),0 12px 32px rgba(0,0,0,0.35);}
 .stat-card:hover::before{opacity:1;}
 .stat-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
 .stat-label{font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;}
@@ -177,8 +177,8 @@ html,body{width:100%;min-height:100%;background:
 
 /* ── PANELS ── */
 .panel{background:var(--bg2);border:1px solid var(--web-line);border-radius:var(--radius);margin-bottom:16px;overflow:hidden;transition:border-color 0.2s,box-shadow 0.2s,transform 0.2s;box-shadow:0 4px 20px rgba(0,0,0,0.3);}
-.panel:hover{border-color:rgba(139,92,246,0.22);box-shadow:0 0 0 1px rgba(139,92,246,0.12),0 8px 30px rgba(0,0,0,0.35);transform:translateY(-1px);}
-.panel-header{padding:14px 20px;border-bottom:1px solid var(--web-line);display:flex;align-items:center;justify-content:space-between;background:linear-gradient(90deg,rgba(139,92,246,0.03),transparent);}
+.panel:hover{border-color:rgba(var(--purple-rgb),0.22);box-shadow:0 0 0 1px rgba(var(--purple-rgb),0.12),0 8px 30px rgba(0,0,0,0.35);transform:translateY(-1px);}
+.panel-header{padding:14px 20px;border-bottom:1px solid var(--web-line);display:flex;align-items:center;justify-content:space-between;background:linear-gradient(90deg,rgba(var(--purple-rgb),0.03),transparent);}
 .panel-title-text{font-size:13px;font-weight:600;color:var(--text);}
 .panel-body{padding:20px;}
 
@@ -187,13 +187,13 @@ html,body{width:100%;min-height:100%;background:
 /* Alertas (caja de alertas) */
 .ab-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;}
 .ab-tab{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:var(--bg3);border:1px solid rgba(255,255,255,0.08);color:var(--text-muted);font-size:13px;font-weight:700;cursor:pointer;font-family:var(--sans);}
-.ab-tab.active{background:rgba(145,71,255,0.16);border-color:var(--purple-border);color:var(--text);}
+.ab-tab.active{background:rgba(var(--purple-rgb),0.16);border-color:var(--purple-border);color:var(--text);}
 .ab-tab .ab-dot{width:7px;height:7px;border-radius:50%;background:#40d090;}
 .ab-tab.off .ab-dot{background:rgba(255,255,255,0.2);}
 .ab-checks{display:flex;gap:8px;flex-wrap:wrap;}
 .ab-check{display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:10px;background:var(--bg3);border:1px solid rgba(255,255,255,0.08);font-size:13px;font-weight:600;color:var(--text-muted);cursor:pointer;user-select:none;}
 .ab-check input{accent-color:var(--purple);width:16px;height:16px;margin:0;cursor:pointer;}
-.ab-check.on{border-color:var(--purple-border);background:rgba(145,71,255,0.12);color:var(--text);}
+.ab-check.on{border-color:var(--purple-border);background:rgba(var(--purple-rgb),0.12);color:var(--text);}
 .ab-varbar{display:flex;gap:6px;flex-wrap:wrap;}
 .ab-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;}
 .ab-preset{display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);background:var(--bg3);cursor:pointer;font-family:var(--sans);}
@@ -232,7 +232,7 @@ html,body{width:100%;min-height:100%;background:
 .ab-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 .ab-seg{display:flex;gap:4px;background:var(--bg3);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:3px;}
 .ab-seg button{flex:1;padding:7px 6px;border:0;border-radius:8px;background:none;color:var(--text-muted);font-size:12px;font-weight:700;cursor:pointer;font-family:var(--sans);white-space:nowrap;}
-.ab-seg button.on{background:rgba(145,71,255,0.25);color:var(--text);}
+.ab-seg button.on{background:rgba(var(--purple-rgb),0.25);color:var(--text);}
 .ab-vars{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;}
 .ab-vars button{padding:3px 9px;border-radius:7px;border:1px dashed var(--purple-border);background:none;color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--mono,monospace);}
 .ab-media{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
@@ -262,21 +262,21 @@ input:checked+.toggle-slider:before{transform:translateX(18px);background:white;
   width:100%;background:var(--bg3);border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm);
   color:var(--text);font-family:var(--sans);font-size:13px;padding:10px 14px;outline:none;transition:border-color .2s;
 }
-.form-input:focus,.form-textarea:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(139,92,246,0.14);}
+.form-input:focus,.form-textarea:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(var(--purple-rgb),0.14);}
 .form-input:disabled{opacity:0.5;cursor:default;}
 .form-textarea{resize:vertical;min-height:120px;line-height:1.5;}
 
 /* ── BUTTONS ── */
 .btn{font-family:var(--sans);font-size:13px;font-weight:500;padding:9px 18px;border:none;border-radius:var(--radius-sm);cursor:pointer;transition:all 0.2s cubic-bezier(0.4,0,0.2,1);min-height:36px;}
-.btn-primary{background:linear-gradient(135deg,var(--purple),#7c4de8);color:white;box-shadow:0 0 16px rgba(139,92,246,0.32);}
-.btn-primary:hover{background:linear-gradient(135deg,#9863f9,var(--purple));box-shadow:0 0 24px rgba(139,92,246,0.5);transform:translateY(-1px);}
+.btn-primary{background:linear-gradient(135deg,var(--purple),#7c4de8);color:white;box-shadow:0 0 16px rgba(var(--purple-rgb),0.32);}
+.btn-primary:hover{background:linear-gradient(135deg,#9863f9,var(--purple));box-shadow:0 0 24px rgba(var(--purple-rgb),0.5);transform:translateY(-1px);}
 .btn-danger{background:transparent;color:var(--pink);border:1px solid rgba(224,90,122,0.3);}
 .btn-danger:hover{background:rgba(224,90,122,0.1);}
 .btn-success{background:transparent;color:var(--green);border:1px solid rgba(62,207,142,0.3);}
 .btn-success:hover{background:rgba(62,207,142,0.1);}
 .btn-sm{padding:6px 12px;font-size:12px;}
 .btn-secondary{background:rgba(255,255,255,0.05);color:var(--text);border:1px solid rgba(255,255,255,0.12);}
-.btn-secondary:hover{background:rgba(145,71,255,0.12);border-color:var(--purple-border);}
+.btn-secondary:hover{background:rgba(var(--purple-rgb),0.12);border-color:var(--purple-border);}
 label.btn{display:inline-flex;align-items:center;gap:6px;}
 .toggle-sub{font-size:12px;color:var(--text-dim);margin-top:3px;}
 /* Barras deslizantes: morada llena hasta donde vas (--p lo pone el JS), riel oscuro, bolita con brillo */
@@ -284,16 +284,16 @@ input[type=range]{-webkit-appearance:none;appearance:none;height:22px;background
 input[type=range]:focus{outline:none;}
 input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:999px;border:1px solid rgba(255,255,255,0.08);
   background:linear-gradient(90deg,#7c4de8,#c86bff var(--p),rgba(255,255,255,0.07) var(--p));}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:#fff;border:3px solid #9b6bff;box-shadow:0 0 0 4px rgba(145,71,255,0.18),0 2px 6px rgba(0,0,0,0.4);transition:transform .15s;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:#fff;border:3px solid #9b6bff;box-shadow:0 0 0 4px rgba(var(--purple-rgb),0.18),0 2px 6px rgba(0,0,0,0.4);transition:transform .15s;}
 input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15);}
 input[type=range]::-moz-range-track{height:8px;border-radius:999px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.08);}
 input[type=range]::-moz-range-progress{height:8px;border-radius:999px;background:linear-gradient(90deg,#7c4de8,#c86bff);}
-input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #9b6bff;box-shadow:0 0 0 4px rgba(145,71,255,0.18);}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #9b6bff;box-shadow:0 0 0 4px rgba(var(--purple-rgb),0.18);}
 .ab-range{display:flex;align-items:center;gap:10px;}
 .ab-range input{flex:1;min-width:0;}
-.ab-range .ab-val{min-width:46px;text-align:center;font-size:12px;font-weight:800;color:var(--purple-light);background:rgba(145,71,255,0.12);border:1px solid var(--purple-border);border-radius:8px;padding:4px 6px;}
+.ab-range .ab-val{min-width:46px;text-align:center;font-size:12px;font-weight:800;color:var(--purple-light);background:rgba(var(--purple-rgb),0.12);border:1px solid var(--purple-border);border-radius:8px;padding:4px 6px;}
 .ab-range .ab-listen{flex:0 0 auto;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:var(--text);cursor:pointer;font-size:15px;}
-.ab-range .ab-listen:hover{background:rgba(145,71,255,0.15);border-color:var(--purple-border);}
+.ab-range .ab-listen:hover{background:rgba(var(--purple-rgb),0.15);border-color:var(--purple-border);}
 .ab-code-tabs{display:flex;gap:4px;margin-bottom:-1px;}
 .ab-code-tabs button{padding:7px 14px;border:1px solid rgba(255,255,255,0.08);border-bottom:none;border-radius:8px 8px 0 0;background:var(--bg3);color:var(--text-muted);font-size:12px;font-weight:800;cursor:pointer;font-family:var(--mono,monospace);}
 .ab-code-tabs button.on{background:#0d0b16;color:var(--purple-light);}
@@ -303,7 +303,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 /* ── COMMANDS ── */
 .command-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;}
 .command-item{background:var(--bg3);border:1px solid rgba(255,255,255,0.06);border-radius:var(--radius-sm);padding:14px;transition:border-color 0.15s;}
-.command-item:hover{border-color:rgba(145,71,255,0.2);box-shadow:0 2px 12px rgba(0,0,0,0.2);}
+.command-item:hover{border-color:rgba(var(--purple-rgb),0.2);box-shadow:0 2px 12px rgba(0,0,0,0.2);}
 .command-top{display:flex;align-items:center;gap:8px;}
 .command-trigger{background:var(--bg4);border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm);color:var(--purple-light);font-family:var(--sans);font-size:13px;padding:8px 12px;width:140px;outline:none;}
 .command-trigger:focus{border-color:var(--purple);}
@@ -317,7 +317,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .perm-label.active.sub{color:var(--yellow);border-color:rgba(240,192,96,0.4);background:rgba(240,192,96,0.1);}
 .perm-label.active.vip{color:var(--pink);border-color:rgba(224,90,122,0.4);background:rgba(224,90,122,0.1);}
 .perm-label.active.mod{color:var(--green);border-color:rgba(64,208,144,0.4);background:rgba(64,208,144,0.1);}
-.perm-label.active.broadcaster{color:var(--purple-light);border-color:rgba(145,71,255,0.4);background:rgba(145,71,255,0.1);}
+.perm-label.active.broadcaster{color:var(--purple-light);border-color:rgba(var(--purple-rgb),0.4);background:rgba(var(--purple-rgb),0.1);}
 
 /* ── AUTO MSGS ── */
 .msg-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;}
@@ -343,7 +343,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .word-tag button{background:none;border:none;color:var(--pink);cursor:pointer;font-size:14px;line-height:1;padding:0;opacity:0.7;}
 .word-tag button:hover{opacity:1;}
 /* ── SORTEO ── */
-.raffle-active{background:linear-gradient(135deg,rgba(145,71,255,0.1),var(--bg2));border:1px solid var(--purple-border);border-radius:var(--radius);padding:20px;margin-bottom:16px;}
+.raffle-active{background:linear-gradient(135deg,rgba(var(--purple-rgb),0.1),var(--bg2));border:1px solid var(--purple-border);border-radius:var(--radius);padding:20px;margin-bottom:16px;}
 .raffle-inactive{background:var(--bg2);border:1px solid rgba(255,255,255,0.06);border-radius:var(--radius);padding:24px;margin-bottom:16px;text-align:center;}
 .raffle-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;gap:12px;}
 .raffle-title{font-size:16px;font-weight:600;color:var(--text);}
@@ -393,7 +393,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .loading{text-align:center;padding:60px;color:var(--text-dim);font-size:14px;}
 
 /* ── UPGRADE BANNER ── */
-.upgrade-banner{background:linear-gradient(135deg,rgba(145,71,255,0.1),rgba(145,71,255,0.05));border:1px solid var(--purple-border);border-radius:var(--radius);padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px;}
+.upgrade-banner{background:linear-gradient(135deg,rgba(var(--purple-rgb),0.1),rgba(var(--purple-rgb),0.05));border:1px solid var(--purple-border);border-radius:var(--radius);padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px;}
 .upgrade-text{font-size:13px;color:var(--text-dim);}
 .upgrade-text strong{color:var(--text);}
 
@@ -491,7 +491,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
   height:60px;
   background:rgba(13,13,15,0.97);
   backdrop-filter:blur(16px);
-  border-top:1px solid rgba(145,71,255,0.2);
+  border-top:1px solid rgba(var(--purple-rgb),0.2);
   z-index:200;
   padding:0 4px;
   padding-bottom:env(safe-area-inset-bottom);
@@ -510,7 +510,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
   -webkit-tap-highlight-color:transparent;
 }
 .bottom-nav-item.active{color:var(--purple-light);}
-.bottom-nav-item:active{background:rgba(145,71,255,0.1);}
+.bottom-nav-item:active{background:rgba(var(--purple-rgb),0.1);}
 .bottom-nav-icon{font-size:20px;line-height:1;}
 .bottom-nav-label{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;line-height:1;}
 
@@ -530,7 +530,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
   position:fixed;bottom:0;left:0;right:0;
   background:rgba(14,14,20,0.95);
   backdrop-filter:blur(12px);
-  border-top:1px solid rgba(145,71,255,0.3);
+  border-top:1px solid rgba(var(--purple-rgb),0.3);
   padding:12px 24px;
   display:none;
   align-items:center;justify-content:space-between;
@@ -579,7 +579,7 @@ body.read-only-mode button:not([onclick*="showSection"]):not([onclick*="window.l
 .sec-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px;padding:5px;background:var(--bg2,rgba(255,255,255,0.03));border:1px solid rgba(255,255,255,0.06);border-radius:12px;position:sticky;top:0;z-index:20;backdrop-filter:blur(8px);}
 .sec-tab{flex:1;min-width:110px;background:transparent;border:0;color:var(--text-dim);font-weight:600;font-size:13px;font-family:inherit;padding:9px 12px;border-radius:9px;cursor:pointer;transition:all .15s;white-space:nowrap;}
 .sec-tab:hover{color:var(--text);background:rgba(255,255,255,0.04);}
-.sec-tab.on{color:#fff;background:var(--purple,#9147ff);box-shadow:0 4px 14px rgba(145,71,255,0.35);}
+.sec-tab.on{color:#fff;background:var(--purple,#9147ff);box-shadow:0 4px 14px rgba(var(--purple-rgb),0.35);}
 .tab-hidden{display:none !important;}
 @media (max-width:700px){.sec-tab{min-width:0;font-size:12px;padding:8px 6px;white-space:normal;line-height:1.25;}#syscmdsGrid{grid-template-columns:minmax(0,1fr) !important;}}
 /* Inicio: tarjetas de "Ahora mismo" */
@@ -771,7 +771,7 @@ async function loadData() {
   // Mostrar banner si estamos viendo el canal de otro streamer
   if (viewingAsChannel) {
     const banner = document.createElement('div');
-    banner.style.cssText = 'position:sticky;top:0;z-index:150;background:linear-gradient(90deg,rgba(145,71,255,0.18),rgba(145,71,255,0.06));border-bottom:1px solid rgba(145,71,255,0.3);padding:10px 20px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text);';
+    banner.style.cssText = 'position:sticky;top:0;z-index:150;background:linear-gradient(90deg,rgba(var(--purple-rgb),0.18),rgba(var(--purple-rgb),0.06));border-bottom:1px solid rgba(var(--purple-rgb),0.3);padding:10px 20px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text);';
     banner.innerHTML = `
       <span>🤝 Viendo el dashboard de <strong>@${viewingAsChannel}</strong> ${accessRole==='lector'?'(solo lectura)':'(puedes editar)'}</span>
       <button onclick="window.location.href='/dashboard'" style="margin-left:auto;font-size:12px;padding:5px 14px;background:var(--purple);border:none;border-radius:14px;color:white;cursor:pointer;font-family:var(--sans);">← Volver a mi canal</button>
@@ -787,11 +787,12 @@ async function loadData() {
     streamerData.plan === 'pro' ? '⭐ Plan Pro' : '🆓 Plan Gratuito';
 
   if (userData.role === 'admin') document.getElementById('adminNavItem').style.display = 'flex';
+  syncThemeFromAccount();
   renderMain();
   setTimeout(loadOverviewLive, 50);
   // Mostrar badges Pro en sidebar si es Free
-  if (streamerData.plan !== 'pro') {
-    ['primerin'].forEach(id => { // música y alertas multimedia ya son gratis (con límites)
+  if (streamerData.plan !== 'pro' && streamerData.plan !== 'admin') {
+    ['primerin', 'emojigame', 'subathon'].forEach(id => { // los que siguen siendo solo Pro (música y alertas multimedia ya son gratis con límites)
       const badge = document.getElementById(`badge-${id}`);
       if (badge) badge.style.display = 'inline-flex';
     });
@@ -1616,6 +1617,7 @@ function showSection(name) {
   if(name === 'mediaalerts') initMediaAlertsSection();
   if(name === 'voz') initVozSection();
   if(name === 'escena') initSceneSection();
+  if(name === 'theme') markThemeButtons(getComputedStyle(document.documentElement).getPropertyValue('--purple').trim() || '#8b5cf6');
   setupSectionTabs(name);
   if(name === 'overview') loadOverviewLive();
   if(name === 'tips') initTipsSection();
@@ -1709,7 +1711,7 @@ const SC_TYPES = {
   youtube:  { label: '▶️ Música de YouTube', box: [1260, 700, 640, 360], full: true, color: '255,70,70' },
   goal:     { label: '🎯 Meta', box: [1260, 20, 640, 130], color: '240,192,96' },
   ultimos:  { label: '📰 Últimos apoyos', box: [20, 20, 660, 150], color: '90,200,250' },
-  shoutout: { label: '📣 Clip de !so', box: [1260, 330, 640, 360], full: true, vol: true, color: '120,140,255' },
+  shoutout: { label: '📣 Clip de !so', box: [1260, 330, 640, 440], vol: true, color: '120,140,255' },
   subathon: { label: '⏱️ Subatón', box: [1480, 160, 420, 140], color: '183,148,255' },
   counter:  { label: '🔢 Contador', box: [1480, 320, 420, 140], color: '64,208,144' },
   sorteo:   { label: '🎉 Sorteo', box: [480, 140, 960, 540], full: true, pro: true, color: '255,170,60' },
@@ -1729,7 +1731,7 @@ async function initSceneSection() {
   scRenderAll();
   if (!window._scResize) { window._scResize = true; window.addEventListener('resize', () => { if (document.getElementById('sec-escena').classList.contains('active')) scRenderLive(true); }); }
 }
-function scRenderAll() { scRenderTop(); scRenderBoxes(); scRenderList(); scRenderAdd(); scRenderLive(); }
+function scRenderAll() { try { const gr = document.getElementById('scGrid'); if (gr && localStorage.getItem('silkly-scene-grid') === '1' && !gr.checked) { gr.checked = true; scRenderGrid(); } } catch (e) {} scRenderTop(); scRenderBoxes(); scRenderList(); scRenderAdd(); scRenderLive(); }
 function scRenderTop() {
   document.getElementById('scSel').innerHTML = scData.scenes.map((x, i) => `<option value="${i}" ${i === scCur ? 'selected' : ''}>${scEsc(x.name)}${i >= scData.max ? ' 🔒' : ''}</option>`).join('');
   const sc = scScene();
@@ -1895,8 +1897,17 @@ function scDown(e) {
 }
 // Imán: los bordes y el centro de la caja se pegan a los bordes y el centro de la pantalla y de las otras cajas (Alt lo apaga)
 const SC_SNAP = 14;
+// Cuadrícula: 12 × 12 cuadros (cada uno 160 × 90 en 1920 × 1080); con la cuadrícula prendida, el imán también se pega a sus líneas
+function scRenderGrid() {
+  const on = document.getElementById('scGrid').checked, g = document.getElementById('scGridLayer');
+  try { localStorage.setItem('silkly-scene-grid', on ? '1' : ''); } catch (e) {}
+  g.style.display = on ? 'block' : 'none';
+  g.style.backgroundImage = 'linear-gradient(to right, rgba(255,255,255,.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.22) 1px, transparent 1px), linear-gradient(to right, transparent calc(50% - 1px), rgba(255,111,181,.55) calc(50% - 1px), rgba(255,111,181,.55) calc(50% + 1px), transparent calc(50% + 1px)), linear-gradient(to bottom, transparent calc(50% - 1px), rgba(255,111,181,.55) calc(50% - 1px), rgba(255,111,181,.55) calc(50% + 1px), transparent calc(50% + 1px))';
+  g.style.backgroundSize = `${100 / 12}% ${100 / 12}%, ${100 / 12}% ${100 / 12}%, 100% 100%, 100% 100%`;
+}
 function scSnapLines(axis, skip) {
   const L = axis === 'x' ? [0, 960, 1920] : [0, 540, 1080];
+  if (document.getElementById('scGrid')?.checked) for (let i = 1; i < 12; i++) L.push(axis === 'x' ? i * 160 : i * 90);
   scScene().items.forEach(o => { if (o.id === skip || !o.on) return; const p = axis === 'x' ? o.x : o.y, s = axis === 'x' ? o.w : o.h; L.push(p, p + s / 2, p + s); });
   return L;
 }
@@ -1941,7 +1952,7 @@ function scRenderList() {
   if (!sc.items.length) { el.innerHTML = `<div style="font-size:13px;color:var(--text-dim);text-align:center;padding:18px 6px;">Todavía no hay nada. Agrega tus overlays desde “➕ Agregar” o empieza con una plantilla:<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:10px;">${scTemplateButtons()}</div></div>`; return; }
   el.innerHTML = sc.items.map((it, i) => {
     const T = SC_TYPES[it.type] || {}, sel = it.id === scSel;
-    return `<div style="border:1px solid ${sel ? 'rgba(183,148,255,.6)' : 'rgba(255,255,255,.08)'};background:${sel ? 'rgba(145,71,255,.08)' : 'transparent'};border-radius:10px;padding:10px 12px;margin-bottom:8px;" onclick="if(event.target.closest('button,input'))return;scSel='${it.id}';scRenderBoxes();scRenderList();">
+    return `<div style="border:1px solid ${sel ? 'rgba(183,148,255,.6)' : 'rgba(255,255,255,.08)'};background:${sel ? 'rgba(var(--purple-rgb),.08)' : 'transparent'};border-radius:10px;padding:10px 12px;margin-bottom:8px;" onclick="if(event.target.closest('button,input'))return;scSel='${it.id}';scRenderBoxes();scRenderList();">
       <div style="display:flex;align-items:center;gap:8px;">
         <input type="checkbox" ${it.on ? 'checked' : ''} title="Mostrar" onchange="scSet('${it.id}','on',this.checked)" style="width:16px;height:16px;">
         <b style="font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${scEsc(it.label || T.label)}</b>
@@ -2026,7 +2037,7 @@ function renderVozSettings() {
   const copyRow = (label, val, hint) => `<div style="margin-top:14px;"><div class="form-label">${label}</div><div style="display:flex;gap:8px;"><input class="form-input" readonly value="${esc(val)}" style="flex:1;font-size:12px;font-family:var(--mono,monospace);color:var(--purple-light);"><button class="btn btn-secondary" onclick="navigator.clipboard.writeText('${esc(val)}');showToast('Copiado ✓')">📋 Copiar</button></div>${hint ? `<div style="font-size:11px;color:var(--text-dim);margin-top:5px;">${hint}</div>` : ''}</div>`;
   // Formas de pago: se pueden tener las dos (el viewer elige en la página)
   const payTw = c.pay_twitch ?? (c.pay !== 'silkly'), paySk = !!(c.pay_silkly ?? (c.pay === 'silkly'));
-  const card = (on, inner) => `<div style="flex:1;min-width:260px;padding:14px;border-radius:12px;border:1px solid ${on ? 'rgba(183,148,255,.6)' : 'rgba(255,255,255,.08)'};background:${on ? 'rgba(145,71,255,.08)' : 'transparent'};">${inner}</div>`;
+  const card = (on, inner) => `<div style="flex:1;min-width:260px;padding:14px;border-radius:12px;border:1px solid ${on ? 'rgba(183,148,255,.6)' : 'rgba(255,255,255,.08)'};background:${on ? 'rgba(var(--purple-rgb),.08)' : 'transparent'};">${inner}</div>`;
   const twInner = `<label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;"><input type="checkbox" ${payTw ? 'checked' : ''} onchange="vozTogglePay('pay_twitch',this.checked)" style="width:17px;height:17px;margin-top:2px;"><span><b style="font-size:13px;">🟣 Puntos del canal de Twitch</b><br><span style="font-size:11px;color:var(--text-dim);line-height:1.5;">El viewer manda su nota y canjea “🎙️ Nota de voz” en Twitch. Tu canal tiene que ser afiliado o partner.</span></span></label>
     ${payTw ? (c.reward_id
       ? `<div style="margin-top:12px;"><div class="form-label">Precio (puntos del canal)</div><div style="display:flex;gap:6px;"><input class="form-input" id="vozCost" type="number" min="1" value="${c.cost || 5000}"><button class="btn btn-secondary" onclick="vozSave({cost:document.getElementById('vozCost').value})">Guardar</button></div></div>`
@@ -2127,7 +2138,7 @@ async function loadPlanCard() {
   }).join('');
   const title = t.active ? `🎁 Prueba Pro · te ${daysLeft === 1 ? 'queda 1 día' : `quedan ${daysLeft} días`}` : d.pro ? '⭐ Tu plan: Pro' : '🆓 Tu plan: Gratis';
   let cta = '';
-  if (t.eligible) cta = `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(240,192,96,0.14),rgba(145,71,255,0.10));border:1px solid rgba(240,192,96,0.35);border-radius:12px;padding:14px 16px;margin-bottom:14px;">
+  if (t.eligible) cta = `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(240,192,96,0.14),rgba(var(--purple-rgb),0.10));border:1px solid rgba(240,192,96,0.35);border-radius:12px;padding:14px 16px;margin-bottom:14px;">
       <span style="font-size:26px;">🎁</span>
       <div style="flex:1;min-width:220px;"><div style="font-size:14px;font-weight:800;color:var(--text);">Prueba Pro gratis por ${t.days} días</div>
       <div style="font-size:12px;color:var(--text-dim);margin-top:3px;line-height:1.5;">Sin tarjeta y sin compromiso. Todos los estilos, sin marca, música completa y más. Al terminar vuelves a gratis y no pierdes nada de lo que armaste.</div></div>
@@ -2271,7 +2282,7 @@ function renderMediaAlertsList() {
           <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px;">🎁 Recompensa de Twitch${a.reward_id && a.reward_id === a.managed_reward_id ? ' <span style="color:var(--purple-light);text-transform:none;">· ✨ administrada por Muffet</span>' : ''}</div>
           <div style="display:flex;gap:6px;">
             <select class="form-input" onchange="updateMediaAlert(${i},'reward_id',this.value)" style="font-size:12px;flex:1;min-width:0;">${rewardOptions(a.reward_id)}</select>
-            <button onclick="createMediaRewardWithMuffet(${i})" title="Muffet crea la recompensa directo en tu canal de Twitch" style="padding:0 12px;background:rgba(145,71,255,0.12);border:1px solid var(--purple-border);border-radius:var(--radius-sm);color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);white-space:nowrap;">✨ Crear</button>
+            <button onclick="createMediaRewardWithMuffet(${i})" title="Muffet crea la recompensa directo en tu canal de Twitch" style="padding:0 12px;background:rgba(var(--purple-rgb),0.12);border:1px solid var(--purple-border);border-radius:var(--radius-sm);color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);white-space:nowrap;">✨ Crear</button>
           </div>
         </div>
         <div>
@@ -2286,7 +2297,7 @@ function renderMediaAlertsList() {
         </label>
         ${a.media_url ? `
         <button class="btn btn-secondary" onclick="previewMediaAlert(${i})" style="font-size:11px;padding:7px 14px;">👀 Vista previa</button>
-        <button class="btn btn-secondary" onclick="testMediaAlert(${i})" style="font-size:11px;padding:7px 14px;background:rgba(145,71,255,0.1);border-color:rgba(145,71,255,0.3);color:var(--purple-light);">▶️ Probar en OBS</button>` : ''}
+        <button class="btn btn-secondary" onclick="testMediaAlert(${i})" style="font-size:11px;padding:7px 14px;background:rgba(var(--purple-rgb),0.1);border-color:rgba(var(--purple-rgb),0.3);color:var(--purple-light);">▶️ Probar en OBS</button>` : ''}
       </div>
       <div id="mediaPreview${i}" style="display:none;margin-top:12px;"></div>
     </div>`;
@@ -2570,6 +2581,8 @@ function abRenderForm() {
         ${c.image ? `<button class="btn btn-secondary" style="font-size:12px;" onclick="abSet('image','',true);abSet('image_type','image',true);abRenderForm()">✕ Quitar</button>` : ''}
       </div>
       <div style="font-size:11px;color:var(--text-dim);margin-top:6px;">PNG, GIF, WebP o JPG hasta 5MB · WebM o MP4 hasta ${planLim().upload_mb}MB. Sin imagen sale un emoji animado.</div>
+      ${c.layout !== 'texto' ? `<div class="ab-label" style="margin-top:10px;">🔍 Tamaño de la imagen</div><div class="ab-range"><input type="range" min="0" max="800" step="20" value="${c.img_w || 0}" oninput="document.getElementById('abImgW').textContent=(this.value==0?'Automático':this.value+' px');abObj('img_w').img_w=parseInt(this.value);abPreview('still')" onchange="abSet('img_w',parseInt(this.value))"><span class="ab-val" id="abImgW" style="min-width:76px;">${c.img_w ? c.img_w + ' px' : 'Automático'}</span></div>
+      <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Automático = el tamaño que trae la imagen. Súbelo si tu imagen o GIF se ve muy chiquito.</div>` : ''}
     </div>
     <div class="ab-row2">
       <div class="ab-field"><div class="ab-label">🔊 Sonido</div>${abSelect('sound', soundOpts)}
@@ -2802,7 +2815,7 @@ const AB_EXAMPLE = {
   text-align: center; padding: 28px 44px; border-radius: 26px;
   background: linear-gradient(160deg, #2a1650ee, #120c22ee);
   border: 3px solid #c86bff;
-  box-shadow: 0 0 40px #9147ff99;
+  box-shadow: 0 0 40px rgba(var(--purple-rgb),0.6);
   animation: entra .7s cubic-bezier(.2,1.4,.4,1) both;
 }
 .foto { max-width: 300px; max-height: 260px; border-radius: 16px; }
@@ -3447,9 +3460,9 @@ function renderMain() {
   <div id="sec-overview" class="section active">
 
     <!-- HERO -->
-    <div style="position:relative;background:linear-gradient(135deg,rgba(139,92,246,0.14) 0%,rgba(201,168,118,0.05) 55%,transparent 100%);border:1px solid var(--purple-border);border-radius:var(--radius);padding:28px 28px 24px;margin-bottom:20px;overflow:hidden;">
+    <div style="position:relative;background:linear-gradient(135deg,rgba(var(--purple-rgb),0.14) 0%,rgba(201,168,118,0.05) 55%,transparent 100%);border:1px solid var(--purple-border);border-radius:var(--radius);padding:28px 28px 24px;margin-bottom:20px;overflow:hidden;">
       <!-- Fondo decorativo -->
-      <div style="position:absolute;top:-40px;right:-40px;width:200px;height:200px;background:radial-gradient(circle,rgba(139,92,246,0.16),transparent 70%);pointer-events:none;border-radius:50%;"></div>
+      <div style="position:absolute;top:-40px;right:-40px;width:200px;height:200px;background:radial-gradient(circle,rgba(var(--purple-rgb),0.16),transparent 70%);pointer-events:none;border-radius:50%;"></div>
       <div style="position:absolute;bottom:-20px;left:30%;width:120px;height:120px;background:radial-gradient(circle,rgba(201,168,118,0.08),transparent 70%);pointer-events:none;border-radius:50%;"></div>
       <!-- Telaraña firma, esquina superior derecha -->
       <svg style="position:absolute;top:-6px;right:-6px;width:130px;height:130px;opacity:0.14;pointer-events:none;" viewBox="0 0 100 100">
@@ -3461,7 +3474,7 @@ function renderMain() {
       <div style="display:flex;align-items:center;gap:20px;position:relative;">
         <!-- Avatar -->
         <div style="position:relative;flex-shrink:0;">
-          <img src="${userData.profile_image_url||''}" style="width:72px;height:72px;border-radius:50%;border:3px solid var(--gold-border);box-shadow:0 0 24px rgba(139,92,246,0.35);" onerror="this.style.display='none'">
+          <img src="${userData.profile_image_url||''}" style="width:72px;height:72px;border-radius:50%;border:3px solid var(--gold-border);box-shadow:0 0 24px rgba(var(--purple-rgb),0.35);" onerror="this.style.display='none'">
           <div id="muffetDot" style="position:absolute;bottom:2px;right:2px;width:16px;height:16px;border-radius:50%;background:${(s.system_commands||{}).muffet!==false?'var(--green)':'#ff6b8a'};border:2px solid var(--bg);box-shadow:0 0 6px ${(s.system_commands||{}).muffet!==false?'rgba(62,207,142,0.8)':'rgba(255,107,138,0.8)'};"></div>
         </div>
 
@@ -3531,7 +3544,7 @@ function renderMain() {
       <div class="stat-card" onclick="showSection('commands')" style="cursor:pointer;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <span style="font-size:11px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">Comandos</span>
-          <div style="width:36px;height:36px;border-radius:10px;background:rgba(145,71,255,0.15);display:flex;align-items:center;justify-content:center;font-size:18px;">⚡</div>
+          <div style="width:36px;height:36px;border-radius:10px;background:rgba(var(--purple-rgb),0.15);display:flex;align-items:center;justify-content:center;font-size:18px;">⚡</div>
         </div>
         <div style="font-size:32px;font-weight:700;color:var(--text);letter-spacing:-1px;line-height:1;">${Object.keys(commands).length}</div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">configurados</div>
@@ -3547,7 +3560,7 @@ function renderMain() {
       <div class="stat-card" style="cursor:pointer;" onclick="toggleAI(!${s.ai_enabled})">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <span style="font-size:11px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">IA Muffet</span>
-          <div id="aiCardIcon" style="width:36px;height:36px;border-radius:10px;background:${s.ai_enabled?'rgba(145,71,255,0.15)':'rgba(255,255,255,0.05)'};display:flex;align-items:center;justify-content:center;font-size:18px;">🤖</div>
+          <div id="aiCardIcon" style="width:36px;height:36px;border-radius:10px;background:${s.ai_enabled?'rgba(var(--purple-rgb),0.15)':'rgba(255,255,255,0.05)'};display:flex;align-items:center;justify-content:center;font-size:18px;">🤖</div>
         </div>
         <div id="aiCardValue" style="font-size:24px;font-weight:700;letter-spacing:-0.5px;line-height:1;color:${s.ai_enabled?'var(--purple-light)':'var(--text-muted)'};">${s.ai_enabled?'Activa':'Inactiva'}</div>
         <div id="aiCardHint" style="font-size:11px;color:var(--text-muted);margin-top:6px;">click para ${s.ai_enabled?'desactivar':'activar'}</div>
@@ -3635,7 +3648,7 @@ function renderMain() {
           <div style="padding:16px 20px;">
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
               <span style="font-size:13px;font-weight:600;color:var(--text);">${update.version}</span>
-              <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;background:rgba(145,71,255,0.15);border:1px solid var(--purple-border);color:var(--purple-light);text-transform:uppercase;letter-spacing:0.5px;">${update.badge}</span>
+              <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;background:rgba(var(--purple-rgb),0.15);border:1px solid var(--purple-border);color:var(--purple-light);text-transform:uppercase;letter-spacing:0.5px;">${update.badge}</span>
               <span style="font-size:11px;color:var(--text-muted);margin-left:auto;">${update.date}</span>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;">
@@ -3654,8 +3667,8 @@ function renderMain() {
     </div>
 
     <!-- Info card -->
-    <div style="background:linear-gradient(135deg,rgba(145,71,255,0.1),rgba(145,71,255,0.02));border:1px solid var(--purple-border);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px;display:flex;align-items:center;gap:14px;">
-      <div style="width:44px;height:44px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;box-shadow:0 0 16px rgba(145,71,255,0.2);">🕷️</div>
+    <div style="background:linear-gradient(135deg,rgba(var(--purple-rgb),0.1),rgba(var(--purple-rgb),0.02));border:1px solid var(--purple-border);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px;display:flex;align-items:center;gap:14px;">
+      <div style="width:44px;height:44px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;box-shadow:0 0 16px rgba(var(--purple-rgb),0.2);">🕷️</div>
       <div>
         <div style="font-size:13px;font-weight:600;color:var(--text);">Instrucciones de personalidad</div>
         <div style="font-size:12px;color:var(--text-dim);margin-top:3px;line-height:1.5;">Escribe cómo quieres que Muffet se exprese — su tono, estilo, palabras favoritas y cómo trata a los viewers.</div>
@@ -3754,7 +3767,7 @@ function renderMain() {
             const permIcons = {everyone:'👥',sub:'⭐',vip:'💎',mod:'🛡️',broadcaster:'👑'};
             const permStr = perms.map(p => permIcons[p]||p).join(' ') + cmdMetaStr(trigger, val);
             return `
-            <div class="cmd-card" data-trigger="${trigger}" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--bg3);border:1px solid rgba(255,255,255,0.05);border-radius:var(--radius-sm);transition:all 0.15s;cursor:default;" onmouseover="this.style.borderColor='rgba(145,71,255,0.25)';this.style.background='var(--bg4)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.05)';this.style.background='var(--bg3)'">
+            <div class="cmd-card" data-trigger="${trigger}" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--bg3);border:1px solid rgba(255,255,255,0.05);border-radius:var(--radius-sm);transition:all 0.15s;cursor:default;" onmouseover="this.style.borderColor='rgba(var(--purple-rgb),0.25)';this.style.background='var(--bg4)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.05)';this.style.background='var(--bg3)'">
               <!-- Trigger badge -->
               <div style="background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:8px;padding:6px 12px;flex-shrink:0;min-width:80px;text-align:center;">
                 <span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--purple-light);">${trigger}</span>
@@ -3766,7 +3779,7 @@ function renderMain() {
               </div>
               <!-- Acciones -->
               <div style="display:flex;gap:6px;flex-shrink:0;">
-                <button onclick="openCmdModal('${trigger}')" style="padding:6px 12px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:6px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(145,71,255,0.2)'" onmouseout="this.style.background='var(--purple-dim)'">✏️ Editar</button>
+                <button onclick="openCmdModal('${trigger}')" style="padding:6px 12px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:6px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(var(--purple-rgb),0.2)'" onmouseout="this.style.background='var(--purple-dim)'">✏️ Editar</button>
                 <button onclick="deleteCommandCard('${trigger}')" style="padding:6px 10px;background:rgba(224,90,122,0.08);border:1px solid rgba(224,90,122,0.2);border-radius:6px;color:var(--pink);font-size:12px;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(224,90,122,0.15)'" onmouseout="this.style.background='rgba(224,90,122,0.08)'">✕</button>
               </div>
             </div>`;
@@ -3872,7 +3885,7 @@ function renderMain() {
               const m = interval % 60;
               const timeStr = h > 0 ? `${h}h ${m}m` : `${m}m`;
               return `
-              <div style="background:var(--bg3);border:1px solid rgba(255,255,255,0.05);border-radius:var(--radius-sm);padding:14px 16px;display:flex;align-items:center;gap:12px;transition:border-color 0.15s;" onmouseover="this.style.borderColor='rgba(145,71,255,0.2)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.05)'">
+              <div style="background:var(--bg3);border:1px solid rgba(255,255,255,0.05);border-radius:var(--radius-sm);padding:14px 16px;display:flex;align-items:center;gap:12px;transition:border-color 0.15s;" onmouseover="this.style.borderColor='rgba(var(--purple-rgb),0.2)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.05)'">
                 <!-- Texto -->
                 <div style="flex:1;min-width:0;">
                   <div style="font-size:13px;color:var(--text);line-height:1.5;">${text}</div>
@@ -3884,7 +3897,7 @@ function renderMain() {
                 </div>
                 <!-- Acciones -->
                 <div style="display:flex;gap:6px;flex-shrink:0;">
-                  <button onclick="openAutoMsgModal(${i})" style="padding:6px 12px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:6px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(145,71,255,0.2)'" onmouseout="this.style.background='var(--purple-dim)'">✏️ Editar</button>
+                  <button onclick="openAutoMsgModal(${i})" style="padding:6px 12px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:6px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(var(--purple-rgb),0.2)'" onmouseout="this.style.background='var(--purple-dim)'">✏️ Editar</button>
                   <button onclick="deleteAutoMsg(${i})" style="padding:6px 10px;background:rgba(224,90,122,0.08);border:1px solid rgba(224,90,122,0.2);border-radius:6px;color:var(--pink);font-size:12px;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(224,90,122,0.15)'" onmouseout="this.style.background='rgba(224,90,122,0.08)'">✕</button>
                 </div>
               </div>`;
@@ -3962,7 +3975,7 @@ function renderMain() {
               const labels = {everyone:'Todos',sub:'Subs',vip:'VIPs',mod:'Mods'};
               const icons = {everyone:'👥',sub:'⭐',vip:'💎',mod:'🛡️'};
               const active = (s.counters_permission||['mod']).includes(p);
-              return `<label style="display:flex;align-items:center;gap:5px;padding:5px 12px;border:1px solid ${active?'rgba(145,71,255,0.4)':'rgba(255,255,255,0.08)'};border-radius:16px;cursor:pointer;font-size:11px;font-weight:500;color:${active?'var(--purple-light)':'var(--text-dim)'};background:${active?'rgba(145,71,255,0.08)':'transparent'};transition:all 0.15s;" onclick="toggleCounterPerm(this,'${p}')">
+              return `<label style="display:flex;align-items:center;gap:5px;padding:5px 12px;border:1px solid ${active?'rgba(var(--purple-rgb),0.4)':'rgba(255,255,255,0.08)'};border-radius:16px;cursor:pointer;font-size:11px;font-weight:500;color:${active?'var(--purple-light)':'var(--text-dim)'};background:${active?'rgba(var(--purple-rgb),0.08)':'transparent'};transition:all 0.15s;" onclick="toggleCounterPerm(this,'${p}')">
                 <input type="checkbox" ${active?'checked':''} data-perm="${p}" style="display:none;">
                 ${icons[p]} ${labels[p]}
               </label>`;
@@ -4055,9 +4068,9 @@ function renderMain() {
         ];
         return cmds.map(cmd => {
           const active = sys[cmd.id] !== false; // activo por defecto
-          return `<div style="background:var(--bg2);border:1px solid ${active?'rgba(145,71,255,0.2)':'rgba(255,255,255,0.06)'};border-radius:var(--radius);padding:16px;transition:all 0.2s;" id="syscard_${cmd.id}">
+          return `<div style="background:var(--bg2);border:1px solid ${active?'rgba(var(--purple-rgb),0.2)':'rgba(255,255,255,0.06)'};border-radius:var(--radius);padding:16px;transition:all 0.2s;" id="syscard_${cmd.id}">
             <div style="display:flex;align-items:center;gap:12px;">
-              <div style="width:42px;height:42px;border-radius:10px;background:${active?'rgba(145,71,255,0.15)':'rgba(255,255,255,0.04)'};display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;transition:background 0.2s;" id="sysicon_${cmd.id}">${cmd.icon}</div>
+              <div style="width:42px;height:42px;border-radius:10px;background:${active?'rgba(var(--purple-rgb),0.15)':'rgba(255,255,255,0.04)'};display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;transition:background 0.2s;" id="sysicon_${cmd.id}">${cmd.icon}</div>
               <div style="flex:1;min-width:0;">
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
                   <code style="font-size:13px;font-weight:600;color:${active?'var(--purple-light)':'var(--text-muted)'};transition:color 0.2s;" id="sysname_${cmd.id}">${cmd.name}</code>
@@ -4530,10 +4543,10 @@ function renderMain() {
       </div>
 
       <!-- Links morado -->
-      <div style="background:linear-gradient(135deg,rgba(145,71,255,0.08),var(--bg2));border:1px solid rgba(145,71,255,0.2);border-radius:var(--radius);padding:18px;">
+      <div style="background:linear-gradient(135deg,rgba(var(--purple-rgb),0.08),var(--bg2));border:1px solid rgba(var(--purple-rgb),0.2);border-radius:var(--radius);padding:18px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
           <div style="display:flex;align-items:center;gap:10px;">
-            <div style="width:40px;height:40px;background:rgba(145,71,255,0.15);border:1px solid rgba(145,71,255,0.3);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 0 10px rgba(145,71,255,0.1);">🔗</div>
+            <div style="width:40px;height:40px;background:rgba(var(--purple-rgb),0.15);border:1px solid rgba(var(--purple-rgb),0.3);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 0 10px rgba(var(--purple-rgb),0.1);">🔗</div>
             <div>
               <div style="font-size:13px;font-weight:700;color:var(--text);">Bloqueo de links</div>
               <div style="font-size:11px;color:var(--purple-light);opacity:0.7;">Links no permitidos</div>
@@ -4543,13 +4556,13 @@ function renderMain() {
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">Dominios permitidos</div>
         <div style="display:flex;gap:6px;margin-bottom:8px;">
-          <input class="form-input" id="whitelistInput" placeholder="twitch.tv, youtube.com..." onkeydown="addWhitelist(event)" style="flex:1;font-size:12px;border-color:rgba(145,71,255,0.2);">
-          <button onclick="addWhitelist({key:'Enter',target:document.getElementById('whitelistInput')})" style="padding:6px 12px;background:rgba(145,71,255,0.15);border:1px solid rgba(145,71,255,0.3);border-radius:var(--radius-sm);color:var(--purple-light);font-size:14px;font-weight:700;cursor:pointer;font-family:var(--sans);">+</button>
+          <input class="form-input" id="whitelistInput" placeholder="twitch.tv, youtube.com..." onkeydown="addWhitelist(event)" style="flex:1;font-size:12px;border-color:rgba(var(--purple-rgb),0.2);">
+          <button onclick="addWhitelist({key:'Enter',target:document.getElementById('whitelistInput')})" style="padding:6px 12px;background:rgba(var(--purple-rgb),0.15);border:1px solid rgba(var(--purple-rgb),0.3);border-radius:var(--radius-sm);color:var(--purple-light);font-size:14px;font-weight:700;cursor:pointer;font-family:var(--sans);">+</button>
         </div>
         <div id="whitelistContainer" style="display:flex;flex-wrap:wrap;gap:5px;min-height:24px;margin-bottom:10px;">
           ${(s.mod_config?.link_whitelist||[]).map(d=>`<span style="display:flex;align-items:center;gap:3px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:10px;padding:2px 8px;font-size:11px;color:var(--purple-light);">${d}<button onclick="removeWhitelist('${d}')" style="background:none;border:none;color:var(--purple-light);cursor:pointer;font-size:12px;padding:0;line-height:1;margin-left:2px;">×</button></span>`).join('')}
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(145,71,255,0.1);">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(var(--purple-rgb),0.1);">
           <span style="font-size:11px;color:var(--text-muted);">⏱️ Timeout al detectar</span>
           <label class="toggle" style="transform:scale(0.8);transform-origin:right;"><input type="checkbox" id="timeoutLinks" ${s.mod_config?.timeout_links?'checked':''} onchange="saveModConfig()"><span class="toggle-slider"></span></label>
         </div>
@@ -4580,10 +4593,10 @@ function renderMain() {
     <!-- IA Pro -->
     <div style="position:relative;">
       ${s.plan!=='pro'&&s.plan!=='admin'?`<div class="pro-lock-overlay" style="border-radius:var(--radius);"><div class="pro-lock-badge">⭐ Función Pro</div><div class="pro-lock-text">La moderación con IA analiza cada mensaje y detecta contenido inapropiado sin palabras clave.</div><a href="/plans" class="pro-lock-btn">☕ Obtener Pro — $5/mes</a></div>`:''}
-      <div style="background:linear-gradient(135deg,rgba(145,71,255,0.1),var(--bg2));border:1px solid rgba(145,71,255,0.25);border-radius:var(--radius);padding:20px;${s.plan!=='pro'&&s.plan!=='admin'?'filter:blur(2px);':''  }">
+      <div style="background:linear-gradient(135deg,rgba(var(--purple-rgb),0.1),var(--bg2));border:1px solid rgba(var(--purple-rgb),0.25);border-radius:var(--radius);padding:20px;${s.plan!=='pro'&&s.plan!=='admin'?'filter:blur(2px);':''  }">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
           <div style="display:flex;align-items:center;gap:12px;">
-            <div style="width:42px;height:42px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 0 14px rgba(145,71,255,0.2);">🤖</div>
+            <div style="width:42px;height:42px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 0 14px rgba(var(--purple-rgb),0.2);">🤖</div>
             <div>
               <div style="font-size:14px;font-weight:700;color:var(--text);">Moderación con IA <span style="font-size:10px;background:var(--purple-dim);color:var(--purple-light);border:1px solid var(--purple-border);border-radius:8px;padding:2px 8px;margin-left:4px;font-weight:600;">PRO</span></div>
               <div style="font-size:11px;color:var(--purple-light);opacity:0.7;margin-top:2px;">Analiza mensajes sin lista de palabras</div>
@@ -4591,8 +4604,8 @@ function renderMain() {
           </div>
           <label class="toggle"><input type="checkbox" id="aiMod" ${s.mod_config?.ai_mod?'checked':''} ${s.plan!=='pro'&&s.plan!=='admin'?'disabled':''} onchange="saveModConfig()"><span class="toggle-slider"></span></label>
         </div>
-        <div style="font-size:12px;color:var(--text-dim);line-height:1.7;margin-bottom:14px;padding:10px 12px;background:rgba(145,71,255,0.05);border-radius:var(--radius-sm);">Muffet analiza cada mensaje con IA para detectar insultos, acoso y contenido dañino. Aprende del contexto sin necesidad de palabras clave.</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid rgba(145,71,255,0.1);">
+        <div style="font-size:12px;color:var(--text-dim);line-height:1.7;margin-bottom:14px;padding:10px 12px;background:rgba(var(--purple-rgb),0.05);border-radius:var(--radius-sm);">Muffet analiza cada mensaje con IA para detectar insultos, acoso y contenido dañino. Aprende del contexto sin necesidad de palabras clave.</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid rgba(var(--purple-rgb),0.1);">
           <span style="font-size:12px;color:var(--text-dim);">⏱️ Timeout al detectar con IA</span>
           <label class="toggle" style="transform:scale(0.85);transform-origin:right;"><input type="checkbox" id="timeoutAI" ${s.mod_config?.timeout_ai?'checked':''} ${s.plan!=='pro'&&s.plan!=='admin'?'disabled':''} onchange="saveModConfig()"><span class="toggle-slider"></span></label>
         </div>
@@ -4619,9 +4632,9 @@ function renderMain() {
 
     <!-- 4 stat cards -->
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;">
-      <div style="background:linear-gradient(135deg,rgba(145,71,255,0.08),var(--bg2));border:1px solid rgba(145,71,255,0.2);border-radius:var(--radius);padding:18px;position:relative;overflow:hidden;">
-        <div style="position:absolute;top:-10px;right:-10px;width:70px;height:70px;background:radial-gradient(circle,rgba(145,71,255,0.15),transparent);border-radius:50%;pointer-events:none;"></div>
-        <div style="width:38px;height:38px;background:rgba(145,71,255,0.15);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:12px;">⚡</div>
+      <div style="background:linear-gradient(135deg,rgba(var(--purple-rgb),0.08),var(--bg2));border:1px solid rgba(var(--purple-rgb),0.2);border-radius:var(--radius);padding:18px;position:relative;overflow:hidden;">
+        <div style="position:absolute;top:-10px;right:-10px;width:70px;height:70px;background:radial-gradient(circle,rgba(var(--purple-rgb),0.15),transparent);border-radius:50%;pointer-events:none;"></div>
+        <div style="width:38px;height:38px;background:rgba(var(--purple-rgb),0.15);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:12px;">⚡</div>
         <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">Comandos usados</div>
         <div style="font-size:32px;font-weight:800;letter-spacing:-1px;line-height:1;color:var(--purple-light);" id="statTotalCmds">—</div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">total histórico</div>
@@ -4651,7 +4664,7 @@ function renderMain() {
 
     <!-- Botones de acción -->
     <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;">
-      <button onclick="loadStats()" style="display:flex;align-items:center;gap:6px;padding:8px 16px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(145,71,255,0.2)'" onmouseout="this.style.background='var(--purple-dim)'">↻ Actualizar</button>
+      <button onclick="loadStats()" style="display:flex;align-items:center;gap:6px;padding:8px 16px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(var(--purple-rgb),0.2)'" onmouseout="this.style.background='var(--purple-dim)'">↻ Actualizar</button>
       <button onclick="cleanBroadcasterFromRanking()" style="display:flex;align-items:center;gap:6px;padding:8px 16px;background:rgba(224,90,122,0.08);border:1px solid rgba(224,90,122,0.2);border-radius:20px;color:var(--pink);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(224,90,122,0.15)'" onmouseout="this.style.background='rgba(224,90,122,0.08)'">🧹 Quitarme del ranking</button>
       <button onclick="resetCommandStats()" style="display:flex;align-items:center;gap:6px;padding:8px 16px;background:rgba(224,90,122,0.08);border:1px solid rgba(224,90,122,0.2);border-radius:20px;color:var(--pink);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(224,90,122,0.15)'" onmouseout="this.style.background='rgba(224,90,122,0.08)'">🔄 Resetear estadísticas</button>
     </div>
@@ -4663,7 +4676,7 @@ function renderMain() {
       <div style="background:var(--bg2);border:1px solid rgba(255,255,255,0.06);border-radius:var(--radius);overflow:hidden;">
         <div style="padding:16px 20px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:space-between;">
           <div style="display:flex;align-items:center;gap:10px;">
-            <div style="width:32px;height:32px;background:rgba(145,71,255,0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">⚡</div>
+            <div style="width:32px;height:32px;background:rgba(var(--purple-rgb),0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">⚡</div>
             <span style="font-size:13px;font-weight:700;color:var(--text);">Comandos más usados</span>
           </div>
         </div>
@@ -4769,14 +4782,14 @@ function renderMain() {
           <div style="display:flex;gap:8px;">
             <button onclick="setPrimerinMode('command')" id="primModeCmdBtn"
               style="flex:1;padding:10px;border-radius:var(--radius-sm);font-size:13px;font-weight:700;cursor:pointer;font-family:var(--sans);transition:all 0.15s;
-              background:${(s.primerin_config?.mode||'command')==='command'?'rgba(145,71,255,0.12)':'var(--bg3)'};
+              background:${(s.primerin_config?.mode||'command')==='command'?'rgba(var(--purple-rgb),0.12)':'var(--bg3)'};
               border:1px solid ${(s.primerin_config?.mode||'command')==='command'?'var(--purple-border)':'rgba(255,255,255,0.06)'};
               color:${(s.primerin_config?.mode||'command')==='command'?'var(--purple-light)':'var(--text-dim)'};">
               💬 Comando del chat
             </button>
             <button onclick="setPrimerinMode('reward')" id="primModeRewardBtn"
               style="flex:1;padding:10px;border-radius:var(--radius-sm);font-size:13px;font-weight:700;cursor:pointer;font-family:var(--sans);transition:all 0.15s;
-              background:${s.primerin_config?.mode==='reward'?'rgba(145,71,255,0.12)':'var(--bg3)'};
+              background:${s.primerin_config?.mode==='reward'?'rgba(var(--purple-rgb),0.12)':'var(--bg3)'};
               border:1px solid ${s.primerin_config?.mode==='reward'?'var(--purple-border)':'rgba(255,255,255,0.06)'};
               color:${s.primerin_config?.mode==='reward'?'var(--purple-light)':'var(--text-dim)'};">
               🎁 Canje de puntos
@@ -4801,7 +4814,7 @@ function renderMain() {
         <div id="primRewardBlock" style="display:${s.primerin_config?.mode==='reward'?'block':'none'};margin-top:14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
             <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;">🎁 Canje de puntos del canal</div>
-            <div style="display:flex;gap:6px;align-items:center;"><button onclick="createPrimerinRewardWithMuffet()" title="Muffet crea la recompensa directo en tu canal de Twitch" style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:rgba(145,71,255,0.12);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);">✨ Crear con Muffet</button><button onclick="loadPrimerinRewards()" id="loadPrimRewardsBtn"
+            <div style="display:flex;gap:6px;align-items:center;"><button onclick="createPrimerinRewardWithMuffet()" title="Muffet crea la recompensa directo en tu canal de Twitch" style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:rgba(var(--purple-rgb),0.12);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);">✨ Crear con Muffet</button><button onclick="loadPrimerinRewards()" id="loadPrimRewardsBtn"
               style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:var(--bg3);border:1px solid rgba(255,255,255,0.08);border-radius:20px;color:var(--text-dim);font-size:11px;font-weight:600;cursor:pointer;font-family:var(--sans);">
               <span>↺</span> Cargar recompensas
             </button></div>
@@ -4815,7 +4828,7 @@ function renderMain() {
           </div>
 
           <!-- Tutorial -->
-          <div style="background:rgba(145,71,255,0.06);border:1px solid rgba(145,71,255,0.2);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:10px;">
+          <div style="background:rgba(var(--purple-rgb),0.06);border:1px solid rgba(var(--purple-rgb),0.2);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:10px;">
             <div style="font-size:12px;font-weight:700;color:var(--purple-light);margin-bottom:8px;">⚡ ¿Cómo activarlo?</div>
             <div style="display:flex;flex-direction:column;gap:6px;">
               <div style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--text-dim);line-height:1.5;">
@@ -4838,7 +4851,7 @@ function renderMain() {
           </div>
 
           <div id="primSelectedRewardBlock" style="margin-bottom:10px;display:${s.primerin_config?.reward_id?'block':'none'};">
-            <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(145,71,255,0.08);border:1px solid rgba(145,71,255,0.25);border-radius:var(--radius-sm);">
+            <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(var(--purple-rgb),0.08);border:1px solid rgba(var(--purple-rgb),0.25);border-radius:var(--radius-sm);">
               <span style="font-size:20px;">${s.primerin_config?.reward_image?`<img src="${s.primerin_config.reward_image}" style="width:24px;height:24px;border-radius:4px;">`:'🎁'}</span>
               <div style="flex:1;">
                 <div style="font-size:13px;font-weight:700;color:var(--text);">${s.primerin_config?.reward_name||'Recompensa'}</div>
@@ -4937,7 +4950,7 @@ function renderMain() {
               const sel = (s.emojigame_config?.category||'random') === val;
               return `<button onclick="setEmojiGameCategory('${val}')" data-emojicat="${val}" data-selected="${sel?'true':''}"
                 style="padding:8px 16px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);
-                background:${sel?'rgba(145,71,255,0.12)':'var(--bg3)'};border:1px solid ${sel?'var(--purple-border)':'rgba(255,255,255,0.06)'};
+                background:${sel?'rgba(var(--purple-rgb),0.12)':'var(--bg3)'};border:1px solid ${sel?'var(--purple-border)':'rgba(255,255,255,0.06)'};
                 color:${sel?'var(--purple-light)':'var(--text-dim)'};">${label}</button>`;
             }).join('')}
           </div>
@@ -5030,11 +5043,13 @@ function renderMain() {
           <button class="btn btn-secondary" onclick="scNew()">➕ Nueva escena</button>
           <button class="btn btn-secondary" onclick="scRename()">✏️ Nombre</button>
           <button class="btn btn-secondary" onclick="scDeleteScene()">🗑️</button>
-          <label style="margin-left:auto;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-dim);cursor:pointer;"><input type="checkbox" id="scLive" checked onchange="scRenderLive()"> Ver los overlays reales</label>
+          <label style="margin-left:auto;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-dim);cursor:pointer;"><input type="checkbox" id="scGrid" onchange="scRenderGrid()"> Cuadrícula</label>
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-dim);cursor:pointer;"><input type="checkbox" id="scLive" checked onchange="scRenderLive()"> Ver los overlays reales</label>
         </div>
-        <div id="scBar" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:46px;padding:8px 12px;margin-bottom:10px;border-radius:10px;background:rgba(145,71,255,0.07);border:1px solid rgba(145,71,255,0.2);"></div>
+        <div id="scBar" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:46px;padding:8px 12px;margin-bottom:10px;border-radius:10px;background:rgba(var(--purple-rgb),0.07);border:1px solid rgba(var(--purple-rgb),0.2);"></div>
         <div id="scCanvas" style="position:relative;width:100%;max-width:calc((100vh - 190px) * 16 / 9);min-width:min(100%,560px);margin:0 auto;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:repeating-conic-gradient(#1b1b22 0 25%,#16161c 0 50%) 0 0/28px 28px;border:1px solid rgba(255,255,255,0.08);user-select:none;touch-action:none;">
           <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:rgba(255,255,255,0.18);font-weight:700;letter-spacing:1px;">🎮 TU JUEGO AQUÍ · 1920 × 1080</div>
+          <div id="scGridLayer" style="position:absolute;inset:0;pointer-events:none;display:none;z-index:1;"></div>
           <iframe id="scLiveFrame" title="Vista en vivo" style="position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none;background:transparent;"></iframe>
           <div id="scBoxes" style="position:absolute;inset:0;"></div>
         </div>
@@ -5073,7 +5088,7 @@ function renderMain() {
         ['3','🛡️','Tus mods revisan','Aquí abajo o en el celular. Ven lo que dice antes de escucharla'],
         ['4','🔊','¡Suena!','Al aprobar suena al instante en el overlay de alertas. Si la borran, Twitch devuelve los puntos'],
       ].map(([num,icon,title,desc])=>`
-      <div style="background:linear-gradient(135deg,rgba(255,111,181,0.06),rgba(145,71,255,0.02));border:1px solid rgba(255,111,181,0.15);border-radius:var(--radius);padding:16px;position:relative;overflow:hidden;">
+      <div style="background:linear-gradient(135deg,rgba(255,111,181,0.06),rgba(var(--purple-rgb),0.02));border:1px solid rgba(255,111,181,0.15);border-radius:var(--radius);padding:16px;position:relative;overflow:hidden;">
         <div style="position:absolute;top:-8px;right:6px;font-size:52px;font-weight:800;color:rgba(255,111,181,0.08);font-family:var(--sans);">${num}</div>
         <div style="font-size:24px;margin-bottom:8px;">${icon}</div>
         <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px;">${title}</div>
@@ -5108,8 +5123,8 @@ function renderMain() {
         ['3','🔔','Activa las alertas','Una sola vez: Configuración del canal → 🔔 Activar alertas, para que Muffet detecte los canjes'],
         ['4','🎉','¡A disfrutar!','Cuando la canjeen, el meme suena en tu stream. Ten el overlay abierto en OBS'],
       ].map(([num,icon,title,desc])=>`
-      <div style="background:linear-gradient(135deg,rgba(145,71,255,0.06),rgba(145,71,255,0.02));border:1px solid rgba(145,71,255,0.15);border-radius:var(--radius);padding:16px;position:relative;overflow:hidden;">
-        <div style="position:absolute;top:-8px;right:6px;font-size:52px;font-weight:800;color:rgba(145,71,255,0.08);font-family:var(--sans);">${num}</div>
+      <div style="background:linear-gradient(135deg,rgba(var(--purple-rgb),0.06),rgba(var(--purple-rgb),0.02));border:1px solid rgba(var(--purple-rgb),0.15);border-radius:var(--radius);padding:16px;position:relative;overflow:hidden;">
+        <div style="position:absolute;top:-8px;right:6px;font-size:52px;font-weight:800;color:rgba(var(--purple-rgb),0.08);font-family:var(--sans);">${num}</div>
         <div style="font-size:24px;margin-bottom:8px;">${icon}</div>
         <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:4px;">${title}</div>
         <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">${desc}</div>
@@ -5137,7 +5152,7 @@ function renderMain() {
       </div>
       <div class="panel-body">
         <div id="mediaAlertsList"></div>
-        <button class="btn btn-primary" onclick="addMediaAlert()" style="margin-top:14px;width:100%;border:1px dashed rgba(145,71,255,0.4);background:rgba(145,71,255,0.06);color:var(--purple-light);">+ Nueva alerta</button>
+        <button class="btn btn-primary" onclick="addMediaAlert()" style="margin-top:14px;width:100%;border:1px dashed rgba(var(--purple-rgb),0.4);background:rgba(var(--purple-rgb),0.06);color:var(--purple-light);">+ Nueva alerta</button>
         <div style="font-size:11px;color:var(--text-muted);margin-top:10px;text-align:center;">Formatos: MP3, OGG, WAV, MP4, WebM · Máximo ${planLim().upload_mb}MB por archivo · Hasta ${planLim().media_alerts} alertas</div>
       </div>
     </div>
@@ -5331,7 +5346,7 @@ function renderMain() {
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <a href="/auth/spotify" style="font-size:12px;padding:6px 14px;border-radius:20px;text-decoration:none;background:rgba(30,215,96,0.1);border:1px solid rgba(30,215,96,0.3);color:#1ed760;font-weight:500;transition:all 0.15s;">↻ Reconectar</a>
           <button onclick="disconnectSpotify()" style="font-size:12px;padding:6px 14px;border-radius:20px;background:rgba(224,90,122,0.08);border:1px solid rgba(224,90,122,0.2);color:var(--pink);cursor:pointer;font-weight:500;">Desconectar</button>
-          <button onclick="navigator.clipboard.writeText(window.location.origin+'/overlay/spotify/${userData.username}').then(()=>showToast('Link del overlay copiado ✓'))" style="font-size:12px;padding:6px 14px;border-radius:20px;background:rgba(145,71,255,0.1);border:1px solid rgba(145,71,255,0.2);color:var(--purple-light);cursor:pointer;font-weight:500;">🎬 Overlay OBS</button>
+          <button onclick="navigator.clipboard.writeText(window.location.origin+'/overlay/spotify/${userData.username}').then(()=>showToast('Link del overlay copiado ✓'))" style="font-size:12px;padding:6px 14px;border-radius:20px;background:rgba(var(--purple-rgb),0.1);border:1px solid rgba(var(--purple-rgb),0.2);color:var(--purple-light);cursor:pointer;font-weight:500;">🎬 Overlay OBS</button>
           <button onclick="showOverlayPreview('${window.location.origin}/overlay/spotify/${userData.username}','Spotify')" style="font-size:12px;padding:6px 14px;border-radius:20px;background:var(--bg3);border:1px solid rgba(255,255,255,0.08);color:var(--text-dim);cursor:pointer;font-weight:500;">👁️ Vista previa</button>
           <button onclick="ytOpenDockModal()" style="font-size:12px;padding:6px 14px;border-radius:20px;background:var(--bg3);border:1px solid rgba(255,255,255,0.08);color:var(--text-dim);cursor:pointer;font-weight:500;">🎛️ Dock de OBS</button>
         </div>
@@ -5464,7 +5479,7 @@ function renderMain() {
                 </div>
                 <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Si cambia una sola letra, Spotify rechaza la conexión.</div>
               </div>
-              <div>4. Marca <strong style="color:var(--text);">Web API</strong>, acepta los términos y pulsa <strong style="color:var(--text);">Save</strong>. Luego, en <strong style="color:var(--text);">Settings</strong>, copia el Client ID y el Client Secret</div>
+              <div>4. Marca <strong style="color:var(--text);">Web API</strong>, acepta los términos y pulsa <strong style="color:var(--text);">Save</strong>. Luego, en <strong style="color:var(--text);">Settings</strong>, abre la pestaña <strong style="color:var(--text);">Basic Information</strong>: ahí están el <strong style="color:var(--text);">Client ID</strong> y, pulsando <strong style="color:var(--text);">View client secret</strong>, el <strong style="color:var(--text);">Client Secret</strong>. Cópialos aquí abajo</div>
               <div>5. En <strong style="color:var(--text);">User Management</strong> agrega el email de tu cuenta de Spotify (cada app admite hasta 5 usuarios y cada cuenta puede tener una sola app)</div>
             </div>
           </div>
@@ -5621,7 +5636,7 @@ function renderMain() {
       <div style="background:var(--bg2);border:1px solid rgba(255,255,255,0.06);border-radius:var(--radius);overflow:hidden;">
         <div style="padding:16px 20px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:space-between;">
           <div style="display:flex;align-items:center;gap:10px;">
-            <div style="width:32px;height:32px;background:rgba(145,71,255,0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">📊</div>
+            <div style="width:32px;height:32px;background:rgba(var(--purple-rgb),0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">📊</div>
             <span style="font-size:13px;font-weight:700;color:var(--text);">Niveles</span>
           </div>
           <button onclick="addLevel()" style="padding:5px 14px;background:rgba(64,208,144,0.1);border:1px solid rgba(64,208,144,0.2);border-radius:16px;color:var(--green);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);">+ Agregar</button>
@@ -5701,7 +5716,7 @@ function renderMain() {
       <!-- Comandos -->
       <div style="background:var(--bg2);border:1px solid rgba(255,255,255,0.06);border-radius:var(--radius);overflow:hidden;">
         <div style="padding:16px 20px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;gap:10px;">
-          <div style="width:32px;height:32px;background:rgba(145,71,255,0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">📋</div>
+          <div style="width:32px;height:32px;background:rgba(var(--purple-rgb),0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">📋</div>
           <span style="font-size:13px;font-weight:700;color:var(--text);">Comandos del chat</span>
         </div>
         <div style="padding:12px 20px;display:flex;flex-direction:column;gap:5px;">
@@ -5769,7 +5784,7 @@ function renderMain() {
       <!-- Configuración -->
       <div style="background:var(--bg2);border:1px solid rgba(255,255,255,0.06);border-radius:var(--radius);overflow:hidden;">
         <div style="padding:16px 20px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;gap:10px;">
-          <div style="width:32px;height:32px;background:rgba(145,71,255,0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">⚙️</div>
+          <div style="width:32px;height:32px;background:rgba(var(--purple-rgb),0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">⚙️</div>
           <span style="font-size:13px;font-weight:700;color:var(--text);">Configuración</span>
         </div>
         <div style="padding:18px 20px;">
@@ -5777,7 +5792,7 @@ function renderMain() {
             // 'both' = sorteos viejos con recompensa vinculada y sin modo elegido: hoy se puede entrar de las dos formas
             const rs = s.raffle_settings || {};
             const mode = rs.entry_mode || (rs.reward_id ? 'both' : 'command');
-            const on = 'background:rgba(145,71,255,0.12);border:1px solid var(--purple-border);color:var(--purple-light);';
+            const on = 'background:rgba(var(--purple-rgb),0.12);border:1px solid var(--purple-border);color:var(--purple-light);';
             const off = 'background:var(--bg3);border:1px solid rgba(255,255,255,0.06);color:var(--text-dim);';
             return `
           <div style="margin-bottom:16px;">
@@ -5800,7 +5815,7 @@ function renderMain() {
           <div id="raffleRewardBlock" style="margin-bottom:16px;display:${(s.raffle_settings?.entry_mode||(s.raffle_settings?.reward_id?'both':'command'))==='command'?'none':'block'};">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
               <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;">🎁 Canje de puntos del canal</div>
-              <div style="display:flex;gap:6px;align-items:center;"><button onclick="createRaffleRewardWithMuffet()" title="Muffet crea la recompensa directo en tu canal de Twitch" style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:rgba(145,71,255,0.12);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);">✨ Crear con Muffet</button><button onclick="loadRaffleRewards()" id="loadRewardsBtn"
+              <div style="display:flex;gap:6px;align-items:center;"><button onclick="createRaffleRewardWithMuffet()" title="Muffet crea la recompensa directo en tu canal de Twitch" style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:rgba(var(--purple-rgb),0.12);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);">✨ Crear con Muffet</button><button onclick="loadRaffleRewards()" id="loadRewardsBtn"
                 style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:var(--bg3);border:1px solid rgba(255,255,255,0.08);border-radius:20px;color:var(--text-dim);font-size:11px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;"
                 onmouseover="this.style.borderColor='var(--purple-border)';this.style.color='var(--purple-light)'"
                 onmouseout="this.style.borderColor='rgba(255,255,255,0.08)';this.style.color='var(--text-dim)'">
@@ -5812,7 +5827,7 @@ function renderMain() {
             </div>
 
             <!-- Tutorial de activación -->
-            <div style="background:rgba(145,71,255,0.06);border:1px solid rgba(145,71,255,0.2);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:10px;">
+            <div style="background:rgba(var(--purple-rgb),0.06);border:1px solid rgba(var(--purple-rgb),0.2);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:10px;">
               <div style="font-size:12px;font-weight:700;color:var(--purple-light);margin-bottom:8px;">⚡ ¿Cómo activarlo?</div>
               <div style="display:flex;flex-direction:column;gap:6px;">
                 <div style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--text-dim);line-height:1.5;">
@@ -5836,7 +5851,7 @@ function renderMain() {
 
             <!-- Recompensa seleccionada actualmente -->
             <div id="selectedRewardBlock" style="margin-bottom:10px;display:${s.raffle_settings?.reward_id?'block':'none'};">
-              <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(145,71,255,0.08);border:1px solid rgba(145,71,255,0.25);border-radius:var(--radius-sm);">
+              <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(var(--purple-rgb),0.08);border:1px solid rgba(var(--purple-rgb),0.25);border-radius:var(--radius-sm);">
                 <span style="font-size:20px;">${s.raffle_settings?.reward_image?`<img src="${s.raffle_settings.reward_image}" style="width:24px;height:24px;border-radius:4px;">`:'🎁'}</span>
                 <div style="flex:1;">
                   <div style="font-size:13px;font-weight:700;color:var(--text);">${s.raffle_settings?.reward_name||'Recompensa'}</div>
@@ -5861,7 +5876,7 @@ function renderMain() {
             <div style="display:flex;flex-wrap:wrap;gap:6px;">
               ${['everyone','sub','vip','mod'].map(p => {
                 const labels = {everyone:'👥 Todos',sub:'⭐ Subs',vip:'💎 VIPs',mod:'🛡️ Mods'};
-                const colors = {everyone:'rgba(255,255,255,0.08)','sub':'rgba(145,71,255,0.3)','vip':'rgba(240,192,96,0.3)','mod':'rgba(64,208,144,0.3)'};
+                const colors = {everyone:'rgba(255,255,255,0.08)','sub':'rgba(var(--purple-rgb),0.3)','vip':'rgba(240,192,96,0.3)','mod':'rgba(64,208,144,0.3)'};
                 const active = (s.raffle_settings?.allowed||['everyone']).includes(p);
                 return `<label style="display:flex;align-items:center;gap:5px;padding:6px 12px;border:1px solid ${active?colors[p]:'rgba(255,255,255,0.07)'};border-radius:20px;cursor:pointer;font-size:12px;font-weight:500;color:${active?'var(--text)':'var(--text-dim)'};background:${active?'rgba(255,255,255,0.06)':'transparent'};transition:all 0.15s;" onclick="toggleRafflePerm(this,'${p}')">
                   <input type="checkbox" ${active?'checked':''} data-perm="${p}" style="display:none;">
@@ -5897,7 +5912,7 @@ function renderMain() {
       <!-- OBS Overlay -->
       <div style="background:var(--bg2);border:1px solid rgba(255,255,255,0.06);border-radius:var(--radius);overflow:hidden;">
         <div style="padding:16px 20px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;gap:10px;">
-          <div style="width:32px;height:32px;background:rgba(145,71,255,0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">🎬</div>
+          <div style="width:32px;height:32px;background:rgba(var(--purple-rgb),0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">🎬</div>
           <span style="font-size:13px;font-weight:700;color:var(--text);">Overlay para OBS</span>
         </div>
         <div style="padding:18px 20px;">
@@ -6016,7 +6031,7 @@ function renderMain() {
     <!-- Comandos -->
     <div style="background:var(--bg2);border:1px solid rgba(255,255,255,0.06);border-radius:var(--radius);overflow:hidden;">
       <div style="padding:16px 20px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;gap:10px;">
-        <div style="width:32px;height:32px;background:rgba(145,71,255,0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">📋</div>
+        <div style="width:32px;height:32px;background:rgba(var(--purple-rgb),0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">📋</div>
         <span style="font-size:13px;font-weight:700;color:var(--text);">Comandos del chat</span>
       </div>
       <div style="padding:14px 20px;display:flex;flex-direction:column;gap:6px;">
@@ -6254,7 +6269,7 @@ function renderMain() {
     <!-- CLIP SETTINGS -->
     <div style="background:var(--bg2);border:1px solid rgba(255,255,255,0.06);border-radius:var(--radius);overflow:hidden;margin-bottom:16px;">
       <div style="padding:16px 20px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;gap:10px;">
-        <div style="width:32px;height:32px;background:rgba(145,71,255,0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">🎬</div>
+        <div style="width:32px;height:32px;background:rgba(var(--purple-rgb),0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">🎬</div>
         <span style="font-size:13px;font-weight:700;color:var(--text);">Clip Settings</span>
       </div>
       <div style="padding:20px;display:flex;flex-direction:column;gap:18px;">
@@ -6346,7 +6361,7 @@ function renderMain() {
     ${s.plan!=='pro'&&s.plan!=='admin'?`<div class="pro-lock-overlay" style="border-radius:var(--radius);"><div class="pro-lock-badge">⭐ Función Pro</div><div class="pro-lock-text">Personaliza colores, bordes, fuentes, animaciones y posición del overlay.</div><a href="/plans" class="pro-lock-btn">☕ Obtener Pro — $5/mes</a></div>`:''}
       <div style="padding:16px 20px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:space-between;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <div style="width:32px;height:32px;background:rgba(145,71,255,0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">🎨</div>
+          <div style="width:32px;height:32px;background:rgba(var(--purple-rgb),0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">🎨</div>
           <span style="font-size:13px;font-weight:700;color:var(--text);">Estilo del Overlay</span>
         </div>
         <span style="font-size:10px;font-weight:700;color:var(--purple-light);background:var(--purple-dim);border:1px solid var(--purple-border);padding:3px 10px;border-radius:10px;">⭐ PRO</span>
@@ -6489,7 +6504,7 @@ function renderMain() {
     ${s.plan!=='pro'&&s.plan!=='admin'?`<div class="pro-lock-overlay" style="border-radius:var(--radius);"><div class="pro-lock-badge">⭐ Función Pro</div><div class="pro-lock-text">Configura el comando !so, permisos y raid automático.</div><a href="/plans" class="pro-lock-btn">☕ Obtener Pro — $5/mes</a></div>`:''}
       <div style="padding:16px 20px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:space-between;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <div style="width:32px;height:32px;background:rgba(145,71,255,0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">⚡</div>
+          <div style="width:32px;height:32px;background:rgba(var(--purple-rgb),0.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">⚡</div>
           <span style="font-size:13px;font-weight:700;color:var(--text);">Disparador</span>
         </div>
         <span style="font-size:10px;font-weight:700;color:var(--purple-light);background:var(--purple-dim);border:1px solid var(--purple-border);padding:3px 10px;border-radius:10px;">⭐ PRO</span>
@@ -6551,7 +6566,7 @@ function renderMain() {
     </div>
 
     <!-- OVERLAY LINK -->
-    <div style="background:linear-gradient(135deg,rgba(145,71,255,0.1),rgba(145,71,255,0.03));border:1px solid var(--purple-border);border-radius:var(--radius);padding:20px 24px;">
+    <div style="background:linear-gradient(135deg,rgba(var(--purple-rgb),0.1),rgba(var(--purple-rgb),0.03));border:1px solid var(--purple-border);border-radius:var(--radius);padding:20px 24px;">
       <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:14px;">🎬 URL del Overlay para OBS</div>
       <code style="font-size:12px;color:var(--purple-light);display:block;margin-bottom:12px;">${window.location.origin}/overlay/shoutout/${userData.username}</code>
       <div style="font-size:12px;color:var(--text-dim);margin-bottom:14px;line-height:1.6;">
@@ -6595,16 +6610,16 @@ function renderMain() {
     </div>
 
     <!-- Preview card de la página pública -->
-    <div style="background:linear-gradient(135deg,rgba(145,71,255,0.1),rgba(145,71,255,0.03));border:1px solid var(--purple-border);border-radius:var(--radius);padding:20px 24px;margin-bottom:20px;display:flex;align-items:center;gap:16px;position:relative;overflow:hidden;">
-      <div style="position:absolute;top:-20px;right:-20px;width:120px;height:120px;background:radial-gradient(circle,rgba(145,71,255,0.1),transparent);border-radius:50%;pointer-events:none;"></div>
-      <div style="width:52px;height:52px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;box-shadow:0 0 16px rgba(145,71,255,0.2);">🌐</div>
+    <div style="background:linear-gradient(135deg,rgba(var(--purple-rgb),0.1),rgba(var(--purple-rgb),0.03));border:1px solid var(--purple-border);border-radius:var(--radius);padding:20px 24px;margin-bottom:20px;display:flex;align-items:center;gap:16px;position:relative;overflow:hidden;">
+      <div style="position:absolute;top:-20px;right:-20px;width:120px;height:120px;background:radial-gradient(circle,rgba(var(--purple-rgb),0.1),transparent);border-radius:50%;pointer-events:none;"></div>
+      <div style="width:52px;height:52px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;box-shadow:0 0 16px rgba(var(--purple-rgb),0.2);">🌐</div>
       <div style="flex:1;">
         <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px;">Tu página pública</div>
         <code style="font-size:12px;color:var(--purple-light);">${window.location.origin}/canal/${userData.username}</code>
         <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Comparte este link con tu comunidad — muestra tus comandos, redes y más</div>
       </div>
       <div style="display:flex;gap:8px;flex-shrink:0;">
-        <button onclick="navigator.clipboard.writeText('${window.location.origin}/canal/${userData.username}').then(()=>showToast('Link copiado ✓'))" style="padding:9px 16px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(145,71,255,0.2)'" onmouseout="this.style.background='var(--purple-dim)'">📋 Copiar</button>
+        <button onclick="navigator.clipboard.writeText('${window.location.origin}/canal/${userData.username}').then(()=>showToast('Link copiado ✓'))" style="padding:9px 16px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(var(--purple-rgb),0.2)'" onmouseout="this.style.background='var(--purple-dim)'">📋 Copiar</button>
         <a href="/canal/${userData.username}" target="_blank" style="padding:9px 16px;background:var(--purple);border:none;border-radius:20px;color:white;font-size:12px;font-weight:600;text-decoration:none;display:flex;align-items:center;gap:5px;transition:opacity 0.15s;" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">↗ Ver</a>
       </div>
     </div>
@@ -6632,7 +6647,7 @@ function renderMain() {
             <button onclick="navigator.clipboard.writeText('${window.location.origin}/overlay/spotify/${userData.username}').then(()=>showToast('Link copiado ✓'))" style="padding:5px 12px;background:var(--bg4);border:1px solid rgba(255,255,255,0.08);border-radius:14px;color:var(--text-dim);font-size:11px;font-weight:600;cursor:pointer;font-family:var(--sans);flex-shrink:0;">Copiar</button>
           </div>
           <div style="display:flex;align-items:center;gap:12px;padding:11px 14px;background:var(--bg3);border-radius:var(--radius-sm);">
-            <div style="width:32px;height:32px;background:rgba(145,71,255,0.1);border:1px solid rgba(145,71,255,0.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">🎉</div>
+            <div style="width:32px;height:32px;background:rgba(var(--purple-rgb),0.1);border:1px solid rgba(var(--purple-rgb),0.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;">🎉</div>
             <div style="flex:1;min-width:0;">
               <div style="font-size:12px;font-weight:600;color:var(--text);">Sorteos</div>
               <code style="font-size:10px;color:var(--text-dim);">${window.location.origin}/overlay/sorteo/${userData.username}</code>
@@ -6779,7 +6794,7 @@ function renderMain() {
       <div class="panel-body">
         <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px;">
           ${[
-            ['purple', '#9147ff', '🟣 Morado'],
+            ['purple', '#8b5cf6', '🟣 Morado'],
             ['blue',   '#3b82f6', '🔵 Azul'],
             ['green',  '#10b981', '🟢 Verde'],
             ['red',    '#ef4444', '🔴 Rojo'],
@@ -6788,14 +6803,14 @@ function renderMain() {
             ['cyan',   '#06b6d4', '🩵 Cyan'],
             ['orange', '#f97316', '🟠 Naranja'],
           ].map(([id, color, label]) => `
-            <button onclick="applyTheme('${color}')" style="
+            <button onclick="applyTheme('${color}')" data-color="${color}" style="
               display:flex;align-items:center;gap:8px;
               padding:10px 16px;border-radius:var(--radius-sm);
               background:var(--bg3);border:2px solid rgba(255,255,255,0.08);
               color:var(--text-dim);font-family:var(--sans);font-size:13px;
               cursor:pointer;transition:all 0.15s;
             " onmouseover="this.style.borderColor='${color}';this.style.color='var(--text)'"
-               onmouseout="this.style.borderColor='rgba(255,255,255,0.08)';this.style.color='var(--text-dim)'"
+               onmouseout="if(!this.dataset.on){this.style.borderColor='rgba(255,255,255,0.08)';this.style.color='var(--text-dim)'}"
                id="theme-${id}">
               <span style="width:14px;height:14px;border-radius:50%;background:${color};flex-shrink:0;"></span>
               ${label}
@@ -6815,7 +6830,7 @@ function renderMain() {
         </div>
 
         <div style="margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;">
-          <div style="font-size:12px;color:var(--text-dim);">El tema se guarda automáticamente en tu navegador</div>
+          <div style="font-size:12px;color:var(--text-dim);">El tema se guarda en tu cuenta: lo ves igual en cualquier navegador. Cambia los botones, pestañas, bordes y resaltados del dashboard (no tus overlays).</div>
           <button class="btn btn-danger btn-sm" onclick="resetTheme()">Restablecer</button>
         </div>
       </div>
@@ -6833,7 +6848,7 @@ function renderMain() {
 
         <!-- Card de plan -->
         ${s.plan==='pro'||s.plan==='admin' ? `
-        <div style="background:linear-gradient(135deg,rgba(145,71,255,0.1),rgba(145,71,255,0.02));border:1px solid var(--purple-border);border-radius:var(--radius);padding:18px;margin-bottom:16px;">
+        <div style="background:linear-gradient(135deg,rgba(var(--purple-rgb),0.1),rgba(var(--purple-rgb),0.02));border:1px solid var(--purple-border);border-radius:var(--radius);padding:18px;margin-bottom:16px;">
           <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
             <div style="width:40px;height:40px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;">⭐</div>
             <div>
@@ -6910,7 +6925,7 @@ function renderMain() {
       <div class="panel-header"><span class="panel-title-text">🤖 Bot personalizado — Pro</span></div>
       <div class="panel-body">
 
-        <div style="background:rgba(145,71,255,0.08);border:1px solid var(--purple-border);border-radius:var(--radius-sm);padding:14px;margin-bottom:16px;">
+        <div style="background:rgba(var(--purple-rgb),0.08);border:1px solid var(--purple-border);border-radius:var(--radius-sm);padding:14px;margin-bottom:16px;">
           <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;">⚡ Conectar mi bot (recomendado)</div>
           <div style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-bottom:8px;">Crea una cuenta nueva en Twitch para tu bot (ej: <strong>MiCanalBot</strong>) y conéctala con un solo permiso. Sin copiar tokens: Muffet deja el bot listo y con la insignia de bot.</div>
           <button class="btn btn-primary btn-sm" onclick="copyBotConnectLink()">⚡ Copiar enlace para conectar mi bot</button>
@@ -7047,7 +7062,7 @@ async function toggleAI(e){
   const hint=document.getElementById('aiCardHint');
   const status=document.getElementById('statusIA');
   if(val){val.textContent=e?'Activa':'Inactiva';val.style.color=e?'var(--purple-light)':'var(--text-muted)';}
-  if(icon)icon.style.background=e?'rgba(145,71,255,0.15)':'rgba(255,255,255,0.05)';
+  if(icon)icon.style.background=e?'rgba(var(--purple-rgb),0.15)':'rgba(255,255,255,0.05)';
   if(hint)hint.textContent=`click para ${e?'desactivar':'activar'}`;
   if(status)status.textContent=e?'ON':'OFF';
   const card=val?.closest('.stat-card');
@@ -7121,7 +7136,7 @@ function renderCommandsList() {
     const perms = typeof val === 'object' && val.perms ? val.perms : ['everyone'];
     const permStr = perms.map(p => permIcons[p]||p).join(' ') + cmdMetaStr(trigger, val);
     return `
-      <div class="cmd-card" data-trigger="${trigger}" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--bg3);border:1px solid rgba(255,255,255,0.05);border-radius:var(--radius-sm);transition:all 0.15s;" onmouseover="this.style.borderColor='rgba(145,71,255,0.25)';this.style.background='var(--bg4)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.05)';this.style.background='var(--bg3)'">
+      <div class="cmd-card" data-trigger="${trigger}" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--bg3);border:1px solid rgba(255,255,255,0.05);border-radius:var(--radius-sm);transition:all 0.15s;" onmouseover="this.style.borderColor='rgba(var(--purple-rgb),0.25)';this.style.background='var(--bg4)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.05)';this.style.background='var(--bg3)'">
         <div style="background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:8px;padding:6px 12px;flex-shrink:0;min-width:80px;text-align:center;">
           <span style="font-family:monospace;font-size:13px;font-weight:700;color:var(--purple-light);">${trigger}</span>
         </div>
@@ -7131,7 +7146,7 @@ function renderCommandsList() {
           <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${permStr}${response.length > 50 ? ' · <span style="color:var(--purple-light);font-size:10px;">ver más</span>' : ''}</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button onclick="openCmdModal('${trigger}')" style="padding:6px 12px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:6px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(145,71,255,0.2)'" onmouseout="this.style.background='var(--purple-dim)'">✏️ Editar</button>
+          <button onclick="openCmdModal('${trigger}')" style="padding:6px 12px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:6px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(var(--purple-rgb),0.2)'" onmouseout="this.style.background='var(--purple-dim)'">✏️ Editar</button>
           <button onclick="deleteCommandCard('${trigger}')" style="padding:6px 10px;background:rgba(224,90,122,0.08);border:1px solid rgba(224,90,122,0.2);border-radius:6px;color:var(--pink);font-size:12px;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(224,90,122,0.15)'" onmouseout="this.style.background='rgba(224,90,122,0.08)'">✕</button>
         </div>
       </div>`;
@@ -7173,7 +7188,7 @@ function renderAutoMsgList() {
     const m = interval % 60;
     const timeStr = h > 0 ? `${h}h ${m}m` : `${m}m`;
     return `
-      <div style="background:var(--bg3);border:1px solid rgba(255,255,255,0.05);border-radius:var(--radius-sm);padding:14px 16px;display:flex;align-items:center;gap:12px;transition:border-color 0.15s;" onmouseover="this.style.borderColor='rgba(145,71,255,0.2)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.05)'">
+      <div style="background:var(--bg3);border:1px solid rgba(255,255,255,0.05);border-radius:var(--radius-sm);padding:14px 16px;display:flex;align-items:center;gap:12px;transition:border-color 0.15s;" onmouseover="this.style.borderColor='rgba(var(--purple-rgb),0.2)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.05)'">
         <div style="flex:1;min-width:0;">
           <div style="font-size:13px;color:var(--text);line-height:1.5;">${text}</div>
         </div>
@@ -7182,7 +7197,7 @@ function renderAutoMsgList() {
           <div style="font-size:10px;color:var(--text-muted);margin-top:1px;">intervalo</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button onclick="openAutoMsgModal(${i})" style="padding:6px 12px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:6px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(145,71,255,0.2)'" onmouseout="this.style.background='var(--purple-dim)'">✏️ Editar</button>
+          <button onclick="openAutoMsgModal(${i})" style="padding:6px 12px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:6px;color:var(--purple-light);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(var(--purple-rgb),0.2)'" onmouseout="this.style.background='var(--purple-dim)'">✏️ Editar</button>
           <button onclick="deleteAutoMsg(${i})" style="padding:6px 10px;background:rgba(224,90,122,0.08);border:1px solid rgba(224,90,122,0.2);border-radius:6px;color:var(--pink);font-size:12px;cursor:pointer;font-family:var(--sans);transition:all 0.15s;" onmouseover="this.style.background='rgba(224,90,122,0.15)'" onmouseout="this.style.background='rgba(224,90,122,0.08)'">✕</button>
         </div>
       </div>`;
@@ -8223,7 +8238,7 @@ function selectCardPosition(val, el) {
 function selectBorderStyle(val, el) {
   document.querySelectorAll('[data-border]').forEach(b => {
     const active = b.dataset.border === val;
-    const colors = {none:['transparent','transparent'],solid:['var(--purple)','rgba(145,71,255,0.15)'],glow:['rgba(145,71,255,0.5)','rgba(145,71,255,0.1)'],neon:['#e05a7a','rgba(224,90,122,0.1)'],gold:['#f0c060','rgba(240,192,96,0.1)'],corners:['var(--purple)','rgba(145,71,255,0.1)'],gaming:['var(--purple)','rgba(145,71,255,0.1)'],medieval:['#8B6914','rgba(139,105,20,0.1)'],spider:['var(--purple)','rgba(145,71,255,0.1)']};
+    const colors = {none:['transparent','transparent'],solid:['var(--purple)','rgba(var(--purple-rgb),0.15)'],glow:['rgba(var(--purple-rgb),0.5)','rgba(var(--purple-rgb),0.1)'],neon:['#e05a7a','rgba(224,90,122,0.1)'],gold:['#f0c060','rgba(240,192,96,0.1)'],corners:['var(--purple)','rgba(var(--purple-rgb),0.1)'],gaming:['var(--purple)','rgba(var(--purple-rgb),0.1)'],medieval:['#8B6914','rgba(139,105,20,0.1)'],spider:['var(--purple)','rgba(var(--purple-rgb),0.1)']};
     const [border,bg] = colors[b.dataset.border] || ['rgba(255,255,255,0.08)','transparent'];
     b.style.borderColor = active ? border : 'rgba(255,255,255,0.08)';
     b.style.background = active ? bg : 'transparent';
@@ -8772,48 +8787,50 @@ async function disconnectSpotify() {
 const _origShowSection = showSection;
 
 // ── SISTEMA DE TEMAS ──
-function applyTheme(color) {
-  document.documentElement.style.setProperty('--purple', color);
-  // Generar variantes del color
-  document.documentElement.style.setProperty('--purple-dim', hexToRgba(color, 0.12));
-  document.documentElement.style.setProperty('--purple-border', hexToRgba(color, 0.3));
-  document.documentElement.style.setProperty('--purple-light', lightenColor(color, 30));
-  localStorage.setItem('muffetbot-theme', color);
-  // Marcar botón activo
-  document.querySelectorAll('[id^="theme-"]').forEach(b => b.style.borderColor = 'rgba(255,255,255,0.08)');
-  showToast('Tema aplicado ✓');
+// El color se guarda en tu cuenta (te sigue en cualquier navegador o en el panel de OBS) y también en este navegador para que cargue rápido
+function setThemeVars(color) {
+  const root = document.documentElement.style;
+  root.setProperty('--purple', color);
+  root.setProperty('--purple-rgb', hexToRgbList(color));
+  root.setProperty('--purple-dim', hexToRgba(color, 0.12));
+  root.setProperty('--purple-border', hexToRgba(color, 0.3));
+  root.setProperty('--purple-light', lightenColor(color, 40));
 }
-
-function previewTheme(color) {
-  document.documentElement.style.setProperty('--purple', color);
-  document.documentElement.style.setProperty('--purple-dim', hexToRgba(color, 0.12));
-  document.documentElement.style.setProperty('--purple-border', hexToRgba(color, 0.3));
-  document.documentElement.style.setProperty('--purple-light', lightenColor(color, 30));
+function markThemeButtons(color) {
+  document.querySelectorAll('[id^="theme-"]').forEach(b => {
+    const on = (b.dataset.color || '').toLowerCase() === String(color).toLowerCase();
+    b.style.borderColor = on ? b.dataset.color : 'rgba(255,255,255,0.08)';
+    b.style.color = on ? 'var(--text)' : 'var(--text-dim)';
+    b.dataset.on = on ? '1' : '';
+  });
+  const ci = document.getElementById('customColor'); if (ci) ci.value = color;
 }
-
-function resetTheme() {
-  applyTheme('#9147ff');
-  document.getElementById('customColor').value = '#9147ff';
-  showToast('Tema restablecido ✓');
+async function applyTheme(color, silent) {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+  setThemeVars(color);
+  try { localStorage.setItem('muffetbot-theme', color); } catch (e) {}
+  markThemeButtons(color);
+  if (silent) return;
+  try {
+    const r = await fetch('/api/dash-theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ color }) });
+    if (!r.ok) throw new Error();
+    if (streamerData) streamerData.feature_flags = { ...(streamerData.feature_flags || {}), dash_theme: color };
+    showToast('Tema guardado ✓');
+  } catch (e) { showToast('Se aplicó aquí, pero no se pudo guardar en tu cuenta', 'error'); }
 }
-
-function hexToRgba(hex, alpha) {
-  const r = parseInt(hex.slice(1,3),16);
-  const g = parseInt(hex.slice(3,5),16);
-  const b = parseInt(hex.slice(5,7),16);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
+function previewTheme(color) { setThemeVars(color); }
+function resetTheme() { applyTheme('#8b5cf6'); }
+function hexToRgbList(hex) { return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(','); }
+function hexToRgba(hex, alpha) { return `rgba(${hexToRgbList(hex)},${alpha})`; }
 function lightenColor(hex, amount) {
-  const r = Math.min(255, parseInt(hex.slice(1,3),16) + amount);
-  const g = Math.min(255, parseInt(hex.slice(3,5),16) + amount);
-  const b = Math.min(255, parseInt(hex.slice(5,7),16) + amount);
-  return `#${r.toString(16).padStart(2,'0')}${g.toString(16).padStart(2,'0')}${b.toString(16).padStart(2,'0')}`;
+  return '#' + [1, 3, 5].map(i => Math.min(255, parseInt(hex.slice(i, i + 2), 16) + amount).toString(16).padStart(2, '0')).join('');
 }
-
-// Cargar tema guardado
-const savedTheme = localStorage.getItem('muffetbot-theme');
-if (savedTheme) applyTheme(savedTheme);
+// Al cargar: primero el de este navegador (rápido); cuando llegan tus datos, el de tu cuenta manda
+try { const t = localStorage.getItem('muffetbot-theme'); if (t) setThemeVars(t); } catch (e) {}
+function syncThemeFromAccount() {
+  const t = streamerData?.feature_flags?.dash_theme;
+  if (t && /^#[0-9a-f]{6}$/i.test(t)) { setThemeVars(t); try { localStorage.setItem('muffetbot-theme', t); } catch (e) {} }
+}
 
 // ── ANUNCIO EN VIVO ──
 async function toggleLiveAnnouncement(enabled) {
@@ -8981,7 +8998,7 @@ async function setEmojiGameCategory(category) {
   document.querySelectorAll('[data-emojicat]').forEach(btn => {
     const sel = btn.dataset.emojicat === category;
     btn.dataset.selected = sel ? 'true' : '';
-    btn.style.background = sel ? 'rgba(145,71,255,0.12)' : 'var(--bg3)';
+    btn.style.background = sel ? 'rgba(var(--purple-rgb),0.12)' : 'var(--bg3)';
     btn.style.borderColor = sel ? 'var(--purple-border)' : 'rgba(255,255,255,0.06)';
     btn.style.color = sel ? 'var(--purple-light)' : 'var(--text-dim)';
   });
@@ -8997,12 +9014,12 @@ function setPrimerinMode(mode) {
   if (mode === 'command') {
     cmdBlock.style.display = 'block';
     rewardBlock.style.display = 'none';
-    cmdBtn.style.background = 'rgba(145,71,255,0.12)'; cmdBtn.style.borderColor = 'var(--purple-border)'; cmdBtn.style.color = 'var(--purple-light)';
+    cmdBtn.style.background = 'rgba(var(--purple-rgb),0.12)'; cmdBtn.style.borderColor = 'var(--purple-border)'; cmdBtn.style.color = 'var(--purple-light)';
     rewardBtn.style.background = 'var(--bg3)'; rewardBtn.style.borderColor = 'rgba(255,255,255,0.06)'; rewardBtn.style.color = 'var(--text-dim)';
   } else {
     cmdBlock.style.display = 'none';
     rewardBlock.style.display = 'block';
-    rewardBtn.style.background = 'rgba(145,71,255,0.12)'; rewardBtn.style.borderColor = 'var(--purple-border)'; rewardBtn.style.color = 'var(--purple-light)';
+    rewardBtn.style.background = 'rgba(var(--purple-rgb),0.12)'; rewardBtn.style.borderColor = 'var(--purple-border)'; rewardBtn.style.color = 'var(--purple-light)';
     cmdBtn.style.background = 'var(--bg3)'; cmdBtn.style.borderColor = 'rgba(255,255,255,0.06)'; cmdBtn.style.color = 'var(--text-dim)';
   }
   streamerData.primerin_config = { ...(streamerData.primerin_config || {}), mode };
@@ -9040,7 +9057,7 @@ async function loadPrimerinRewards() {
       const bgColor = r.background_color || '#9147ff';
       const rgb = hexToRgb(bgColor);
       const div = document.createElement('div');
-      div.style.cssText = `display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-sm);background:${isSelected?'rgba(145,71,255,0.12)':'transparent'};border:1px solid ${isSelected?'rgba(145,71,255,0.4)':'rgba(255,255,255,0.06)'};cursor:pointer;transition:all 0.15s;margin-bottom:4px;`;
+      div.style.cssText = `display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-sm);background:${isSelected?'rgba(var(--purple-rgb),0.12)':'transparent'};border:1px solid ${isSelected?'rgba(var(--purple-rgb),0.4)':'rgba(255,255,255,0.06)'};cursor:pointer;transition:all 0.15s;margin-bottom:4px;`;
       div.onclick = () => selectPrimerinReward(r.id, r.title, img);
       const iconDiv = document.createElement('div');
       iconDiv.style.cssText = `width:34px;height:34px;border-radius:8px;background:rgba(${rgb},0.25);border:1px solid rgba(${rgb},0.4);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;`;
@@ -9077,7 +9094,7 @@ async function selectPrimerinReward(id, name, image, managed) {
     const selectedBlock = document.getElementById('primSelectedRewardBlock');
     if (selectedBlock) {
       selectedBlock.innerHTML = `
-        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(145,71,255,0.08);border:1px solid rgba(145,71,255,0.25);border-radius:var(--radius-sm);">
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(var(--purple-rgb),0.08);border:1px solid rgba(var(--purple-rgb),0.25);border-radius:var(--radius-sm);">
           <span style="font-size:20px;">${image ? `<img src="${image}" style="width:24px;height:24px;border-radius:4px;">` : '🎁'}</span>
           <div style="flex:1;">
             <div style="font-size:13px;font-weight:700;color:var(--text);">${name}</div>
@@ -9303,8 +9320,8 @@ async function toggleSysCmd(id, active) {
     const card = document.getElementById(`syscard_${id}`);
     const icon = document.getElementById(`sysicon_${id}`);
     const name = document.getElementById(`sysname_${id}`);
-    if (card) card.style.borderColor = active ? 'rgba(145,71,255,0.2)' : 'rgba(255,255,255,0.06)';
-    if (icon) icon.style.background = active ? 'rgba(145,71,255,0.15)' : 'rgba(255,255,255,0.04)';
+    if (card) card.style.borderColor = active ? 'rgba(var(--purple-rgb),0.2)' : 'rgba(255,255,255,0.06)';
+    if (icon) icon.style.background = active ? 'rgba(var(--purple-rgb),0.15)' : 'rgba(255,255,255,0.04)';
     if (name) name.style.color = active ? 'var(--purple-light)' : 'var(--text-muted)';
     const niceName = { alert_follow:'Agradecer follows', alert_sub:'Agradecer suscripciones', alert_gift:'Agradecer sub gifts', alert_bits:'Agradecer bits' }[id] || id;
     showToast(active ? `${niceName} activado ✓` : `${niceName} desactivado`);
@@ -9757,9 +9774,9 @@ async function loadRaffleRewards() {
       const rgb = hexToRgb(bgColor);
 
       const div = document.createElement('div');
-      div.style.cssText = `display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-sm);background:${isSelected?'rgba(145,71,255,0.12)':'transparent'};border:1px solid ${isSelected?'rgba(145,71,255,0.4)':'rgba(255,255,255,0.06)'};cursor:pointer;transition:all 0.15s;margin-bottom:4px;`;
-      div.onmouseenter = () => { div.style.background = 'rgba(145,71,255,0.08)'; div.style.borderColor = 'rgba(145,71,255,0.25)'; };
-      div.onmouseleave = () => { div.style.background = isSelected ? 'rgba(145,71,255,0.12)' : 'transparent'; div.style.borderColor = isSelected ? 'rgba(145,71,255,0.4)' : 'rgba(255,255,255,0.06)'; };
+      div.style.cssText = `display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-sm);background:${isSelected?'rgba(var(--purple-rgb),0.12)':'transparent'};border:1px solid ${isSelected?'rgba(var(--purple-rgb),0.4)':'rgba(255,255,255,0.06)'};cursor:pointer;transition:all 0.15s;margin-bottom:4px;`;
+      div.onmouseenter = () => { div.style.background = 'rgba(var(--purple-rgb),0.08)'; div.style.borderColor = 'rgba(var(--purple-rgb),0.25)'; };
+      div.onmouseleave = () => { div.style.background = isSelected ? 'rgba(var(--purple-rgb),0.12)' : 'transparent'; div.style.borderColor = isSelected ? 'rgba(var(--purple-rgb),0.4)' : 'rgba(255,255,255,0.06)'; };
       div.onclick = () => selectRaffleReward(r.id, r.title, img);
 
       const iconDiv = document.createElement('div');
@@ -9902,7 +9919,7 @@ function createMediaRewardWithMuffet(i) {
 }
 
 async function setRaffleMode(mode) {
-  const on = ['rgba(145,71,255,0.12)', 'var(--purple-border)', 'var(--purple-light)'];
+  const on = ['rgba(var(--purple-rgb),0.12)', 'var(--purple-border)', 'var(--purple-light)'];
   const off = ['var(--bg3)', 'rgba(255,255,255,0.06)', 'var(--text-dim)'];
   const paint = (btn, st) => { btn.style.background = st[0]; btn.style.borderColor = st[1]; btn.style.color = st[2]; };
   paint(document.getElementById('raffleModeCmdBtn'), mode === 'command' ? on : off);
@@ -9942,7 +9959,7 @@ async function selectRaffleReward(id, name, image, managed) {
     const selectedBlock = document.getElementById('selectedRewardBlock');
     if (selectedBlock) {
       selectedBlock.innerHTML = `
-        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(145,71,255,0.08);border:1px solid rgba(145,71,255,0.25);border-radius:var(--radius-sm);">
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(var(--purple-rgb),0.08);border:1px solid rgba(var(--purple-rgb),0.25);border-radius:var(--radius-sm);">
           <span style="font-size:20px;">${image ? `<img src="${image}" style="width:24px;height:24px;border-radius:4px;">` : '🎁'}</span>
           <div style="flex:1;">
             <div style="font-size:13px;font-weight:700;color:var(--text);">${name}</div>
