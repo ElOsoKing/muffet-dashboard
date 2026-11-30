@@ -59,8 +59,8 @@ const username = decodeURIComponent(location.pathname.split('/').filter(Boolean)
 let ESTILO = ['barra', 'rotar', 'tarjetas'].includes(params.get('estilo')) ? params.get('estilo') : 'rotar';
 const TICKER_FREE = ['rotar', 'barra']; // "tarjetas" es de Pro
 const KEYS = ['follow', 'sub', 'gift', 'bits', 'tip', 'raid'];
-const SHOW = (params.get('mostrar') || KEYS.join(',')).split(',').filter(k => KEYS.includes(k));
-const color = /^[0-9a-fA-F]{6}$/.test(params.get('color') || '') ? '#' + params.get('color') : '#b794ff';
+let SHOW = (params.get('mostrar') || KEYS.join(',')).split(',').filter(k => KEYS.includes(k));
+let color = /^[0-9a-fA-F]{6}$/.test(params.get('color') || '') ? '#' + params.get('color') : '#b794ff';
 document.documentElement.style.setProperty('--a', color);
 document.documentElement.style.setProperty('--glow', color + '80');
 const META = {
@@ -149,8 +149,32 @@ let pollT = null, first = true;
 async function poll() {
   clearTimeout(pollT);
   if (document.hidden) { pollT = setTimeout(poll, 15000); return; }
-  try { const r = await fetch(`/api/recent/${encodeURIComponent(username)}`, { cache: 'no-store' }); render(await r.json(), first); first = false; } catch (e) {}
+  try {
+    const d = await (await fetch(`/api/recent/${encodeURIComponent(username)}`, { cache: 'no-store' })).json();
+    if (applyCfg(d._cfg)) return; // cambió el estilo: la página se recarga con el nuevo
+    render(d, first); first = false;
+  } catch (e) {}
   pollT = setTimeout(poll, 5000);
+}
+// Lo que el streamer guardó en el dashboard manda sobre lo que trae el link (los links viejos se ponen al día solos)
+function applyCfg(cfg) {
+  if (!cfg || params.get('preview') === '1') return false;
+  const est = ['barra', 'rotar', 'tarjetas'].includes(cfg.estilo) ? cfg.estilo : 'rotar';
+  const show = (Array.isArray(cfg.mostrar) ? cfg.mostrar : KEYS).filter(k => KEYS.includes(k));
+  const col = /^#[0-9a-f]{6}$/i.test(cfg.color || '') ? cfg.color : '#b794ff';
+  if (est !== (params.get('estilo') || 'rotar')) {
+    const p = new URLSearchParams(location.search); p.set('estilo', est); p.set('mostrar', show.join(',')); p.set('color', col.slice(1));
+    location.replace(location.pathname + '?' + p.toString());
+    return true;
+  }
+  if (show.join(',') !== SHOW.join(',') || col.toLowerCase() !== color.toLowerCase()) {
+    SHOW = show; color = col;
+    document.documentElement.style.setProperty('--a', color);
+    document.documentElement.style.setProperty('--glow', color + '80');
+    clearInterval(rotTimer); rotTimer = null; lastTs = {}; first = true;
+    ['barra', 'tarjetas'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  }
+  return false;
 }
 function start() {
 if (params.get('preview') === '1') {
