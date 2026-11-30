@@ -2108,9 +2108,15 @@ app.get('/api/recent/:username', async (req, res) => {
       if (!rec.follow) await backfillFollow(u, rec);
       return rec;
     });
+    // La configuración del ticker (estilo, qué mostrar, color) viaja aquí también: así el overlay se actualiza solo al cambiarla en el dashboard
+    const tcfg = await ttlCache('tickercfg:' + u, 5000, async () => {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${u}&select=alert_box&limit=1`, { headers: sbHeaders });
+      const rows = await r.json().catch(() => []);
+      return (Array.isArray(rows) && rows[0]?.alert_box?.ticker) || null;
+    }).catch(() => null);
     res.set('Cache-Control', 'no-store');
     const { _history, ...pub } = data || {};
-    res.json(pub);
+    res.json(tcfg ? { ...pub, _cfg: tcfg } : pub);
   } catch (e) { res.json({}); }
 });
 
