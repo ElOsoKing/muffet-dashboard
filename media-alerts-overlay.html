@@ -431,6 +431,9 @@ async function renderBox(a) {
   } else {
     const e = document.createElement('div'); e.className = 'emo'; e.textContent = EMO[a.event] || '🎉'; media.appendChild(e);
   }
+  // Ancho de la imagen elegido en el dashboard (0 = automático: como venga, con su tope de siempre)
+  const iw = Number(c.img_w) || 0, mel = media.querySelector('img,video');
+  if (mel && iw > 0) Object.assign(mel.style, { width: iw + 'px', height: 'auto', maxWidth: 'none', maxHeight: Math.round(iw * 1.25) + 'px', objectFit: 'contain' });
   fillTitle(box.querySelector('.title'), a);
   box.querySelector('.msg').textContent = a.message || '';
   const chips = box.querySelector('.chips'); chips.textContent = '';
