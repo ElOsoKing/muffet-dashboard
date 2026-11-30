@@ -352,6 +352,16 @@ app.get('/api/showcase', async (req, res) => {
     res.json(data);
   } catch (e) { res.json({ channels: [] }); }
 });
+// Color del dashboard (sección Tema): se guarda en la cuenta para que te siga en cualquier navegador
+app.post('/api/dash-theme', requireAuth, async (req, res) => {
+  try {
+    const color = String(req.body?.color || '');
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return res.status(400).json({ error: 'Color inválido' });
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'feature_flags');
+    await sbUpdate('streamers', { feature_flags: { ...(s?.feature_flags || {}), dash_theme: color.toLowerCase() } }, { twitch_id: req.session.user.id });
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 app.post('/api/showcase-optin', requireAuth, async (req, res) => {
   try {
     const row = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'feature_flags');
@@ -1776,6 +1786,7 @@ function cleanAlertBox(input, channel) {
       image, image_type: image && e.image_type === 'video' ? 'video' : 'image',
       sound: pick(e.sound, AB_SOUNDS, 'campanita'), sound_url: url(e.sound_url),
       volume: num(e.volume, 0, 100, 70), duration: num(e.duration, 3, 60, 7),
+      img_w: num(e.img_w, 0, 800, 0), // ancho de la imagen/GIF/video en píxeles (0 = automático, como venga)
       layout: pick(e.layout, AB_LAYOUTS, 'arriba'), style: pick(e.style, AB_STYLES, 'tarjeta'),
       anim: pick(e.anim, AB_ANIMS, 'rebote'), effect: pick(e.effect, AB_EFFECTS, ['gift', 'bits', 'raid', 'tip'].includes(ev) ? 'confeti' : 'ninguno'), font: pick(e.font, AB_FONTS, 'Inter'),
       color_accent: hex(e.color_accent, '#b794ff'), color_text: hex(e.color_text, '#ffffff'),
