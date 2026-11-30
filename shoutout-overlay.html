@@ -178,8 +178,8 @@ document.getElementById('dummyIframe').src =
 // Dentro de una escena (/overlay/escena/...) el clip llena su caja: el tamaño y la posición los decide la caja
 const SO_IN_SCENE = (() => { try { return window.parent !== window && /^\/overlay\/escena\//.test(window.parent.location.pathname); } catch (e) { return false; } })();
 let _lastLayoutCfg = null;
-if (SO_IN_SCENE) window.addEventListener('resize', () => { if (_lastLayoutCfg) applyCardLayout(_lastLayoutCfg); });
-function applyCardLayout(config, forcedW) {
+if (SO_IN_SCENE) window.addEventListener('resize', () => { if (_lastLayoutCfg) { applyCardLayout(_lastLayoutCfg); setTimeout(syncFrameOverlay, 60); } });
+function applyCardLayout(config, forcedW, depth = 0) {
   _lastLayoutCfg = config;
   const style = config.style || {};
   const overlay = document.getElementById('overlay');
@@ -191,7 +191,7 @@ function applyCardLayout(config, forcedW) {
     large:  { w: 800 },
   };
   let { w } = sizes[style.card_size || 'medium'];
-  if (SO_IN_SCENE) w = Math.max(160, Math.floor(forcedW || (window.innerWidth - 8)));
+  if (SO_IN_SCENE) w = Math.max(160, Math.floor(forcedW || (window.innerWidth - 26))); // deja lugar para el marco decorativo
   overlay.style.width = w + 'px';
   overlay.style.height = 'auto';
   // clipZone con aspect ratio 16:9
@@ -234,9 +234,10 @@ function applyCardLayout(config, forcedW) {
   overlay.style.bottom = pos.bottom || 'auto';
   overlay.style.transform = pos.transform || '';
   // En la escena: si con el nombre y el título no entra de alto, se achica hasta que quepa
-  if (SO_IN_SCENE && !forcedW) requestAnimationFrame(() => {
-    const h = overlay.offsetHeight, room = window.innerHeight - 8;
-    if (h > room && h > 0) applyCardLayout(config, w * room / h);
+  if (SO_IN_SCENE && depth < 4) requestAnimationFrame(() => {
+    const h = overlay.offsetHeight, room = window.innerHeight - 26;
+    if (h > room && h > 0) { applyCardLayout(config, Math.floor(w * room / h) - 2, depth + 1); return; }
+    if (overlay.classList.contains('show')) setTimeout(syncFrameOverlay, 30);
   });
 }
 
@@ -439,14 +440,15 @@ function syncFrameOverlay() {
     return;
   }
 
-  // Posición del overlay en el scene
+  // Posición del overlay en el scene: se mide la tarjeta tal como se ve en pantalla
   const or = overlay.getBoundingClientRect();
   const sr = overlay.parentNode.getBoundingClientRect();
   const pad = 10;
+  frameEl.style.right = 'auto'; frameEl.style.bottom = 'auto'; frameEl.style.transform = 'none';
   frameEl.style.left = (or.left - sr.left - pad) + 'px';
   frameEl.style.top = (or.top - sr.top - pad) + 'px';
-  frameEl.style.width = (ow + pad * 2) + 'px';
-  frameEl.style.height = (oh + pad * 2) + 'px';
+  frameEl.style.width = (or.width + pad * 2) + 'px';
+  frameEl.style.height = (or.height + pad * 2) + 'px';
   window._pendingFrameSync = false;
 }
 
@@ -597,6 +599,8 @@ async function showShoutout(user, clip, mp4Url, config) {
   const overlay = document.getElementById('overlay');
   overlay.style.setProperty('--overlay-opacity', (currentConfig.overlay_opacity ?? 100) / 100);
   overlay.classList.add('show');
+  // En una escena: volver a medir ya con el nombre y el título puestos, para que todo quepa en la caja
+  if (SO_IN_SCENE && _lastLayoutCfg) applyCardLayout(_lastLayoutCfg);
   // Sincronizar el marco DESPUÉS de que el overlay sea visible
   setTimeout(syncFrameOverlay, 200);
   setTimeout(syncFrameOverlay, 500);
