@@ -91,19 +91,30 @@ function itemEl(k, it, cls) {
 let data = {}, lastTs = {}, rotIdx = 0, rotTimer = null;
 const avail = () => SHOW.filter(k => data[k]);
 
+let barraKeys = [], barraNew = [];
 function renderBarra(newKeys) {
-  const el = document.getElementById('barra'), track = el.querySelector('.track');
+  const el = document.getElementById('barra');
   el.classList.remove('hidden');
-  const keys = avail(); track.textContent = '';
-  if (!keys.length) { el.classList.add('hidden'); return; }
-  const build = () => keys.forEach(k => { const n = itemEl(k, data[k]); if (newKeys.includes(k)) n.classList.add('new'); track.appendChild(n); });
-  build();
+  barraKeys = avail(); barraNew = newKeys;
+  if (!barraKeys.length) { el.classList.add('hidden'); return; }
+  layoutBarra();
+}
+// Arma la barra y, si no cabe, la pone a desplazarse. Se vuelve a medir cuando carga la letra o cambia el tamaño,
+// porque con la letra provisoria (más angosta) parecía que cabía y el último nombre quedaba cortado.
+function layoutBarra() {
+  const el = document.getElementById('barra'), track = el.querySelector('.track');
+  if (!barraKeys.length || el.classList.contains('hidden')) return;
+  const build = () => barraKeys.forEach(k => { const n = itemEl(k, data[k]); if (barraNew.includes(k)) n.classList.add('new'); track.appendChild(n); });
+  track.textContent = ''; build();
   el.classList.remove('scroll'); track.style.transform = '';
   requestAnimationFrame(() => {
     const w = track.scrollWidth;
-    if (w > el.clientWidth) { build(); el.style.setProperty('--dur', Math.max(15, w / 60) + 's'); el.classList.add('scroll'); }
+    if (w > el.clientWidth + 1) { build(); el.style.setProperty('--dur', Math.max(15, w / 60) + 's'); el.classList.add('scroll'); }
   });
 }
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (ESTILO === 'barra') layoutBarra(); });
+let _barraRz = null;
+window.addEventListener('resize', () => { clearTimeout(_barraRz); _barraRz = setTimeout(() => { if (ESTILO === 'barra') layoutBarra(); }, 150); });
 function renderTarjetas(newKeys) {
   const el = document.getElementById('tarjetas'); el.classList.remove('hidden'); el.textContent = '';
   avail().forEach(k => { const n = itemEl(k, data[k]); if (newKeys.includes(k)) n.classList.add('new'); el.appendChild(n); });
@@ -122,17 +133,19 @@ function fitTarjetas() {
 }
 if (TK_IN_SCENE) window.addEventListener('resize', () => { if (ESTILO === 'tarjetas') fitTarjetas(); });
 function showRot(k, isNew) {
-  const box = document.getElementById('rotar'), old = box.querySelector('.slide');
+  const box = document.getElementById('rotar');
   const it = data[k]; if (!it) return;
   // El ancho de la pastilla se anima de lo viejo a lo nuevo en vez de saltar
   const from = box.getBoundingClientRect().width;
+  // Todo lo que ya está se despide (antes solo el primero: si llegaban dos cambios juntos, quedaban varios pegados)
   box.querySelectorAll('.slide.out').forEach(x => x.remove());
+  const olds = [...box.querySelectorAll('.slide')];
   const n = itemEl(k, it, 'slide in');
-  old.classList.add('out');
+  olds.forEach(o => o.classList.add('out'));
   box.appendChild(n);
   box.style.width = 'auto'; const to = box.getBoundingClientRect().width;
   box.style.width = from + 'px'; void box.offsetWidth; box.style.width = to + 'px';
-  setTimeout(() => { old.remove(); box.style.width = ''; }, 470);
+  setTimeout(() => { olds.forEach(o => o.remove()); box.style.width = ''; }, 470);
   requestAnimationFrame(() => requestAnimationFrame(() => n.classList.remove('in')));
   if (isNew) { box.classList.remove('new'); void box.offsetWidth; box.classList.add('new'); }
 }
