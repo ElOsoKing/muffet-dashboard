@@ -2146,6 +2146,97 @@ app.post('/api/alert-history/replay', requireAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/overlay/ultimos/:username', (req, res) => res.sendFile(path.join(__dirname, 'ticker-overlay.html')));
+// ══════════════════════════════════════════
+//  PANEL DE ACTIVIDAD PARA OBS (dock): follows, subs, regalos, bits, propinas, raids y notas de voz en vivo,
+//  con repetir alerta y "ya agradecí". Se abre en OBS (Docks → Custom Browser Docks) con un link con clave secreta,
+//  porque ahí no hay sesión del dashboard. feature_flags.act_key = clave · feature_flags.act_thanks = ids agradecidos
+// ══════════════════════════════════════════
+const ACT_THANKS_MAX = 80;
+async function actAuth(user, key) {
+  const u = String(user || '').toLowerCase();
+  if (!/^[a-z0-9_]{3,25}$/.test(u) || !/^[a-f0-9]{24}$/.test(String(key || ''))) return null;
+  const s = await sbSelect('streamers', { twitch_username: u }, 'twitch_username,feature_flags,plan,plan_expires_at');
+  const real = s?.feature_flags?.act_key;
+  if (!real || real.length !== key.length || !crypto.timingSafeEqual(Buffer.from(real), Buffer.from(key))) return null;
+  return s;
+}
+async function actVoiceItems(u) {
+  try {
+    const since = new Date(Date.now() - 24 * 3600e3).toISOString();
+    const rows = await vozRest('GET', `streamer=eq.${u}&status=in.(pending,approved)&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=15`);
+    return (rows || []).map(n => ({ id: 'v' + n.id, ts: n.decided_at || n.created_at, event: 'voice', status: n.status,
+      data: { user: n.viewer_name || n.viewer_login, seconds: n.duration || null, message: n.text || null, can_replay: n.status === 'approved' && !!n.audio_path } }));
+  } catch (e) { return []; }
+}
+app.get('/actividad/:username', (req, res) => res.sendFile(path.join(__dirname, 'actividad-dock.html')));
+app.get('/api/actividad/:username', async (req, res) => {
+  try {
+    const s = await actAuth(req.params.username, req.query.k);
+    if (!s) return res.status(403).json({ error: 'Link inválido: cópialo otra vez desde el dashboard' });
+    const u = String(s.twitch_username).toLowerCase();
+    const thanks = new Set(s.feature_flags?.act_thanks || []);
+    const hist = (await alertHistoryOf(u)).map(h => ({ id: h.id, ts: h.ts, event: h.event === 'resub' ? 'sub' : h.event, data: { ...h.data, can_replay: true } }));
+    const items = [...hist, ...(await actVoiceItems(u))].sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 40)
+      .map(i => ({ ...i, thanked: thanks.has(i.id) }));
+    res.set('Cache-Control', 'no-store');
+    res.json({ channel: u, items });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/actividad/:username/replay', async (req, res) => {
+  try {
+    const s = await actAuth(req.params.username, req.body?.k);
+    if (!s) return res.status(403).json({ error: 'Link inválido' });
+    const u = String(s.twitch_username).toLowerCase(), id = String(req.body?.id || '');
+    if (id.startsWith('v')) {
+      const n = (await vozRest('GET', `id=eq.${encodeURIComponent(id.slice(1))}&streamer=eq.${u}&limit=1`))?.[0];
+      if (!n || n.status !== 'approved' || !n.audio_path) return res.status(400).json({ error: 'Esa nota no se puede repetir' });
+      const st = await vozStreamer(u);
+      const sent = pushMediaAlert(u, { type: 'voice', url: vozPublicUrl(n.audio_path), name: n.viewer_name || n.viewer_login, text: n.text || '', kind: n.kind, volume: vozDefaults(st?.voice_config).volume ?? 90, brand: !isProPlan(effectivePlan(st)) });
+      return res.json({ success: true, sent: !!sent });
+    }
+    const item = (await alertHistoryOf(u)).find(h => h.id === id);
+    if (!item) return res.status(404).json({ error: 'Esa alerta ya no está en el historial' });
+    const d = { ...item.data, event: item.event };
+    // Igual que el historial del dashboard: repetir solo la muestra otra vez (no suma al subatón ni a las metas)
+    let sent = await sendBoxAlert(u, d, { force: true }).catch(() => null);
+    if (sent === null && item.event === 'tip') sent = await pushMediaAlert(u, { type: 'tip', name: d.user, amount: d.amount, currency: d.currency, message: d.message, brand: !(await channelIsPro(u)) });
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/actividad/:username/thanks', async (req, res) => {
+  try {
+    const s = await actAuth(req.params.username, req.body?.k);
+    if (!s) return res.status(403).json({ error: 'Link inválido' });
+    const id = String(req.body?.id || '').slice(0, 60);
+    let list = (s.feature_flags?.act_thanks || []).filter(x => x !== id);
+    if (req.body?.on) list = [id, ...list].slice(0, ACT_THANKS_MAX);
+    await sbUpdate('streamers', { feature_flags: { ...(s.feature_flags || {}), act_thanks: list } }, { twitch_username: s.twitch_username });
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// Link del panel para el dashboard (crea la clave la primera vez) y para cambiarla si se filtró
+app.get('/api/actividad-link', requireAuth, async (req, res) => {
+  try {
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'twitch_username,feature_flags');
+    let key = s?.feature_flags?.act_key;
+    if (!key || !/^[a-f0-9]{24}$/.test(key)) {
+      key = crypto.randomBytes(12).toString('hex');
+      await sbUpdate('streamers', { feature_flags: { ...(s?.feature_flags || {}), act_key: key } }, { twitch_id: req.session.user.id });
+    }
+    const base = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+    res.json({ url: `${base}/actividad/${String(s.twitch_username).toLowerCase()}?k=${key}` });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/actividad-link/reset', requireAuth, async (req, res) => {
+  try {
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'twitch_username,feature_flags');
+    const key = crypto.randomBytes(12).toString('hex');
+    await sbUpdate('streamers', { feature_flags: { ...(s?.feature_flags || {}), act_key: key } }, { twitch_id: req.session.user.id });
+    const base = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+    res.json({ url: `${base}/dock/${String(s.twitch_username).toLowerCase()}?k=${key}` });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 
 // ══════════════════════════════════════════
 //  ESCENAS: todos los overlays en UN solo link de OBS. El streamer acomoda cada uno en una pantalla de 1920x1080
