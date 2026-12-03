@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Actividad — SilklyBot</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#15131c;color:#ece9f5;font:13px/1.35 'Inter',system-ui,sans-serif;min-height:100%}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#332e42;border-radius:8px}
+.h{position:sticky;top:0;z-index:3;background:#1c1926;border-bottom:1px solid #2a2635}
+.top{display:flex;align-items:center;gap:8px;padding:9px 12px}
+.dot{width:8px;height:8px;border-radius:50%;background:#40d090;animation:pulse 2s infinite}
+.dot.off{background:#ff5c7a;animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(64,208,144,.55)}70%{box-shadow:0 0 0 7px rgba(64,208,144,0)}100%{box-shadow:0 0 0 0 rgba(64,208,144,0)}}
+.top b{font-weight:700}
+.top small{font-size:11px;color:#7d7890}
+.top button{margin-left:auto;background:#221f2d;border:1px solid #332e42;color:#cfc9de;border-radius:7px;height:26px;min-width:30px;padding:0 7px;cursor:pointer;font-size:13px}
+.top button.mute{color:#7d7890}
+.ch{display:flex;gap:5px;padding:0 12px 9px;flex-wrap:wrap}
+.ch button{background:#221f2d;border:1px solid #332e42;color:#a8a3b8;border-radius:999px;padding:3px 9px;font:600 11px 'Inter';cursor:pointer}
+.ch button.on{background:#3a2a5c;border-color:#8b5cf6;color:#fff}
+.it{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid #221f2d;transition:opacity .25s}
+.it.new{background:#241c38;box-shadow:inset 3px 0 0 #8b5cf6}
+.it.flash{animation:flash 1.4s ease-out}
+@keyframes flash{0%{background:#3d2a66}100%{background:#241c38}}
+.it.done{opacity:.42}
+.ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:15px;flex:0 0 30px}
+.b{flex:1;min-width:0}
+.r1{display:flex;gap:6px;align-items:baseline}
+.n{font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t{margin-left:auto;font-size:11px;color:#7d7890;white-space:nowrap}
+.d{font-size:12px;color:#a8a3b8;margin-top:1px}
+.d .tag{font-size:10px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:6px;background:#3a3216;color:#f0c060}
+.m{font-size:12px;color:#d9d4e8;margin-top:5px;background:#1f1c29;border-radius:6px;padding:5px 7px;word-wrap:break-word}
+.a{display:flex;gap:4px;margin-top:6px}
+.a button{background:#221f2d;border:1px solid #332e42;color:#cfc9de;border-radius:6px;height:24px;min-width:30px;padding:0 7px;cursor:pointer;font:600 12px 'Inter'}
+.a button:hover{border-color:#5a4f75}
+.a button.ok{background:#16352a;border-color:#2a6b50;color:#7dffb2}
+.a button:disabled{opacity:.35;cursor:default}
+.f{position:sticky;bottom:0;background:#15131c;border-top:1px solid #2a2635;padding:7px 12px;font-size:11px;color:#7d7890;display:flex;justify-content:space-between}
+.empty{padding:28px 16px;text-align:center;color:#7d7890;font-size:12px;line-height:1.6}
+.toast{position:fixed;left:50%;bottom:38px;transform:translateX(-50%);background:#2a2440;border:1px solid #4a3d70;border-radius:8px;padding:6px 12px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;z-index:5}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="h">
+  <div class="top"><span class="dot" id="dot"></span><b>Actividad</b><small id="state">en vivo</small><button id="snd" title="Sonido cuando llega algo">🔔</button></div>
+  <div class="ch" id="ch"></div>
+</div>
+<div id="list"><div class="empty">Cargando…</div></div>
+<div class="f"><span id="cnt"></span><span>🕷️ SilklyBot</span></div>
+<div class="toast" id="toast"></div>
+<script>
+// Panel de actividad para OBS (Docks → Custom Browser Docks). El link trae una clave secreta: no lo compartas.
+const user = decodeURIComponent(location.pathname.split('/')[2] || '').toLowerCase();
+const key = new URLSearchParams(location.search).get('k') || '';
+const API = `/api/actividad/${encodeURIComponent(user)}`;
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const T = {
+  follow: ['💜', '#3a1f3a', 'Follows'], sub: ['⭐', '#3a3216', 'Subs'], gift: ['🎁', '#163236', 'Regalos'],
+  bits: ['💎', '#1f2140', 'Bits'], tip: ['💸', '#16352a', 'Propinas'], raid: ['🚀', '#3a2216', 'Raids'], voice: ['🎙️', '#2a1f40', 'Voz'],
+};
+const SYM = { USD: '$', EUR: '€', MXN: '$', CAD: '$', GBP: '£' };
+let items = [], filter = 'all', seen = null, fresh = new Set(), fails = 0;
+let sound = true; try { sound = localStorage.getItem('silkly-act-sound') !== '0'; } catch (e) {}
+
+function detail(i) {
+  const d = i.data || {};
+  switch (i.event) {
+    case 'follow': return 'Nuevo seguidor';
+    case 'sub': return `${d.tier || 'Sub'}${d.months > 1 ? ` · ${d.months} meses` : ''}`;
+    case 'gift': return `Regaló ${d.count || 1} sub${(d.count || 1) > 1 ? 's' : ''}${d.recipient ? ' a ' + d.recipient : ''}`;
+    case 'bits': return `${Number(d.amount || 0).toLocaleString()} bits`;
+    case 'tip': return `${SYM[d.currency] || ''}${d.amount ?? ''} ${d.currency || ''}`.trim();
+    case 'raid': return `Raid con ${d.viewers || 0} persona${d.viewers === 1 ? '' : 's'}`;
+    case 'voice': return `Nota de voz${d.seconds ? ` · ${Math.round(d.seconds)} s` : ''}`;
+    default: return i.event;
+  }
+}
+function ago(iso) {
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 45) return 'ahora'; if (s < 3600) return `hace ${Math.max(1, Math.round(s / 60))} min`;
+  if (s < 86400) return `hace ${Math.round(s / 3600)} h`; return `hace ${Math.round(s / 86400)} d`;
+}
+function drawChips() {
+  const kinds = Object.keys(T).filter(k => items.some(i => i.event === k));
+  if (filter !== 'all' && !kinds.includes(filter)) filter = 'all';
+  $('ch').innerHTML = [['all', 'Todo'], ...kinds.map(k => [k, T[k][2]])].map(([k, l]) => `<button class="${filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('');
+  $('ch').querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.f; draw(); });
+}
+function draw(flashIds) {
+  drawChips();
+  const v = items.filter(i => filter === 'all' || i.event === filter);
+  $('list').innerHTML = v.length ? v.map(i => {
+    const t = T[i.event] || ['🔔', '#221f2d'], d = i.data || {};
+    const pend = i.event === 'voice' && i.status === 'pending';
+    return `<div class="it ${fresh.has(i.id) && !i.thanked ? 'new' : ''} ${flashIds && flashIds.has(i.id) ? 'flash' : ''} ${i.thanked ? 'done' : ''}" data-id="${esc(i.id)}">
+      <div class="ic" style="background:${t[1]}">${t[0]}</div>
+      <div class="b"><div class="r1"><span class="n" translate="no">${esc(d.user || 'Anónimo')}</span><span class="t" data-ts="${esc(i.ts)}">${ago(i.ts)}</span></div>
+        <div class="d">${esc(detail(i))}${pend ? '<span class="tag">por revisar</span>' : ''}</div>
+        ${d.message ? `<div class="m">${i.event === 'voice' ? '“' + esc(d.message) + '”' : esc(d.message)}</div>` : ''}
+        <div class="a"><button data-act="replay" title="Repetir la alerta en el stream" ${d.can_replay ? '' : 'disabled'}>🔁</button><button data-act="thanks" class="${i.thanked ? 'ok' : ''}" title="Ya agradecí">✓</button></div>
+      </div></div>`;
+  }).join('') : `<div class="empty">${items.length ? 'Nada de este tipo todavía.' : 'Todavía no llegó nada.<br>Aquí van a salir los follows, subs, regalos, bits, propinas, raids y notas de voz en cuanto lleguen.'}</div>`;
+  $('list').querySelectorAll('.it').forEach(el => el.querySelectorAll('button').forEach(b => b.onclick = () => act(el.dataset.id, b.dataset.act)));
+  const pend = items.filter(i => !i.thanked).length;
+  $('cnt').textContent = items.length ? `${pend} sin agradecer · ${items.length} en la lista` : '';
+}
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200); }
+let actx = null;
+function ding() {
+  if (!sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(), now = actx.currentTime;
+    o.type = 'sine'; o.frequency.setValueAtTime(880, now); o.frequency.setValueAtTime(1320, now + 0.09);
+    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.18, now + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+    o.connect(g); g.connect(actx.destination); o.start(now); o.stop(now + 0.36);
+  } catch (e) {}
+}
+async function act(id, what) {
+  const it = items.find(i => i.id === id); if (!it) return;
+  if (what === 'thanks') {
+    it.thanked = !it.thanked; fresh.delete(id); draw();
+    fetch(`${API}/thanks`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: key, id, on: it.thanked }) }).catch(() => {});
+    return;
+  }
+  try {
+    const r = await fetch(`${API}/replay`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: key, id }) });
+    const d = await r.json().catch(() => ({}));
+    toast(r.ok ? (d.sent === false ? 'El overlay de alertas no está abierto' : `🔁 Repitiendo la alerta de ${it.data?.user || ''}`) : (d.error || 'No se pudo repetir'));
+  } catch (e) { toast('Error de conexión'); }
+}
+async function load() {
+  try {
+    const r = await fetch(`${API}?k=${encodeURIComponent(key)}`, { cache: 'no-store' });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 403) {
+      $('list').innerHTML = `<div class="empty">🔒 ${esc(d.error || 'Link inválido')}<br><br>Cópialo desde el dashboard: Alertas → 📜 Historial → Panel de actividad para OBS.</div>`;
+      $('dot').classList.add('off'); $('state').textContent = 'sin acceso'; $('cnt').textContent = ''; return;
+    }
+    if (!r.ok) throw new Error();
+    fails = 0; $('dot').classList.remove('off'); $('state').textContent = 'en vivo';
+    const next = d.items || [];
+    const flash = new Set();
+    if (seen) next.forEach(i => { if (!seen.has(i.id)) { fresh.add(i.id); flash.add(i.id); } });
+    if (flash.size) ding();
+    seen = new Set(next.map(i => i.id));
+    // Lo marcado en este panel manda mientras el servidor guarda (así el ✓ no "parpadea")
+    const mine = new Map(items.map(i => [i.id, i.thanked]));
+    items = next.map(i => (mine.has(i.id) && mine.get(i.id) !== i.thanked && Date.now() - (window._lastThanks || 0) < 6000) ? { ...i, thanked: mine.get(i.id) } : i);
+    draw(flash);
+  } catch (e) {
+    if (++fails > 2) { $('dot').classList.add('off'); $('state').textContent = 'sin conexión…'; }
+  }
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-act="thanks"]')) window._lastThanks = Date.now(); }, true);
+$('snd').onclick = () => { sound = !sound; try { localStorage.setItem('silkly-act-sound', sound ? '1' : '0'); } catch (e) {} paintSnd(); if (sound) ding(); };
+function paintSnd() { $('snd').textContent = sound ? '🔔' : '🔕'; $('snd').classList.toggle('mute', !sound); }
+paintSnd();
+setInterval(() => document.querySelectorAll('.t[data-ts]').forEach(el => el.textContent = ago(el.dataset.ts)), 30000);
+load();
+setInterval(load, 4000);
+</script>
+</body>
+</html>
