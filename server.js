@@ -2233,7 +2233,7 @@ app.post('/api/actividad-link/reset', requireAuth, async (req, res) => {
     const key = crypto.randomBytes(12).toString('hex');
     await sbUpdate('streamers', { feature_flags: { ...(s?.feature_flags || {}), act_key: key } }, { twitch_id: req.session.user.id });
     const base = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
-    res.json({ url: `${base}/dock/${String(s.twitch_username).toLowerCase()}?k=${key}` });
+    res.json({ url: `${base}/actividad/${String(s.twitch_username).toLowerCase()}?k=${key}` });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
