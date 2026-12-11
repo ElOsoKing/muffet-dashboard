@@ -639,8 +639,9 @@ app.get('/auth/twitch/callback', async (req, res) => {
       }
     } else {
       const upd = { access_token: tokenData.access_token, refresh_token: tokenData.refresh_token };
-      // Ya no hay aprobación manual: las cuentas viejas que quedaron "pendientes" entran directo (las bloqueadas no)
-      if (streamer.role === 'pending') { upd.role = 'streamer'; upd.approved = true; streamer.role = 'streamer'; streamer.approved = true; }
+      // Ya no hay aprobación manual: las cuentas viejas que quedaron "pendientes" entran directo (las bloqueadas no).
+      // Las que se crearon desde el panel de OBS ('dock') se activan aquí: desde ahora el bot entra a su chat.
+      if (streamer.role === 'pending' || streamer.role === 'dock') { upd.role = 'streamer'; upd.approved = true; streamer.role = 'streamer'; streamer.approved = true; }
       await sbUpdate('streamers', upd, { twitch_id: twitchUser.id });
     }
 
@@ -2234,6 +2235,294 @@ app.post('/api/actividad-link/reset', requireAuth, async (req, res) => {
     await sbUpdate('streamers', { feature_flags: { ...(s?.feature_flags || {}), act_key: key } }, { twitch_id: req.session.user.id });
     const base = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
     res.json({ url: `${base}/actividad/${String(s.twitch_username).toLowerCase()}?k=${key}` });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+
+// ══════════════════════════════════════════
+//  PANELES PARA OBS (chat y más): el streamer entra con Twitch desde el mismo panel con un código
+//  (twitch.tv/activate), sin links secretos ni sesión del dashboard. Si no tenía cuenta de SilklyBot se le crea una
+//  gratis con role 'dock' (approved=false → el bot NO entra a su chat hasta que entre al dashboard).
+//  Cada panel conectado guarda su propio token de Twitch en la tabla dock_sessions (ver panel.sql).
+//  Recomendado: app de Twitch aparte tipo "Pública" → TWITCH_DOCK_CLIENT_ID (no usa secreto).
+// ══════════════════════════════════════════
+const DOCK_CLIENT_ID = process.env.TWITCH_DOCK_CLIENT_ID || TWITCH_CLIENT_ID;
+const DOCK_PUBLIC = !!process.env.TWITCH_DOCK_CLIENT_ID;
+const TW_ID = process.env.TWITCH_ID_BASE || 'https://id.twitch.tv';
+const TW_API = process.env.TWITCH_API_BASE || 'https://api.twitch.tv';
+const DOCK_SCOPES = 'user:write:chat moderator:manage:chat_messages moderator:manage:banned_users moderator:read:followers moderator:manage:shoutouts clips:edit channel:manage:broadcast channel:manage:raids channel:manage:polls channel:manage:predictions';
+const DOCK_BOTS = ['muffetbot_', 'silklybot', 'silklybot_', 'nightbot', 'streamelements', 'moobot', 'fossabot', 'streamlabs', 'sery_bot', 'wizebot', 'soundalerts', 'kofistreambot'];
+const dockPending = new Map();   // id → { device_code, exp, interval, last }
+const dockStartHits = new Map(); // ip → [timestamps]
+const dockSessCache = new Map(); // hash → { s, at }
+const dockBadgeCache = new Map();
+const dockHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+const twForm = (o) => new URLSearchParams({ client_id: DOCK_CLIENT_ID, ...(DOCK_PUBLIC ? {} : { client_secret: TWITCH_SECRET }), ...o }).toString();
+
+async function dockRest(method, qs, body, prefer) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/dock_sessions${qs ? '?' + qs : ''}`, {
+    method, headers: { ...sbHeaders, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
+    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000),
+  });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`dock_sessions ${r.status}: ${t.slice(0, 160)}`);
+  try { return t ? JSON.parse(t) : null; } catch (e) { return null; }
+}
+
+async function panelAuth(req, res, next) {
+  try {
+    const tok = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!/^[a-f0-9]{64}$/.test(tok)) return res.status(401).json({ error: 'login', message: 'Entra con Twitch otra vez' });
+    const h = dockHash(tok);
+    let c = dockSessCache.get(h);
+    if (!c || Date.now() - c.at > 60e3) {
+      const s = (await dockRest('GET', `token_hash=eq.${h}&limit=1`))?.[0];
+      if (!s) { dockSessCache.delete(h); return res.status(401).json({ error: 'login', message: 'Tu sesión del panel se cerró. Entra con Twitch otra vez' }); }
+      c = { s, at: Date.now() }; dockSessCache.set(h, c);
+      if (!s.last_seen || Date.now() - new Date(s.last_seen).getTime() > 3600e3) dockRest('PATCH', `token_hash=eq.${h}`, { last_seen: new Date().toISOString() }).catch(() => {});
+    }
+    req.dock = c.s; req.dockHash = h;
+    next();
+  } catch (e) { res.status(500).json({ error: e.message }); }
+}
+
+// Token de Twitch del panel, refrescado si venció (duran 4 h; el refresh es de un solo uso)
+async function dockToken(req, force) {
+  const s = req.dock;
+  if (!force && s.access_token && s.expires_at && new Date(s.expires_at).getTime() - Date.now() > 120e3) return s.access_token;
+  if (!s.refresh_token) return null;
+  const r = await fetch(`${TW_ID}/oauth2/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: twForm({ grant_type: 'refresh_token', refresh_token: s.refresh_token }), signal: AbortSignal.timeout(10000) });
+  const d = await r.json().catch(() => ({}));
+  if (!d.access_token) { console.error('[panel] no se pudo refrescar:', d.message || r.status); return null; }
+  const upd = { access_token: d.access_token, refresh_token: d.refresh_token || s.refresh_token, expires_at: new Date(Date.now() + (d.expires_in || 14000) * 1000).toISOString() };
+  Object.assign(s, upd);
+  await dockRest('PATCH', `token_hash=eq.${req.dockHash}`, upd).catch(e => console.error('[panel]', e.message));
+  return s.access_token;
+}
+
+async function dockHelix(req, method, pathQs, body) {
+  for (let i = 0; i < 2; i++) {
+    const tok = await dockToken(req, i === 1);
+    if (!tok) return { status: 401, data: { message: 'Twitch cerró la sesión del panel. Entra otra vez.' }, relogin: true };
+    const r = await fetch(`${TW_API}/helix/${pathQs}`, { method, headers: { Authorization: `Bearer ${tok}`, 'Client-Id': DOCK_CLIENT_ID, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000) });
+    if (r.status === 401 && i === 0) continue;
+    const t = await r.text();
+    let data = null; try { data = t ? JSON.parse(t) : null; } catch (e) {}
+    return { status: r.status, data };
+  }
+}
+const helixMsg = (x) => {
+  const m = String(x?.data?.message || '');
+  if (x.status === 401) return 'Twitch cerró la sesión del panel. Entra otra vez.';
+  if (x.status === 403) return 'Falta un permiso de Twitch. Cierra sesión en el panel y entra otra vez.';
+  if (x.status === 429) return 'Vas muy rápido, espera unos segundos.';
+  return m || `Twitch respondió ${x.status}`;
+};
+
+// Crear la cuenta gratis si entra al panel sin haber usado SilklyBot nunca (sin bot en el chat hasta que entre al dashboard)
+async function dockEnsureStreamer(u) {
+  let st = await sbSelect('streamers', { twitch_id: u.id }, 'id,twitch_id,twitch_username,role');
+  if (st) {
+    if (st.twitch_username !== u.login) await sbUpdate('streamers', { twitch_username: u.login }, { twitch_id: u.id }).catch(() => {});
+    return st;
+  }
+  st = await sbInsert('streamers', {
+    twitch_id: u.id, twitch_username: u.login,
+    bot_prompt: `Eres Muffet, una araña consejera con corona. Eres la consejera y asistente del canal de ${u.display_name}. Los viewers son "súbditos" o "dearies". Hablas en español, eres coqueta y misteriosa. Usas emojis 🕷️ 👑 ♥. Respuestas cortas (máximo 2 oraciones).`,
+    commands: { '!miel': '🍯 ¡Miel fresca para todos! ♥', '!muffet': '🕷️ ¡Soy Muffet, consejera del canal! 👑♥', '!redes': '👑 ¡Síguenos en redes! 🕷️♥' },
+    auto_messages: ['👑 ¡Recuerden seguir el canal! 🕷️♥', '🕷️ ¡Usa !ask para preguntarme! ♥'],
+    ai_enabled: true, mod_enabled: false, banned_words: [], warn_message: '⚠️ Cuidado, dearie~ 🕷️',
+    role: 'dock', approved: false,
+  });
+  if (process.env.DISCORD_WEBHOOK_URL) {
+    fetch(process.env.DISCORD_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ embeds: [{
+      title: '🧩 Nuevo usuario del panel de OBS', description: `**${u.display_name}** entró al panel de chat (todavía sin el bot en su chat)`, color: 0x8b5cf6,
+      fields: [{ name: 'Canal', value: `[twitch.tv/${u.login}](https://twitch.tv/${u.login})`, inline: true }], timestamp: new Date().toISOString() }] }) }).catch(() => {});
+  }
+  return st;
+}
+
+app.get('/panel/chat', (req, res) => res.sendFile(path.join(__dirname, 'chat-dock.html')));
+
+app.post('/api/panel/login/start', async (req, res) => {
+  try {
+    const ip = req.ip || 'x', now = Date.now();
+    const hits = (dockStartHits.get(ip) || []).filter(t => now - t < 600e3);
+    if (hits.length >= 10) return res.status(429).json({ error: 'Demasiados intentos. Espera unos minutos.' });
+    hits.push(now); dockStartHits.set(ip, hits);
+    for (const [k, v] of dockPending) if (v.exp < now) dockPending.delete(k);
+    if (dockPending.size > 500) return res.status(503).json({ error: 'Muchos logins a la vez, intenta en un minuto' });
+    const r = await fetch(`${TW_ID}/oauth2/device`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: DOCK_CLIENT_ID, scopes: DOCK_SCOPES }).toString(), signal: AbortSignal.timeout(10000) });
+    const d = await r.json().catch(() => ({}));
+    if (!d.device_code) { console.error('[panel] device:', r.status, d.message); return res.status(502).json({ error: 'Twitch no respondió. Intenta de nuevo.' }); }
+    const id = crypto.randomBytes(16).toString('hex');
+    dockPending.set(id, { device_code: d.device_code, exp: now + (d.expires_in || 1800) * 1000, interval: Math.max(5, d.interval || 5), last: 0 });
+    res.json({ id, code: d.user_code, uri: d.verification_uri || 'https://www.twitch.tv/activate', expires_in: d.expires_in || 1800, interval: Math.max(5, d.interval || 5) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/login/poll', async (req, res) => {
+  try {
+    const p = dockPending.get(String(req.body?.id || ''));
+    if (!p || p.exp < Date.now()) return res.status(410).json({ error: 'El código venció. Pide uno nuevo.' });
+    if (Date.now() - p.last < (p.interval - 1) * 1000) return res.json({ pending: true });
+    p.last = Date.now();
+    const r = await fetch(`${TW_ID}/oauth2/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: twForm({ scopes: DOCK_SCOPES, device_code: p.device_code, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' }), signal: AbortSignal.timeout(10000) });
+    const d = await r.json().catch(() => ({}));
+    if (!d.access_token) {
+      const m = String(d.message || '');
+      if (/pending/i.test(m)) return res.json({ pending: true });
+      if (/slow/i.test(m)) { p.interval += 5; return res.json({ pending: true }); }
+      dockPending.delete(req.body.id);
+      return res.status(400).json({ error: /denied/i.test(m) ? 'Cancelaste el permiso en Twitch.' : 'El código ya no sirve. Pide uno nuevo.' });
+    }
+    dockPending.delete(req.body.id);
+    const ur = await fetch(`${TW_API}/helix/users`, { headers: { Authorization: `Bearer ${d.access_token}`, 'Client-Id': DOCK_CLIENT_ID }, signal: AbortSignal.timeout(10000) });
+    const u = (await ur.json().catch(() => ({})))?.data?.[0];
+    if (!u) return res.status(502).json({ error: 'Twitch no devolvió tu cuenta. Intenta de nuevo.' });
+    const st = await dockEnsureStreamer(u);
+    if (st?.role === 'blocked') return res.status(403).json({ error: 'Esta cuenta no puede usar SilklyBot.' });
+    const token = crypto.randomBytes(32).toString('hex');
+    await dockRest('POST', '', { token_hash: dockHash(token), twitch_id: u.id, twitch_login: u.login, display_name: u.display_name, avatar: u.profile_image_url,
+      access_token: d.access_token, refresh_token: d.refresh_token, expires_at: new Date(Date.now() + (d.expires_in || 14000) * 1000).toISOString(),
+      scopes: (d.scope || []).join(' '), last_seen: new Date().toISOString() });
+    res.json({ token, user: { login: u.login, display: u.display_name, avatar: u.profile_image_url } });
+  } catch (e) { console.error('[panel] poll:', e.message); res.status(500).json({ error: 'Error del servidor, intenta de nuevo' }); }
+});
+
+app.post('/api/panel/logout', panelAuth, async (req, res) => {
+  try {
+    const tok = req.dock.access_token;
+    await dockRest('DELETE', `token_hash=eq.${req.dockHash}`);
+    dockSessCache.delete(req.dockHash);
+    if (tok) fetch(`${TW_ID}/oauth2/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: DOCK_CLIENT_ID, token: tok }).toString() }).catch(() => {});
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/panel/me', panelAuth, async (req, res) => {
+  try {
+    const st = await sbSelect('streamers', { twitch_id: req.dock.twitch_id }, 'twitch_username,approved,role,feature_flags,plan,plan_expires_at,custom_bot_username');
+    const bots = [...DOCK_BOTS]; if (st?.custom_bot_username) bots.push(String(st.custom_bot_username).toLowerCase());
+    if (process.env.MAIN_BOT_LOGIN) bots.push(String(process.env.MAIN_BOT_LOGIN).toLowerCase());
+    res.set('Cache-Control', 'no-store');
+    res.json({ id: req.dock.twitch_id, login: req.dock.twitch_login, display: req.dock.display_name, avatar: req.dock.avatar,
+      bot_active: !!st?.approved, pro: isProPlan(effectivePlan(st)), bots: [...new Set(bots)],
+      shortcuts: Array.isArray(st?.feature_flags?.dock_shortcuts) ? st.feature_flags.dock_shortcuts : ['!discord', '!redes'] });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/chat/send', panelAuth, async (req, res) => {
+  try {
+    const text = String(req.body?.text || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 500);
+    if (!text) return res.status(400).json({ error: 'Escribe algo primero' });
+    const body = { broadcaster_id: req.dock.twitch_id, sender_id: req.dock.twitch_id, message: text };
+    if (/^[a-f0-9-]{36}$/.test(String(req.body?.reply_to || ''))) body.reply_parent_message_id = req.body.reply_to;
+    const x = await dockHelix(req, 'POST', 'chat/messages', body);
+    if (x.status >= 300) return res.status(x.relogin ? 401 : 400).json({ error: helixMsg(x), relogin: !!x.relogin });
+    const m = x.data?.data?.[0];
+    if (m && m.is_sent === false) return res.status(400).json({ error: m.drop_reason?.message || 'Twitch no envió el mensaje' });
+    res.json({ success: true, id: m?.message_id || null });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/mod', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id, a = String(req.body?.action || '');
+    const uid = String(req.body?.user_id || ''), mid = String(req.body?.message_id || '');
+    if (uid && !/^\d{1,20}$/.test(uid)) return res.status(400).json({ error: 'Usuario inválido' });
+    if (uid === me) return res.status(400).json({ error: 'No te puedes moderar a ti mismo' });
+    let x;
+    if (a === 'delete') {
+      if (!/^[a-f0-9-]{36}$/.test(mid)) return res.status(400).json({ error: 'Mensaje inválido' });
+      x = await dockHelix(req, 'DELETE', `moderation/chat?broadcaster_id=${me}&moderator_id=${me}&message_id=${mid}`);
+    } else if (a === 'timeout' || a === 'ban') {
+      if (!uid) return res.status(400).json({ error: 'Falta el usuario' });
+      const data = { user_id: uid, reason: String(req.body?.reason || 'Panel de SilklyBot').slice(0, 200) };
+      if (a === 'timeout') data.duration = Math.min(1209600, Math.max(1, parseInt(req.body?.duration, 10) || 600));
+      x = await dockHelix(req, 'POST', `moderation/bans?broadcaster_id=${me}&moderator_id=${me}`, { data });
+    } else if (a === 'unban') {
+      if (!uid) return res.status(400).json({ error: 'Falta el usuario' });
+      x = await dockHelix(req, 'DELETE', `moderation/bans?broadcaster_id=${me}&moderator_id=${me}&user_id=${uid}`);
+    } else if (a === 'shoutout') {
+      if (!uid) return res.status(400).json({ error: 'Falta el usuario' });
+      x = await dockHelix(req, 'POST', `chat/shoutouts?from_broadcaster_id=${me}&to_broadcaster_id=${uid}&moderator_id=${me}`);
+    } else return res.status(400).json({ error: 'Acción desconocida' });
+    if (x.status >= 300) return res.status(x.relogin ? 401 : 400).json({ error: helixMsg(x), relogin: !!x.relogin });
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Tarjeta del viewer: puntos de SilklyBot, desde cuándo sigue y notas de voz
+app.get('/api/panel/viewer', panelAuth, async (req, res) => {
+  try {
+    const login = String(req.query.login || '').toLowerCase(), uid = String(req.query.id || '');
+    if (!/^[a-z0-9_]{1,25}$/.test(login)) return res.status(400).json({ error: 'Usuario inválido' });
+    const ch = String(req.dock.twitch_login).toLowerCase();
+    const st = await sbSelect('streamers', { twitch_id: req.dock.twitch_id }, 'approved,viewer_points');
+    const out = { login, bot_active: !!st?.approved, points: null, follow_since: null, voice_notes: 0 };
+    const jobs = [];
+    if (st?.approved) jobs.push(vozBotPoints(ch, login, 0, 'panel').then(r => { out.points = r?.ok ? r.balance : (Number(st?.viewer_points?.[login]) || 0); out.points_name = r?.name || 'puntos'; }));
+    if (/^\d{1,20}$/.test(uid)) jobs.push(dockHelix(req, 'GET', `channels/followers?broadcaster_id=${req.dock.twitch_id}&user_id=${uid}`)
+      .then(x => { out.follow_since = x.data?.data?.[0]?.followed_at || null; out.follows = x.status < 300 ? !!out.follow_since : null; }).catch(() => {}));
+    jobs.push(vozRest('GET', `streamer=eq.${ch}&viewer_login=eq.${login}&status=in.(pending,approved)&select=id&limit=200`)
+      .then(r => { out.voice_notes = (r || []).length; }).catch(() => {}));
+    await Promise.all(jobs);
+    res.set('Cache-Control', 'no-store');
+    res.json(out);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/points', panelAuth, async (req, res) => {
+  try {
+    const login = String(req.body?.login || '').toLowerCase(), delta = parseInt(req.body?.delta, 10);
+    if (!/^[a-z0-9_]{1,25}$/.test(login) || !Number.isFinite(delta) || !delta || Math.abs(delta) > 1e6) return res.status(400).json({ error: 'Cantidad inválida' });
+    const st = await sbSelect('streamers', { twitch_id: req.dock.twitch_id }, 'approved');
+    if (!st?.approved) return res.status(400).json({ error: 'Activa el bot en el dashboard para usar los puntos' });
+    const r = await vozBotPoints(String(req.dock.twitch_login).toLowerCase(), login, delta, 'panel');
+    if (!r?.ok) return res.status(400).json({ error: r?.error === 'insufficient' ? `Solo tiene ${r.balance} puntos` : r?.error === 'disabled' ? 'Los puntos están apagados en tu dashboard' : 'El bot no respondió, intenta en un momento' });
+    res.json({ success: true, balance: r.balance ?? null });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Eventos que no llegan por el chat de Twitch: follows, propinas y notas de voz (los subs, bits y raids salen del chat mismo)
+app.get('/api/panel/eventos', panelAuth, async (req, res) => {
+  try {
+    const u = String(req.dock.twitch_login).toLowerCase();
+    const hist = (await alertHistoryOf(u).catch(() => [])).filter(h => ['follow', 'tip'].includes(h.event))
+      .map(h => ({ id: h.id, ts: h.ts, event: h.event, data: { user: h.data?.user, amount: h.data?.amount, currency: h.data?.currency, message: h.data?.message } }));
+    const voice = (await actVoiceItems(u)).map(v => ({ ...v, data: { ...v.data } }));
+    const notes = voice.length ? await vozRest('GET', `streamer=eq.${u}&id=in.(${voice.map(v => encodeURIComponent(v.id.slice(1))).join(',')})&select=id,audio_path,status`).catch(() => []) : [];
+    for (const v of voice) { const n = (notes || []).find(x => 'v' + x.id === v.id); v.data.audio = n?.status === 'approved' ? vozPublicUrl(n.audio_path) : null; }
+    res.set('Cache-Control', 'no-store');
+    res.json({ items: [...hist, ...voice].sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 30) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/shortcuts', panelAuth, async (req, res) => {
+  try {
+    const list = (Array.isArray(req.body?.list) ? req.body.list : []).map(x => String(x || '').replace(/[\r\n<>]/g, '').trim().slice(0, 200)).filter(Boolean).slice(0, 12);
+    const st = await sbSelect('streamers', { twitch_id: req.dock.twitch_id }, 'feature_flags');
+    await sbUpdate('streamers', { feature_flags: { ...(st?.feature_flags || {}), dock_shortcuts: list } }, { twitch_id: req.dock.twitch_id });
+    res.json({ success: true, list });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Insignias (sub, mod, VIP...) del canal y globales, para dibujarlas en el chat. Caché de 6 h por canal.
+app.get('/api/panel/badges', panelAuth, async (req, res) => {
+  try {
+    const key = req.dock.twitch_id, c = dockBadgeCache.get(key);
+    if (c && Date.now() - c.at < 6 * 3600e3) return res.json(c.map);
+    const map = {};
+    const add = (x) => (x?.data?.data || []).forEach(set => (set.versions || []).forEach(v => { map[`${set.set_id}/${v.id}`] = v.image_url_1x; }));
+    add(await dockHelix(req, 'GET', 'chat/badges/global'));
+    add(await dockHelix(req, 'GET', `chat/badges?broadcaster_id=${key}`));
+    if (Object.keys(map).length) dockBadgeCache.set(key, { at: Date.now(), map });
+    res.json(map);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

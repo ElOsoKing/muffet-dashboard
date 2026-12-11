@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Chat — SilklyBot</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#15131c;color:#ece9f5;font:13px/1.45 'Inter',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;--fs:13px}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#332e42;border-radius:8px}
+button{font-family:inherit;cursor:pointer}
+.hide{display:none!important}
+.h{background:#1c1926;border-bottom:1px solid #2a2635;flex:0 0 auto}
+.top{display:flex;align-items:center;gap:8px;padding:8px 10px}
+.dot{width:8px;height:8px;border-radius:50%;background:#ff5c7a;flex:0 0 8px}
+.dot.on{background:#40d090}
+.top b{font-weight:700}
+.top small{font-size:11px;color:#7d7890;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{background:#221f2d;border:1px solid #332e42;color:#cfc9de;border-radius:7px;height:26px;min-width:28px;padding:0 6px;font-size:13px}
+.ib.off{color:#5f5a70;text-decoration:line-through}
+.ib:hover{border-color:#5a4f75}
+.tabs{display:flex;gap:5px;padding:0 10px 8px;flex-wrap:wrap}
+.tabs button{background:#221f2d;border:1px solid #332e42;color:#a8a3b8;border-radius:999px;padding:3px 10px;font:600 11px 'Inter'}
+.tabs button.on{background:#3a2a5c;border-color:#8b5cf6;color:#fff}
+.menu{position:absolute;right:8px;top:40px;z-index:20;background:#221f2d;border:1px solid #3a3450;border-radius:9px;padding:6px;min-width:190px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;color:#d9d4e8;padding:7px 9px;border-radius:6px;font-size:12px}
+.menu button:hover{background:#2c2840}
+.menu .row{display:flex;align-items:center;gap:6px;padding:4px 9px;font-size:12px;color:#a8a3b8}
+.menu .row button{width:auto;display:inline-block;background:#2c2840;padding:3px 9px}
+#list{flex:1 1 auto;overflow-y:auto;padding:4px 0;position:relative}
+.msg{padding:3px 10px;font-size:var(--fs);word-wrap:break-word;position:relative}
+.msg:hover{background:#1f1c29}
+.tm{color:#5f5a70;font-size:10px;margin-right:4px}
+.bd{height:16px;width:16px;vertical-align:-3px;margin-right:2px}
+.nm{font-weight:700;cursor:pointer}
+.nm:hover{text-decoration:underline}
+.em{height:24px;vertical-align:middle;margin:-4px 0}
+.act .tx{font-style:italic}
+.tools{display:none;position:absolute;right:6px;top:1px;background:#262233;border:1px solid #3a3450;border-radius:7px;padding:1px}
+.msg:hover .tools{display:flex}
+.tools button{background:none;border:0;color:#cfc9de;width:24px;height:22px;border-radius:5px;font-size:12px}
+.tools button:hover{background:#3a3450}
+.tools button.sure{background:#7a2335;color:#fff;width:auto;padding:0 6px;font-size:11px;font-weight:700}
+.msg.del .tx{color:#6f6a80;text-decoration:line-through}
+.msg.del .tx::after{content:' (borrado)';text-decoration:none;font-size:11px;display:inline-block;margin-left:3px}
+.msg.first{background:#16352a;box-shadow:inset 3px 0 0 #40d090}
+.tag{font-size:9px;font-weight:800;border-radius:5px;padding:1px 5px;margin-right:4px;vertical-align:1px;letter-spacing:.3px}
+.tag.new{background:#0f6e56;color:#d6fff0}
+.ev{margin:3px 8px;padding:6px 9px;border-radius:8px;display:flex;gap:8px;align-items:flex-start;font-size:var(--fs)}
+.ev .ic{font-size:15px;line-height:1.2}
+.ev .bx{flex:1;min-width:0}
+.ev .sm{color:#cfc9de;font-size:12px;margin-top:2px;word-wrap:break-word}
+.ev button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;flex:0 0 auto}
+.ev button:hover{background:rgba(255,255,255,.16)}
+.e-sub{background:#30244f}.e-gift{background:#3b2445}.e-raid{background:#3b3218}.e-bits{background:#1d2c45}.e-follow{background:#2c1f36}.e-tip{background:#173826}.e-voice{background:#16352a}.e-ann{background:#2a2440}
+.sys{color:#7d7890;font-size:11px;padding:3px 10px;text-align:center}
+.modn{color:#b9a8e8;font-size:11px;padding:3px 10px;background:#1c1926}
+#more{position:absolute;left:50%;transform:translateX(-50%);bottom:120px;background:#5b3fb5;color:#fff;border:0;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:700;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.ft{flex:0 0 auto;border-top:1px solid #2a2635;background:#1c1926;padding:7px 8px}
+.sc{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px}
+.sc button{background:#262233;border:1px solid #3a3450;color:#d9d4e8;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc button:hover{border-color:#8b5cf6}
+.sc button .x{color:#ff8fa3;margin-left:5px}
+.sc input{background:#14121b;border:1px solid #3a3450;color:#fff;border-radius:6px;padding:3px 7px;font-size:11px;width:130px}
+.in{display:flex;gap:6px}
+.in input{flex:1;min-width:0;background:#100e16;border:1px solid #2f2a3e;color:#fff;border-radius:7px;padding:8px 9px;font:13px 'Inter'}
+.in input:focus{outline:0;border-color:#8b5cf6}
+.in button{background:#6d4fd6;border:0;color:#fff;border-radius:7px;padding:0 13px;font-weight:700;font-size:13px}
+.in button:disabled{opacity:.5}
+.card{position:absolute;left:8px;right:8px;bottom:8px;z-index:15;background:#1e1b29;border:1px solid #3a3450;border-radius:11px;box-shadow:0 10px 30px rgba(0,0,0,.55);max-height:calc(100% - 16px);overflow-y:auto}
+.ch{display:flex;align-items:center;gap:10px;padding:11px 12px 8px}
+.av{width:38px;height:38px;border-radius:50%;background:#3a2f5e;display:grid;place-items:center;font-weight:800;color:#d8cfff;font-size:15px;flex:0 0 38px}
+.ch .nn{font-weight:800;font-size:15px}
+.ch .sub{font-size:11px;color:#8b869c}
+.ch .cx{margin-left:auto;align-self:flex-start}
+.st{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 12px 10px}
+.st div{background:#272334;border-radius:7px;padding:6px 8px}
+.st small{display:block;font-size:10px;color:#8b869c}
+.st b{font-size:14px;font-weight:700}
+.lm{padding:0 12px 6px}
+.lm p{font-size:12px;color:#bdb7cc;padding:3px 0;border-top:1px solid #2a2635;word-wrap:break-word}
+.lm h4{font-size:10px;color:#8b869c;font-weight:600;margin-bottom:3px}
+.ca{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 12px 12px}
+.ca button{background:#2c2840;border:1px solid #3a3450;color:#ece9f5;border-radius:7px;padding:6px;font-size:12px;font-weight:600}
+.ca button:hover{border-color:#8b5cf6}
+.ca button.red{background:#4a1f2a;border-color:#6e2c3c;color:#ffc2cd}
+.ca button.sure{background:#a32d45;color:#fff}
+.pts{display:flex;gap:5px;padding:0 12px 10px}
+.pts input{flex:1;min-width:0;background:#100e16;border:1px solid #3a3450;color:#fff;border-radius:7px;padding:6px 8px;font-size:12px}
+.pts button{background:#2c2840;border:1px solid #3a3450;color:#fff;border-radius:7px;padding:0 9px;font-size:12px;font-weight:700}
+.login{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.lb{max-width:330px;width:100%;text-align:center}
+.lb h1{font-size:18px;font-weight:800;margin:8px 0 6px}
+.lb p{color:#a8a3b8;font-size:13px;margin-bottom:14px}
+.big{background:#9147ff;border:0;color:#fff;border-radius:9px;padding:11px 18px;font-weight:800;font-size:14px;width:100%}
+.big:disabled{opacity:.6}
+.step{background:#1e1b29;border:1px solid #2f2a3e;border-radius:10px;padding:12px;margin-bottom:10px;text-align:left}
+.step small{display:block;color:#8b869c;font-size:11px;margin-bottom:5px}
+.step .val{display:flex;align-items:center;gap:8px}
+.step code{font:800 15px ui-monospace,Consolas,monospace;color:#fff;flex:1;word-break:break-all}
+.step code.cd{font-size:24px;letter-spacing:3px;text-align:center}
+.cp{background:#2c2840;border:1px solid #3a3450;color:#fff;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700}
+.wait{color:#a8a3b8;font-size:12px;display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0}
+.spin{width:14px;height:14px;border:2px solid #3a3450;border-top-color:#a78bfa;border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.lk{background:none;border:0;color:#a78bfa;font-size:12px;text-decoration:underline}
+.err{color:#ff8fa3;font-size:12px;margin-top:8px;min-height:16px}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#2a2440;border:1px solid #4a3d70;border-radius:8px;padding:6px 12px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90%;text-align:center}
+.toast.on{opacity:1}
+.toast.bad{background:#4a1f2a;border-color:#7a2f42}
+.f-chat .k-ev,.f-chat .k-mod,.f-chat .k-sys{display:none}
+.f-ev .k-chat,.f-ev .k-mod,.f-ev .k-sys{display:none}
+.f-mods .k-chat:not(.staff),.f-mods .k-ev,.f-mods .k-sys{display:none}
+.hidebot .bot{display:none}
+</style>
+</head>
+<body>
+
+<!-- Login con código -->
+<div class="login hide" id="vLogin">
+  <div class="lb">
+    <div style="font-size:30px">🕷️</div>
+    <h1>Chat de SilklyBot</h1>
+    <div id="lStart">
+      <p>Entra con tu cuenta de Twitch para usar el chat desde OBS. Escribes como tú, no como el bot.</p>
+      <button class="big" id="bLogin">Entrar con Twitch</button>
+    </div>
+    <div id="lCode" class="hide">
+      <div class="step"><small>1. Abre esta página en tu navegador (Chrome, Edge...)</small><div class="val"><code id="lUri">twitch.tv/activate</code><button class="cp" data-cp="lUri">Copiar</button></div></div>
+      <div class="step"><small>2. Pon este código y acepta</small><div class="val"><code class="cd" id="lCd">····-····</code><button class="cp" data-cp="lCd">Copiar</button></div></div>
+      <div class="wait"><span class="spin"></span>Esperando a que aceptes en Twitch…</div>
+      <button class="lk" id="bNew">Pedir otro código</button>
+    </div>
+    <div class="err" id="lErr"></div>
+  </div>
+</div>
+
+<!-- Chat -->
+<div class="h hide" id="vHead">
+  <div class="top"><span class="dot" id="dot"></span><b>Chat</b><small id="chName"></small>
+    <span style="margin-left:auto;display:flex;gap:5px">
+      <button class="ib" id="bBot" title="Ocultar los mensajes de bots">🤖</button>
+      <button class="ib" id="bCfg" title="Ajustes">⚙</button>
+    </span></div>
+  <div class="tabs" id="tabs">
+    <button data-f="all" class="on">Todo</button><button data-f="chat">Solo chat</button><button data-f="ev">Eventos</button><button data-f="mods">Mods</button>
+  </div>
+</div>
+<div class="menu hide" id="menu">
+  <div class="row">Letra <button data-fs="-1">A−</button><button data-fs="1">A+</button></div>
+  <button id="bClear">Limpiar mi pantalla</button>
+  <button id="bOut">Cerrar sesión del panel</button>
+</div>
+<div id="list" class="hide"></div>
+<button id="more" class="hide">▼ Mensajes nuevos</button>
+<div class="ft hide" id="vFoot">
+  <div class="sc" id="sc"></div>
+  <div class="in"><input id="txt" maxlength="500" autocomplete="off" placeholder="Escribe en el chat…"><button id="bSend">➤</button></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// Panel de chat para OBS (Docks → Custom Browser Docks). Se entra con Twitch usando un código, una sola vez.
+// El chat se lee directo de Twitch (sin cuenta); para escribir y moderar se usa tu cuenta a través de silklybot.com.
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+const qs = new URLSearchParams(location.search);
+const IRC = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && qs.get('irc')) || 'wss://irc-ws.chat.twitch.tv:443';
+let token = LS.get('silkly_panel_token');
+let me = null, badges = {}, bots = new Set(), ws = null, wsTries = 0, filter = 'all', stick = true, unread = 0;
+const users = {};        // login → { id, name, color, badges, months, msgs:[] }
+const seenEv = new Set(); let evLoaded = false;
+
+function toast(m, bad) { const t = $('toast'); t.textContent = m; t.classList.toggle('bad', !!bad); t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2600); }
+async function api(path, opt = {}) {
+  const r = await fetch(path, { ...opt, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opt.headers || {}) } });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && token && (d.error === 'login' || d.relogin)) { logoutLocal(d.message || d.error); throw new Error('login'); }
+  if (!r.ok) throw new Error(d.error || 'Error de conexión');
+  return d;
+}
+
+/* ───────── Login con código ───────── */
+let loginId = null, loginTimer = null;
+function showLogin(msg) {
+  ['vHead', 'list', 'vFoot', 'more', 'menu'].forEach(i => $(i).classList.add('hide'));
+  $('vLogin').classList.remove('hide'); $('lStart').classList.remove('hide'); $('lCode').classList.add('hide');
+  $('lErr').textContent = msg || '';
+}
+async function startLogin() {
+  $('bLogin').disabled = true; $('lErr').textContent = '';
+  try {
+    const d = await api('/api/panel/login/start', { method: 'POST' });
+    loginId = d.id;
+    $('lUri').textContent = String(d.uri || 'https://www.twitch.tv/activate').replace(/^https?:\/\/(www\.)?/, '');
+    $('lCd').textContent = d.code;
+    $('lStart').classList.add('hide'); $('lCode').classList.remove('hide');
+    clearTimeout(loginTimer); loginTimer = setTimeout(pollLogin, (d.interval || 5) * 1000);
+  } catch (e) { $('lErr').textContent = e.message; }
+  $('bLogin').disabled = false;
+}
+async function pollLogin() {
+  if (!loginId) return;
+  try {
+    const r = await fetch('/api/panel/login/poll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: loginId }) });
+    const d = await r.json().catch(() => ({}));
+    if (d.token) { token = d.token; LS.set('silkly_panel_token', token); loginId = null; return boot(); }
+    if (!r.ok) { loginId = null; return showLogin(d.error || 'Algo falló, intenta de nuevo'); }
+  } catch (e) {}
+  loginTimer = setTimeout(pollLogin, 5000);
+}
+function logoutLocal(msg) { token = null; LS.set('silkly_panel_token', null); try { ws && ws.close(); } catch (e) {} ws = null; showLogin(msg); }
+$('bLogin').onclick = startLogin;
+$('bNew').onclick = () => { loginId = null; clearTimeout(loginTimer); startLogin(); };
+document.querySelectorAll('.cp').forEach(b => b.onclick = () => copyText($(b.dataset.cp).textContent, b));
+function copyText(t, b) {
+  const done = () => { const o = b.textContent; b.textContent = '✓'; setTimeout(() => b.textContent = o, 1200); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done, () => fallback());
+  else fallback();
+  function fallback() { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} ta.remove(); }
+}
+
+/* ───────── Arranque ───────── */
+async function boot() {
+  if (!token) return showLogin();
+  try { me = await api('/api/panel/me'); } catch (e) { if (e.message !== 'login') showLogin('No se pudo conectar con SilklyBot. Revisa tu internet.'); return; }
+  bots = new Set(me.bots || []);
+  $('vLogin').classList.add('hide');
+  ['vHead', 'list', 'vFoot'].forEach(i => $(i).classList.remove('hide'));
+  $('chName').textContent = '#' + me.login + (me.bot_active ? '' : ' · bot apagado');
+  $('txt').placeholder = `Escribe como ${me.display || me.login}…`;
+  applyPrefs(); renderShortcuts();
+  api('/api/panel/badges').then(b => { badges = b || {}; }).catch(() => {});
+  connect(); pollEvents(); setInterval(pollEvents, 10000);
+}
+
+/* ───────── Preferencias ───────── */
+function applyPrefs() {
+  document.body.classList.toggle('hidebot', LS.get('silkly_panel_hidebot') === '1');
+  $('bBot').classList.toggle('off', LS.get('silkly_panel_hidebot') === '1');
+  document.body.style.setProperty('--fs', (parseInt(LS.get('silkly_panel_fs')) || 13) + 'px');
+}
+$('bBot').onclick = () => { const on = LS.get('silkly_panel_hidebot') !== '1'; LS.set('silkly_panel_hidebot', on ? '1' : '0'); applyPrefs(); toast(on ? 'Mensajes de bots ocultos' : 'Mensajes de bots visibles'); scrollEnd(); };
+$('bCfg').onclick = (e) => { e.stopPropagation(); $('menu').classList.toggle('hide'); };
+document.addEventListener('click', e => { if (!$('menu').contains(e.target)) $('menu').classList.add('hide'); });
+document.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { const v = Math.min(20, Math.max(11, (parseInt(LS.get('silkly_panel_fs')) || 13) + (+b.dataset.fs))); LS.set('silkly_panel_fs', v); applyPrefs(); });
+$('bClear').onclick = () => { $('list').innerHTML = ''; sys('Pantalla limpia (el chat de Twitch no se borró)'); $('menu').classList.add('hide'); };
+$('bOut').onclick = async () => { try { await api('/api/panel/logout', { method: 'POST' }); } catch (e) {} logoutLocal('Cerraste sesión.'); };
+$('tabs').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  filter = b.dataset.f; $('tabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  $('list').className = filter === 'all' ? '' : 'f-' + filter; scrollEnd();
+};
+
+/* ───────── Lista y scroll ───────── */
+const list = $('list');
+list.addEventListener('scroll', () => {
+  stick = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+  if (stick) { unread = 0; $('more').classList.add('hide'); }
+});
+$('more').onclick = () => { stick = true; scrollEnd(); };
+function scrollEnd() { list.scrollTop = list.scrollHeight; unread = 0; $('more').classList.add('hide'); }
+function push(el) {
+  list.appendChild(el);
+  while (list.children.length > 400) list.firstChild.remove();
+  if (stick) scrollEnd();
+  else if (!el.classList.contains('k-sys')) { unread++; $('more').textContent = `▼ ${unread} mensaje${unread > 1 ? 's' : ''} nuevo${unread > 1 ? 's' : ''}`; $('more').classList.remove('hide'); }
+}
+function sys(t) { const d = document.createElement('div'); d.className = 'sys k-sys'; d.textContent = t; push(d); }
+function modNote(t) { const d = document.createElement('div'); d.className = 'modn k-mod'; d.textContent = '🛡️ ' + t; push(d); }
+const hhmm = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+
+/* ───────── Chat de Twitch (solo lectura, sin cuenta) ───────── */
+function connect() {
+  try { ws && ws.close(); } catch (e) {}
+  ws = new WebSocket(IRC);
+  ws.onopen = () => {
+    ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+    ws.send('PASS SCHMOOPIIE'); ws.send('NICK justinfan' + Math.floor(10000 + Math.random() * 80000));
+    ws.send('JOIN #' + me.login);
+  };
+  ws.onmessage = (e) => String(e.data).split('\r\n').forEach(l => l && onLine(l));
+  ws.onclose = () => {
+    $('dot').classList.remove('on');
+    if (!token) return;
+    const wait = Math.min(30000, 1000 * Math.pow(2, wsTries++));
+    sys(`Se cortó la conexión con Twitch, reconectando en ${Math.round(wait / 1000)} s…`);
+    setTimeout(() => token && connect(), wait);
+  };
+}
+function unesc(v) { return v.replace(/\\(.)/g, (m, c) => ({ s: ' ', ':': ';', '\\': '\\', r: '\r', n: '\n' }[c] ?? c)); }
+function parse(line) {
+  const o = { tags: {}, prefix: '', cmd: '', params: [], text: null };
+  if (line[0] === '@') { const sp = line.indexOf(' '); line.slice(1, sp).split(';').forEach(kv => { const i = kv.indexOf('='); o.tags[kv.slice(0, i)] = unesc(kv.slice(i + 1)); }); line = line.slice(sp + 1); }
+  if (line[0] === ':') { const sp = line.indexOf(' '); o.prefix = line.slice(1, sp); line = line.slice(sp + 1); }
+  const ti = line.indexOf(' :'); if (ti >= 0) { o.text = line.slice(ti + 2); line = line.slice(0, ti); }
+  const p = line.split(' '); o.cmd = p[0]; o.params = p.slice(1);
+  return o;
+}
+function onLine(line) {
+  const m = parse(line);
+  if (m.cmd === 'PING') return ws.send('PONG :' + (m.text || 'tmi.twitch.tv'));
+  if (m.cmd === 'JOIN' || (m.cmd === 'ROOMSTATE' && !$('dot').classList.contains('on'))) {
+    if (!$('dot').classList.contains('on')) { $('dot').classList.add('on'); wsTries = 0; sys(`Conectado al chat de #${me.login}`); }
+    return;
+  }
+  if (m.cmd === 'RECONNECT') return ws.close();
+  if (m.cmd === 'PRIVMSG') return onMsg(m);
+  if (m.cmd === 'USERNOTICE') return onNotice(m);
+  if (m.cmd === 'CLEARMSG') { const el = list.querySelector(`.msg[data-id="${CSS.escape(m.tags['target-msg-id'] || '')}"]`); if (el) el.classList.add('del'); return; }
+  if (m.cmd === 'CLEARCHAT') {
+    const who = m.text, dur = m.tags['ban-duration'];
+    if (!who) return modNote('El chat fue limpiado por un mod');
+    list.querySelectorAll(`.msg[data-login="${CSS.escape(who)}"]`).forEach(el => el.classList.add('del'));
+    return modNote(dur ? `${who} recibió timeout de ${fmtDur(+dur)}` : `${who} fue baneado`);
+  }
+  if (m.cmd === 'NOTICE' && m.text) return modNote(m.text);
+}
+const fmtDur = s => s >= 86400 ? Math.round(s / 86400) + ' d' : s >= 3600 ? Math.round(s / 3600) + ' h' : s >= 60 ? Math.round(s / 60) + ' min' : s + ' s';
+const PAL = ['#ff7a7a', '#7ab8ff', '#7affb2', '#ffd27a', '#c69bff', '#ff9bd2', '#7af0ff', '#ffb07a', '#b2ff7a'];
+function readable(c, login) {
+  if (!/^#[0-9a-f]{6}$/i.test(c || '')) { let h = 0; for (const ch of login) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PAL[h % PAL.length]; }
+  let r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  if (lum < 0.45) { const k = (0.45 - lum) / 0.55 + 0.25; r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; }
+  return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+}
+function badgeHtml(tag) {
+  return String(tag || '').split(',').filter(Boolean).map(b => badges[b] ? `<img class="bd" src="${esc(badges[b])}" alt="" title="${esc(b.split('/')[0])}" onerror="this.remove()">` : '').join('');
+}
+function bodyHtml(text, emotes) {
+  const chars = Array.from(text), rep = [];
+  String(emotes || '').split('/').filter(Boolean).forEach(e => { const [id, pos] = e.split(':'); (pos || '').split(',').forEach(p => { const [a, z] = p.split('-').map(Number); if (/^[\w-]+$/.test(id) && z >= a) rep.push([a, z, id]); }); });
+  rep.sort((x, y) => x[0] - y[0]);
+  let out = '', i = 0;
+  for (const [a, z, id] of rep) {
+    if (a < i) continue;
+    out += esc(chars.slice(i, a).join(''));
+    const name = chars.slice(a, z + 1).join('');
+    out += `<img class="em" src="https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/1.0" alt="${esc(name)}" title="${esc(name)}" onerror="this.replaceWith(this.alt)">`;
+    i = z + 1;
+  }
+  return out + esc(chars.slice(i).join(''));
+}
+function remember(m, text) {
+  const login = (m.tags.login || m.prefix.split('!')[0] || '').toLowerCase();
+  const u = users[login] || (users[login] = { msgs: [] });
+  u.id = m.tags['user-id'] || u.id; u.name = m.tags['display-name'] || login; u.color = readable(m.tags.color, login);
+  if (m.tags.badges != null) { u.badges = m.tags.badges; u.months = (String(m.tags['badge-info'] || '').match(/subscriber\/(\d+)/) || [])[1] || null; }
+  if (m.tags['msg-param-cumulative-months'] && /^(sub|resub)$/.test(m.tags['msg-id'] || '')) u.months = m.tags['msg-param-cumulative-months'];
+  u.badges = u.badges || '';
+  if (text != null) { u.msgs.push(text); if (u.msgs.length > 30) u.msgs.shift(); u.count = (u.count || 0) + 1; }
+  return { login, u };
+}
+function onMsg(m) {
+  let text = m.text || '', action = false;
+  if (text.startsWith('\x01ACTION ') && text.endsWith('\x01')) { text = text.slice(8, -1); action = true; }
+  const { login, u } = remember(m, text);
+  const staff = /(^|,)(broadcaster|moderator|vip)\//.test(u.badges);
+  const isMe = m.tags['user-id'] === me.id;
+  if (m.tags.bits) {
+    const ev = evBox('bits', '💎', `<b>${esc(u.name)}</b> dio ${esc(m.tags.bits)} bits`, text);
+    return push(ev);
+  }
+  const d = document.createElement('div');
+  d.className = 'msg k-chat' + (staff ? ' staff' : '') + (bots.has(login) ? ' bot' : '') + (action ? ' act' : '') + (m.tags['first-msg'] === '1' ? ' first' : '');
+  d.dataset.id = m.tags.id || ''; d.dataset.login = login; d.dataset.uid = m.tags['user-id'] || '';
+  const tools = isMe || /(^|,)broadcaster\//.test(u.badges) ? '' : `<span class="tools"><button data-a="delete" title="Borrar mensaje">🗑</button><button data-a="timeout" title="Timeout 10 min">⏱</button><button data-a="ban" title="Banear">⛔</button></span>`;
+  d.innerHTML = `<span class="tm">${hhmm()}</span>${m.tags['first-msg'] === '1' ? '<span class="tag new">PRIMERA VEZ</span>' : ''}${badgeHtml(u.badges)}<span class="nm" style="color:${u.color}">${esc(u.name)}</span><span class="tx">${action ? ' ' : ': '}${bodyHtml(text, m.tags.emotes)}</span>${tools}`;
+  push(d);
+}
+function evBox(kind, icon, html, small, btn) {
+  const d = document.createElement('div');
+  d.className = `ev e-${kind} k-ev`;
+  d.innerHTML = `<span class="ic">${icon}</span><div class="bx"><div>${html}</div>${small ? `<div class="sm">${esc(small)}</div>` : ''}</div>${btn ? `<button>${esc(btn.label)}</button>` : ''}`;
+  if (btn) d.querySelector('button').onclick = btn.fn;
+  return d;
+}
+function onNotice(m) {
+  const id = m.tags['msg-id'], name = m.tags['display-name'] || m.tags.login || '', sysMsg = m.tags['system-msg'] || '';
+  remember(m, null);
+  const msg = m.text || '';
+  if (id === 'sub' || id === 'resub') return push(evBox('sub', '⭐', `<b>${esc(name)}</b> ${id === 'sub' ? 'se suscribió' : `se suscribió · ${esc(m.tags['msg-param-cumulative-months'] || '?')} meses`}${m.tags['msg-param-sub-plan'] === 'Prime' ? ' con Prime' : ''}`, msg));
+  if (id === 'subgift') return push(evBox('gift', '🎁', `<b>${esc(name)}</b> regaló una sub a <b>${esc(m.tags['msg-param-recipient-display-name'] || '')}</b>`));
+  if (id === 'submysterygift') return push(evBox('gift', '🎁', `<b>${esc(name)}</b> regaló ${esc(m.tags['msg-param-mass-gift-count'] || '')} subs a la comunidad`));
+  if (id === 'giftpaidupgrade' || id === 'primepaidupgrade') return push(evBox('sub', '⭐', `<b>${esc(name)}</b> siguió con su sub`));
+  if (id === 'raid') {
+    const login = m.tags['msg-param-login'] || m.tags.login, uid = m.tags['user-id'];
+    return push(evBox('raid', '🚀', `<b>${esc(m.tags['msg-param-displayName'] || name)}</b> hizo raid con ${esc(m.tags['msg-param-viewerCount'] || '?')} personas`, null, { label: 'Shoutout', fn: () => shoutout(login, uid) }));
+  }
+  if (id === 'announcement') return push(evBox('ann', '📣', `<b>${esc(name)}</b>`, msg));
+  if (sysMsg) push(evBox('ann', '✨', esc(sysMsg), msg));
+}
+
+/* ───────── Eventos que no pasan por el chat (follows, propinas, notas de voz) ───────── */
+async function pollEvents() {
+  if (!token || !me) return;
+  try {
+    const d = await api('/api/panel/eventos');
+    const items = (d.items || []).slice().reverse();
+    for (const it of items) {
+      if (seenEv.has(it.id)) continue; seenEv.add(it.id);
+      if (!evLoaded) continue;              // al abrir no repetimos lo viejo
+      const u = esc(it.data?.user || 'Alguien');
+      if (it.event === 'follow') push(evBox('follow', '💜', `<b>${u}</b> te sigue`));
+      else if (it.event === 'tip') push(evBox('tip', '💰', `<b>${u}</b> dio ${esc(it.data.amount)} ${esc(it.data.currency || '')}`, it.data.message));
+      else if (it.event === 'voice') {
+        const a = it.data.audio;
+        push(evBox('voice', '🎤', `<b>${u}</b> mandó una nota de voz${a ? '' : ' (falta aprobarla)'}`, it.data.message, a ? { label: 'Oír', fn: () => playAudio(a) } : null));
+      }
+    }
+    evLoaded = true;
+  } catch (e) {}
+}
+let audio = null;
+function playAudio(url) { try { audio && audio.pause(); audio = new Audio(url); audio.play().catch(() => toast('No se pudo reproducir', true)); } catch (e) {} }
+
+/* ───────── Escribir y moderar ───────── */
+async function send(text) {
+  text = String(text || '').trim(); if (!text) return false;
+  $('bSend').disabled = true;
+  try { await api('/api/panel/chat/send', { method: 'POST', body: JSON.stringify({ text }) }); return true; }
+  catch (e) { if (e.message !== 'login') toast(e.message, true); return false; }
+  finally { $('bSend').disabled = false; }
+}
+$('bSend').onclick = async () => { if (await send($('txt').value)) $('txt').value = ''; $('txt').focus(); };
+$('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('bSend').click(); } });
+async function mod(action, data) {
+  try { await api('/api/panel/mod', { method: 'POST', body: JSON.stringify({ action, ...data }) }); return true; }
+  catch (e) { if (e.message !== 'login') toast(e.message, true); return false; }
+}
+// Botones peligrosos: el primer clic pregunta, el segundo hace la acción (sin ventanitas que traben OBS)
+function confirm2(b, label, fn) {
+  if (b.classList.contains('sure')) { b.classList.remove('sure'); b.textContent = b._o; return fn(); }
+  b._o = b.textContent; b.classList.add('sure'); b.textContent = label;
+  setTimeout(() => { if (b.classList.contains('sure')) { b.classList.remove('sure'); b.textContent = b._o; } }, 3000);
+}
+list.addEventListener('click', async (e) => {
+  const tb = e.target.closest('.tools button'), row = e.target.closest('.msg');
+  if (tb && row) {
+    const a = tb.dataset.a, login = row.dataset.login;
+    if (a === 'delete') { if (await mod('delete', { message_id: row.dataset.id })) row.classList.add('del'); }
+    else if (a === 'timeout') { if (await mod('timeout', { user_id: row.dataset.uid, duration: 600 })) toast(`${login}: timeout de 10 min`); }
+    else if (a === 'ban') confirm2(tb, '¿Ban?', async () => { if (await mod('ban', { user_id: row.dataset.uid })) toast(`${login} fue baneado`); });
+    return;
+  }
+  const nm = e.target.closest('.nm');
+  if (nm && row) openCard(row.dataset.login);
+});
+async function shoutout(login, uid) {
+  if (!login) return;
+  if (me.bot_active) { if (await send('!so @' + login)) toast(`Shoutout a ${login}`); }
+  else if (await mod('shoutout', { user_id: uid })) toast(`Shoutout de Twitch a ${login}`);
+}
+
+/* ───────── Tarjeta del viewer ───────── */
+let card = null;
+function closeCard() { if (card) { card.remove(); card = null; } }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+async function openCard(login) {
+  closeCard();
+  const u = users[login] || { name: login, msgs: [] };
+  const staffTxt = /(^|,)broadcaster\//.test(u.badges) ? 'Streamer' : /(^|,)moderator\//.test(u.badges) ? 'Mod' : /(^|,)vip\//.test(u.badges) ? 'VIP' : '';
+  const subTxt = u.months ? `Sub ${u.months} ${u.months == 1 ? 'mes' : 'meses'}` : /(^|,)subscriber\//.test(u.badges) ? 'Sub' : 'Sin sub';
+  card = document.createElement('div'); card.className = 'card';
+  card.innerHTML = `
+    <div class="ch"><div class="av">${esc((u.name || login)[0].toUpperCase())}</div>
+      <div><div class="nn" style="color:${u.color || '#fff'}">${esc(u.name || login)}</div><div class="sub">${badgeHtml(u.badges)} ${esc([subTxt, staffTxt].filter(Boolean).join(' · '))}</div></div>
+      <button class="ib cx" title="Cerrar">✕</button></div>
+    <div class="st">
+      <div><small id="cPn">Puntos SilklyBot</small><b id="cPts">…</b></div>
+      <div><small>Sigue desde</small><b id="cFol">…</b></div>
+      <div><small>Mensajes en este stream</small><b>${u.count || 0}</b></div>
+      <div><small>Notas de voz</small><b id="cVoz">…</b></div>
+    </div>
+    <div class="lm"><h4>Últimos mensajes</h4>${(u.msgs || []).slice(-5).reverse().map(t => `<p>${esc(t)}</p>`).join('') || '<p>No ha escrito desde que abriste el panel</p>'}</div>
+    <div class="pts hide" id="cPtsBox"><input id="cPtsIn" type="number" placeholder="Cantidad (usa - para quitar)"><button id="cPtsGo">Dar</button></div>
+    <div class="ca">
+      <button data-c="so">📣 Shoutout</button><button data-c="pts">🏆 Dar puntos</button>
+      <button data-c="to">⏱ Timeout 10 min</button><button data-c="ban" class="red">⛔ Ban</button>
+      <button data-c="unban" style="grid-column:span 2">Quitar ban / timeout</button>
+    </div>`;
+  document.body.appendChild(card);
+  card.querySelector('.cx').onclick = closeCard;
+  const isBroad = u.id === me.id;
+  card.querySelectorAll('.ca button').forEach(b => {
+    if (isBroad && b.dataset.c !== 'so') b.classList.add('hide');
+    b.onclick = async () => {
+      const c = b.dataset.c;
+      if (c === 'so') return shoutout(login, u.id);
+      if (c === 'pts') { if (!me.bot_active) return toast('Activa el bot en el dashboard para usar los puntos', true); $('cPtsBox').classList.toggle('hide'); return $('cPtsIn').focus(); }
+      if (!u.id) return toast('Espera a que escriba algo para moderarlo desde aquí', true);
+      if (c === 'to') { if (await mod('timeout', { user_id: u.id, duration: 600 })) toast(`${login}: timeout de 10 min`); }
+      if (c === 'ban') confirm2(b, '¿Seguro? Toca otra vez', async () => { if (await mod('ban', { user_id: u.id })) { toast(`${login} fue baneado`); closeCard(); } });
+      if (c === 'unban') { if (await mod('unban', { user_id: u.id })) toast(`Le quitaste el ban a ${login}`); }
+    };
+  });
+  $('cPtsGo').onclick = async () => {
+    const n = parseInt($('cPtsIn').value, 10); if (!n) return toast('Pon una cantidad', true);
+    try { const d = await api('/api/panel/points', { method: 'POST', body: JSON.stringify({ login, delta: n }) }); if (card) $('cPts').textContent = Number(d.balance ?? 0).toLocaleString('es'); toast(`${n > 0 ? '+' : ''}${n} puntos a ${login}`); $('cPtsIn').value = ''; }
+    catch (e) { if (e.message !== 'login') toast(e.message, true); }
+  };
+  $('cPtsIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('cPtsGo').click(); });
+  try {
+    const v = await api(`/api/panel/viewer?login=${encodeURIComponent(login)}&id=${encodeURIComponent(u.id || '')}`);
+    if (!card) return;
+    $('cPts').textContent = v.bot_active ? Number(v.points || 0).toLocaleString('es') : 'Bot apagado';
+    if (v.points_name && v.bot_active) $('cPn').textContent = v.points_name.charAt(0).toUpperCase() + v.points_name.slice(1);
+    $('cFol').textContent = v.follow_since ? new Date(v.follow_since).toLocaleDateString('es', { month: 'short', year: 'numeric' }) : v.follows === false ? 'No sigue' : '—';
+    $('cVoz').textContent = v.voice_notes || 0;
+  } catch (e) { if (card) ['cPts', 'cFol', 'cVoz'].forEach(i => $(i).textContent = '—'); }
+}
+
+/* ───────── Atajos ───────── */
+let editSc = false;
+function renderShortcuts() {
+  const box = $('sc'), list2 = me.shortcuts || [];
+  box.innerHTML = list2.map((s, i) => `<button data-i="${i}" title="${esc(s)}">${esc(s)}${editSc ? '<span class="x">✕</span>' : ''}</button>`).join('')
+    + (editSc ? `<input id="scIn" maxlength="200" placeholder="!comando o texto"><button id="scOk">Listo</button>` : `<button id="scEd" title="Editar atajos">✎</button>`);
+  box.querySelectorAll('button[data-i]').forEach(b => b.onclick = async () => {
+    const i = +b.dataset.i;
+    if (editSc) { me.shortcuts.splice(i, 1); saveShortcuts(); renderShortcuts(); }
+    else if (await send(me.shortcuts[i])) toast('Enviado: ' + me.shortcuts[i]);
+  });
+  if (editSc) {
+    const add = () => { const v = $('scIn').value.trim(); if (v) { me.shortcuts.push(v); saveShortcuts(); } editSc = false; renderShortcuts(); };
+    $('scIn').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = $('scIn').value.trim(); if (v) { me.shortcuts.push(v); saveShortcuts(); renderShortcuts(); editSc && $('scIn').focus(); } } });
+    $('scOk').onclick = add; $('scIn').focus();
+  } else $('scEd').onclick = () => { editSc = true; renderShortcuts(); };
+}
+function saveShortcuts() { me.shortcuts = me.shortcuts.slice(0, 12); api('/api/panel/shortcuts', { method: 'POST', body: JSON.stringify({ list: me.shortcuts }) }).catch(e => e.message !== 'login' && toast(e.message, true)); }
+
+boot();
+</script>
+</body>
+</html>
