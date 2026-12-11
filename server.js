@@ -2606,6 +2606,173 @@ app.get('/api/panel/badges', panelAuth, async (req, res) => {
 
 
 // ══════════════════════════════════════════
+//  PANEL DE ACCIONES RÁPIDAS (/panel/acciones): clip, marcador, título y categoría (con atajos por juego),
+//  shoutout, raid, encuestas y predicciones. Usa la misma sesión que el panel de chat (dock_sessions).
+//  El bitrate y los frames perdidos los lee la página directo de OBS (obs-websocket), no pasan por aquí.
+// ══════════════════════════════════════════
+app.get('/panel/acciones', (req, res) => res.sendFile(path.join(__dirname, 'acciones-dock.html')));
+const accFail = (res, x) => res.status(x.relogin ? 401 : 400).json({ error: helixMsg(x), relogin: !!x.relogin });
+const accClean = (v, max) => String(v || '').replace(/[\r\n]+/g, ' ').trim().slice(0, max);
+async function accUserId(req, login) {
+  const l = String(login || '').replace(/^@/, '').toLowerCase().trim();
+  if (!/^[a-z0-9_]{1,25}$/.test(l)) return null;
+  const x = await dockHelix(req, 'GET', `users?login=${l}`);
+  const u = x.data?.data?.[0];
+  return u ? { id: u.id, login: u.login, display: u.display_name } : null;
+}
+
+app.get('/api/panel/acciones/estado', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id;
+    const [st, ch, po, pr, row] = await Promise.all([
+      dockHelix(req, 'GET', `streams?user_id=${me}`),
+      dockHelix(req, 'GET', `channels?broadcaster_id=${me}`),
+      dockHelix(req, 'GET', `polls?broadcaster_id=${me}&first=1`),
+      dockHelix(req, 'GET', `predictions?broadcaster_id=${me}&first=1`),
+      sbSelect('streamers', { twitch_id: me }, 'feature_flags'),
+    ]);
+    if (ch.relogin) return accFail(res, ch);
+    const s = st.data?.data?.[0], c = ch.data?.data?.[0];
+    const poll = po.data?.data?.[0], pred = pr.data?.data?.[0];
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      live: !!s, started_at: s?.started_at || null, viewers: s?.viewer_count ?? null,
+      title: c?.title || '', game_id: c?.game_id || '', game_name: c?.game_name || '',
+      poll: poll && poll.status === 'ACTIVE' ? { id: poll.id, title: poll.title, ends: new Date(new Date(poll.started_at).getTime() + poll.duration * 1000).toISOString(),
+        choices: (poll.choices || []).map(x => ({ title: x.title, votes: x.votes || 0 })) } : null,
+      polls_ok: po.status < 300,
+      prediction: pred && ['ACTIVE', 'LOCKED'].includes(pred.status) ? { id: pred.id, title: pred.title, status: pred.status,
+        locks: new Date(new Date(pred.created_at).getTime() + pred.prediction_window * 1000).toISOString(),
+        outcomes: (pred.outcomes || []).map(o => ({ id: o.id, title: o.title, color: o.color, users: o.users || 0, points: o.channel_points || 0 })) } : null,
+      predictions_ok: pr.status < 300,
+      presets: Array.isArray(row?.feature_flags?.dock_presets) ? row.feature_flags.dock_presets : [],
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/acciones/clip', panelAuth, async (req, res) => {
+  try {
+    const x = await dockHelix(req, 'POST', `clips?broadcaster_id=${req.dock.twitch_id}`);
+    if (x.status === 404) return res.status(400).json({ error: 'Solo se pueden hacer clips cuando estás en vivo' });
+    if (x.status >= 300) return accFail(res, x);
+    const id = x.data?.data?.[0]?.id;
+    res.json({ success: true, url: id ? `https://clips.twitch.tv/${id}` : null });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/acciones/marcador', panelAuth, async (req, res) => {
+  try {
+    const x = await dockHelix(req, 'POST', 'streams/markers', { user_id: req.dock.twitch_id, description: accClean(req.body?.description, 140) || 'Marcador del panel de SilklyBot' });
+    if (x.status === 404) return res.status(400).json({ error: 'Los marcadores solo funcionan en vivo' });
+    if (x.status >= 300) return accFail(res, x);
+    res.json({ success: true, at: x.data?.data?.[0]?.position_seconds ?? null });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/panel/acciones/categorias', panelAuth, async (req, res) => {
+  try {
+    const q = accClean(req.query.q, 60);
+    if (!q) return res.json([]);
+    const x = await dockHelix(req, 'GET', `search/categories?query=${encodeURIComponent(q)}&first=8`);
+    res.json((x.data?.data || []).map(g => ({ id: g.id, name: g.name, art: String(g.box_art_url || '').replace('{width}', '36').replace('{height}', '48').replace(/-\d+x\d+\./, '-36x48.') })));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/acciones/canal', panelAuth, async (req, res) => {
+  try {
+    const body = {};
+    if (req.body?.title != null) { body.title = accClean(req.body.title, 140); if (!body.title) return res.status(400).json({ error: 'El título no puede quedar vacío' }); }
+    if (req.body?.game_id != null) { if (!/^\d{0,20}$/.test(String(req.body.game_id))) return res.status(400).json({ error: 'Categoría inválida' }); body.game_id = String(req.body.game_id); }
+    if (!Object.keys(body).length) return res.status(400).json({ error: 'Nada que guardar' });
+    const x = await dockHelix(req, 'PATCH', `channels?broadcaster_id=${req.dock.twitch_id}`, body);
+    if (x.status >= 300) return accFail(res, x);
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/acciones/presets', panelAuth, async (req, res) => {
+  try {
+    const list = (Array.isArray(req.body?.list) ? req.body.list : []).slice(0, 12).map(p => ({
+      name: accClean(p?.name, 30), title: accClean(p?.title, 140), game_id: /^\d{0,20}$/.test(String(p?.game_id || '')) ? String(p?.game_id || '') : '', game_name: accClean(p?.game_name, 80),
+    })).filter(p => p.name && (p.title || p.game_id));
+    const st = await sbSelect('streamers', { twitch_id: req.dock.twitch_id }, 'feature_flags');
+    await sbUpdate('streamers', { feature_flags: { ...(st?.feature_flags || {}), dock_presets: list } }, { twitch_id: req.dock.twitch_id });
+    res.json({ success: true, list });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/acciones/shoutout', panelAuth, async (req, res) => {
+  try {
+    const u = await accUserId(req, req.body?.login);
+    if (!u) return res.status(400).json({ error: 'No encontré ese usuario en Twitch' });
+    if (u.id === req.dock.twitch_id) return res.status(400).json({ error: 'No te puedes dar shoutout a ti mismo' });
+    const me = req.dock.twitch_id;
+    const x = await dockHelix(req, 'POST', `chat/shoutouts?from_broadcaster_id=${me}&to_broadcaster_id=${u.id}&moderator_id=${me}`);
+    if (x.status >= 300) return accFail(res, x);
+    res.json({ success: true, display: u.display });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/acciones/raid', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id;
+    if (req.body?.cancel) {
+      const x = await dockHelix(req, 'DELETE', `raids?broadcaster_id=${me}`);
+      if (x.status >= 300) return accFail(res, x);
+      return res.json({ success: true });
+    }
+    const u = await accUserId(req, req.body?.login);
+    if (!u) return res.status(400).json({ error: 'No encontré ese canal en Twitch' });
+    const x = await dockHelix(req, 'POST', `raids?from_broadcaster_id=${me}&to_broadcaster_id=${u.id}`);
+    if (x.status >= 300) return accFail(res, x);
+    res.json({ success: true, display: u.display });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/acciones/encuesta', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id;
+    if (req.body?.end) {
+      const status = req.body.end === 'cancel' ? 'ARCHIVED' : 'TERMINATED';
+      const x = await dockHelix(req, 'PATCH', 'polls', { broadcaster_id: me, id: String(req.body.id || ''), status });
+      if (x.status >= 300) return accFail(res, x);
+      return res.json({ success: true });
+    }
+    const title = accClean(req.body?.title, 60);
+    const choices = (Array.isArray(req.body?.choices) ? req.body.choices : []).map(c => accClean(c, 25)).filter(Boolean).slice(0, 5);
+    const duration = Math.min(1800, Math.max(15, parseInt(req.body?.duration, 10) || 120));
+    if (!title || choices.length < 2) return res.status(400).json({ error: 'Pon una pregunta y al menos 2 opciones' });
+    const x = await dockHelix(req, 'POST', 'polls', { broadcaster_id: me, title, choices: choices.map(t => ({ title: t })), duration });
+    if (x.status >= 300) return accFail(res, x);
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/panel/acciones/prediccion', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id, a = String(req.body?.action || 'new');
+    if (a !== 'new') {
+      const body = { broadcaster_id: me, id: String(req.body.id || '') };
+      if (a === 'lock') body.status = 'LOCKED';
+      else if (a === 'cancel') body.status = 'CANCELED';
+      else if (a === 'resolve') { body.status = 'RESOLVED'; body.winning_outcome_id = String(req.body.winner || ''); }
+      else return res.status(400).json({ error: 'Acción desconocida' });
+      const x = await dockHelix(req, 'PATCH', 'predictions', body);
+      if (x.status >= 300) return accFail(res, x);
+      return res.json({ success: true });
+    }
+    const title = accClean(req.body?.title, 45);
+    const outcomes = (Array.isArray(req.body?.outcomes) ? req.body.outcomes : []).map(c => accClean(c, 25)).filter(Boolean).slice(0, 10);
+    const win = Math.min(1800, Math.max(30, parseInt(req.body?.window, 10) || 120));
+    if (!title || outcomes.length < 2) return res.status(400).json({ error: 'Pon una pregunta y 2 respuestas' });
+    const x = await dockHelix(req, 'POST', 'predictions', { broadcaster_id: me, title, outcomes: outcomes.map(t => ({ title: t })), prediction_window: win });
+    if (x.status >= 300) return accFail(res, x);
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+
+// ══════════════════════════════════════════
 //  ESCENAS: todos los overlays en UN solo link de OBS. El streamer acomoda cada uno en una pantalla de 1920x1080
 //  desde el dashboard. Los links sueltos de siempre siguen funcionando igual.
 //  streamers.overlay_scenes = [{ id, name, items:[{ id, type, src, x, y, w, h, zoom, vol, on }] }]

@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Acciones rápidas — SilklyBot</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{background:#15131c;color:#ece9f5;font:13px/1.45 'Inter',system-ui,sans-serif}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#332e42;border-radius:8px}
+button{font-family:inherit;cursor:pointer}
+input,select{font:13px 'Inter';color:#fff}
+.hide{display:none!important}
+.h{position:sticky;top:0;z-index:5;background:#1c1926;border-bottom:1px solid #2a2635;display:flex;align-items:center;gap:8px;padding:8px 10px}
+.dot{width:8px;height:8px;border-radius:50%;background:#5f5a70;flex:0 0 8px}
+.dot.on{background:#40d090}
+.h b{font-weight:700}
+.ib{background:#221f2d;border:1px solid #332e42;color:#cfc9de;border-radius:7px;height:26px;min-width:28px;padding:0 6px;font-size:13px;margin-left:auto}
+.menu{position:fixed;right:8px;top:40px;z-index:20;background:#221f2d;border:1px solid #3a3450;border-radius:9px;padding:6px;min-width:200px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;color:#d9d4e8;padding:7px 9px;border-radius:6px;font-size:12px}
+.menu button:hover{background:#2c2840}
+.s{padding:10px;border-bottom:1px solid #221f2d}
+.lb{font-size:10px;color:#8b869c;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px;font-weight:700;display:flex;align-items:center;gap:6px}
+.lb .r{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;background:#272334;color:#cfc9de;border:0}
+.pill.live{background:#4a1f2a;color:#ffc2cd}
+.pill.ok{background:#16352a;color:#7dffb2}
+.pill.warn{background:#3b3218;color:#ffd27a}
+.pill.bad{background:#4a1f2a;color:#ffc2cd}
+.pill.link{background:#262233;border:1px dashed #4a4166;color:#b9a8e8;cursor:pointer}
+.in{width:100%;background:#100e16;border:1px solid #2f2a3e;border-radius:7px;padding:7px 9px}
+.in:focus{outline:0;border-color:#8b5cf6}
+.row{display:flex;gap:6px;align-items:center}
+.row .in{flex:1;min-width:0}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bt{background:#2c2840;border:1px solid #3a3450;color:#ece9f5;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.bt:hover{border-color:#8b5cf6}
+.bt:disabled{opacity:.5;cursor:default}
+.bt.pr{background:#6d4fd6;border-color:#6d4fd6;color:#fff}
+.bt.big{padding:11px;font-size:13px}
+.bt.red{background:#4a1f2a;border-color:#6e2c3c;color:#ffc2cd}
+.bt.sure{background:#a32d45;border-color:#a32d45;color:#fff}
+.cnt{font-size:10px;color:#6f6a80;text-align:right;margin-top:2px}
+.cnt.over{color:#ff8fa3}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.chip{background:#262233;border:1px solid #3a3450;color:#d9d4e8;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:600;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip:hover{border-color:#8b5cf6}
+.chip.add{border-style:dashed;color:#b9a8e8}
+.chip .x{color:#ff8fa3;margin-left:5px}
+.dd{position:relative}
+.ddl{position:absolute;left:0;right:0;top:calc(100% + 3px);z-index:8;background:#221f2d;border:1px solid #3a3450;border-radius:8px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);max-height:260px;overflow-y:auto}
+.ddl button{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;color:#ece9f5;padding:5px 6px;border-radius:6px;font-size:12px;text-align:left}
+.ddl button:hover{background:#2c2840}
+.ddl img{width:24px;height:32px;border-radius:3px;object-fit:cover;background:#2c2840}
+.res{margin-top:8px;background:#1f1c29;border:1px solid #2f2a3e;border-radius:8px;padding:8px}
+.res a{color:#b9a8e8;word-break:break-all;font-size:12px}
+.res .row{margin-top:6px}
+.q{font-size:13px;font-weight:700;margin-bottom:6px}
+.bar{height:22px;border-radius:6px;background:#272334;position:relative;overflow:hidden;margin-top:5px}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:#4b3a8c;transition:width .4s}
+.bar span{position:relative;padding:0 8px;font-size:12px;line-height:22px;display:flex;justify-content:space-between}
+.bar.blue i{background:#2b5a9e}.bar.pink i{background:#9e2b6a}
+.opts .row{margin-bottom:5px}
+.opts .x{background:none;border:0;color:#8b869c;font-size:14px;width:22px}
+.note{font-size:11px;color:#a8a3b8;line-height:1.5}
+.note.warn{color:#d9c98a;background:#2f2a16;border-radius:7px;padding:6px 8px}
+select.in{appearance:none;cursor:pointer}
+.modal{position:fixed;inset:0;z-index:30;background:rgba(10,8,16,.7);display:flex;align-items:center;justify-content:center;padding:14px}
+.mb{background:#1e1b29;border:1px solid #3a3450;border-radius:12px;padding:14px;width:100%;max-width:340px}
+.mb h3{font-size:14px;margin-bottom:6px}
+.mb label{display:block;font-size:11px;color:#8b869c;margin:9px 0 4px}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.lbx{max-width:330px;width:100%;text-align:center}
+.lbx h1{font-size:18px;font-weight:800;margin:8px 0 6px}
+.lbx p{color:#a8a3b8;font-size:13px;margin-bottom:14px}
+.big2{background:#9147ff;border:0;color:#fff;border-radius:9px;padding:11px 18px;font-weight:800;font-size:14px;width:100%}
+.step{background:#1e1b29;border:1px solid #2f2a3e;border-radius:10px;padding:12px;margin-bottom:10px;text-align:left}
+.step small{display:block;color:#8b869c;font-size:11px;margin-bottom:5px}
+.step .val{display:flex;align-items:center;gap:8px}
+.step code{font:800 15px ui-monospace,Consolas,monospace;color:#fff;flex:1;word-break:break-all}
+.step code.cd{font-size:24px;letter-spacing:3px;text-align:center}
+.cp{background:#2c2840;border:1px solid #3a3450;color:#fff;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700}
+.wait{color:#a8a3b8;font-size:12px;display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0}
+.spin{width:14px;height:14px;border:2px solid #3a3450;border-top-color:#a78bfa;border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.lk{background:none;border:0;color:#a78bfa;font-size:12px;text-decoration:underline}
+.err{color:#ff8fa3;font-size:12px;margin-top:8px;min-height:16px}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#2a2440;border:1px solid #4a3d70;border-radius:8px;padding:6px 12px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40;max-width:90%;text-align:center}
+.toast.on{opacity:1}
+.toast.bad{background:#4a1f2a;border-color:#7a2f42}
+</style>
+</head>
+<body>
+
+<!-- Login con código (el mismo del panel de chat: si ya entraste allí, aquí no lo pide) -->
+<div class="login hide" id="vLogin">
+  <div class="lbx">
+    <div style="font-size:30px">🕷️</div>
+    <h1>Acciones rápidas</h1>
+    <div id="lStart"><p>Entra con tu cuenta de Twitch para hacer clips, cambiar el título, encuestas y más desde OBS.</p><button class="big2" id="bLogin">Entrar con Twitch</button></div>
+    <div id="lCode" class="hide">
+      <div class="step"><small>1. Abre esta página en tu navegador (Chrome, Edge...)</small><div class="val"><code id="lUri">twitch.tv/activate</code><button class="cp" data-cp="lUri">Copiar</button></div></div>
+      <div class="step"><small>2. Pon este código y acepta</small><div class="val"><code class="cd" id="lCd">····-····</code><button class="cp" data-cp="lCd">Copiar</button></div></div>
+      <div class="wait"><span class="spin"></span>Esperando a que aceptes en Twitch…</div>
+      <button class="lk" id="bNew">Pedir otro código</button>
+    </div>
+    <div class="err" id="lErr"></div>
+  </div>
+</div>
+
+<div id="vMain" class="hide">
+  <div class="h"><span class="dot" id="dot" title="Conexión con OBS"></span><b>Acciones rápidas</b><button class="ib" id="bCfg" title="Ajustes">⚙</button></div>
+  <div class="menu hide" id="menu">
+    <button id="mObs">Conectar con OBS…</button>
+    <button id="mObsOff" class="hide">Desconectar OBS</button>
+    <button id="mOut">Cerrar sesión del panel</button>
+  </div>
+
+  <div class="s"><div class="pills" id="pills"></div></div>
+
+  <div class="s">
+    <div class="g2"><button class="bt pr big" id="bClip">✂️ Crear clip</button><button class="bt big" id="bMark">🔖 Marcador</button></div>
+    <div class="res hide" id="clipRes">
+      <div class="note">Clip listo (Twitch tarda unos segundos en procesarlo):</div>
+      <a id="clipUrl" target="_blank" rel="noopener"></a>
+      <div class="row"><button class="bt" id="clipCopy">📋 Copiar link</button><button class="bt" id="clipChat">💬 Mandar al chat</button></div>
+    </div>
+  </div>
+
+  <div class="s">
+    <div class="lb">Título y categoría</div>
+    <input class="in" id="tTitle" maxlength="140" placeholder="Título del stream">
+    <div class="cnt" id="tCnt">0/140</div>
+    <div class="row" style="margin-top:4px">
+      <div class="dd" style="flex:1;min-width:0"><input class="in" id="tGame" placeholder="🎮 Categoría (escribe para buscar)" autocomplete="off"><div class="ddl hide" id="gList"></div></div>
+      <button class="bt pr" id="tSave">Guardar</button>
+    </div>
+    <div class="chips" id="presets"></div>
+  </div>
+
+  <div class="s">
+    <div class="lb">Shoutout y raid</div>
+    <div class="row"><input class="in" id="uName" placeholder="@usuario" autocomplete="off"><button class="bt" id="bSo">📣 Shoutout</button><button class="bt" id="bRaid">🚀 Raid</button></div>
+    <div class="res hide" id="raidRes"><div class="row" style="margin:0"><span class="note" id="raidTxt" style="flex:1"></span><button class="bt red" id="raidCancel">Cancelar raid</button></div></div>
+  </div>
+
+  <div class="s" id="pollBox">
+    <div class="lb">Encuesta <span class="r" id="pollLeft"></span></div>
+    <div id="pollLive" class="hide"></div>
+    <div id="pollForm">
+      <input class="in" id="pTitle" maxlength="60" placeholder="Pregunta (ej: ¿Qué arma uso?)">
+      <div class="opts" id="pOpts" style="margin-top:6px"></div>
+      <div class="row"><button class="lk" id="pAdd">+ Agregar opción</button><select class="in" id="pDur" style="flex:0 0 110px;margin-left:auto"><option value="60">1 minuto</option><option value="120" selected>2 minutos</option><option value="300">5 minutos</option><option value="600">10 minutos</option></select><button class="bt pr" id="pGo">Iniciar</button></div>
+    </div>
+    <div class="note warn hide" id="pollNo">Las encuestas solo están disponibles para afiliados y partners de Twitch.</div>
+  </div>
+
+  <div class="s" id="predBox" style="border-bottom:0">
+    <div class="lb">Predicción <span class="r" id="predLeft"></span></div>
+    <div id="predLive" class="hide"></div>
+    <div id="predForm">
+      <input class="in" id="dTitle" maxlength="45" placeholder="Pregunta (ej: ¿Gano esta partida?)">
+      <div class="g2" style="margin-top:6px"><input class="in" id="dA" maxlength="25" placeholder="Sí" style="border-color:#2b5a9e"><input class="in" id="dB" maxlength="25" placeholder="No" style="border-color:#9e2b6a"></div>
+      <div class="row" style="margin-top:6px"><select class="in" id="dWin"><option value="30">30 s para apostar</option><option value="60">1 min para apostar</option><option value="120" selected>2 min para apostar</option><option value="300">5 min para apostar</option><option value="600">10 min para apostar</option></select><button class="bt pr" id="dGo">Iniciar</button></div>
+    </div>
+    <div class="note warn hide" id="predNo">Las predicciones solo están disponibles para afiliados y partners de Twitch.</div>
+  </div>
+</div>
+
+<div class="modal hide" id="obsModal"><div class="mb">
+  <h3>Conectar con OBS</h3>
+  <div class="note">Sirve para ver el bitrate y los frames perdidos. En OBS ve a <b>Herramientas → Ajustes del servidor WebSocket</b>, activa <b>Habilitar servidor WebSocket</b> y toca <b>Mostrar información de conexión</b>.</div>
+  <label>Puerto del servidor</label><input class="in" id="oPort" value="4455" inputmode="numeric">
+  <label>Contraseña del servidor</label><input class="in" id="oPass" type="password" autocomplete="off">
+  <div class="note" style="margin-top:6px">🔒 Se guarda solo en tu PC, no se manda a SilklyBot.</div>
+  <div class="err" id="oErr"></div>
+  <div class="g2" style="margin-top:6px"><button class="bt" id="oCancel">Cancelar</button><button class="bt pr" id="oGo">Conectar</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// Panel de Acciones rápidas para OBS (Docks → Custom Browser Docks). Usa la misma sesión que el panel de chat.
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LS = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+let token = LS.get('silkly_panel_token'), st = null, stTimer = null;
+
+function toast(m, bad) { const t = $('toast'); t.textContent = m; t.classList.toggle('bad', !!bad); t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2800); }
+async function api(path, opt = {}) {
+  const r = await fetch(path, { ...opt, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opt.headers || {}) } });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && token && (d.error === 'login' || d.relogin)) { logoutLocal(d.message || d.error); throw new Error('login'); }
+  if (!r.ok) throw new Error(d.error || 'Error de conexión');
+  return d;
+}
+const post = (p, body) => api(p, { method: 'POST', body: JSON.stringify(body || {}) });
+// Botón que hace algo y muestra error/éxito
+async function run(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { return await fn(); } catch (e) { if (e.message !== 'login') toast(e.message, true); return null; } finally { if (btn) btn.disabled = false; }
+}
+function confirm2(b, label, fn) {
+  if (b.classList.contains('sure')) { b.classList.remove('sure'); b.textContent = b._o; return fn(); }
+  b._o = b.textContent; b.classList.add('sure'); b.textContent = label;
+  setTimeout(() => { if (b.classList.contains('sure')) { b.classList.remove('sure'); b.textContent = b._o; } }, 3000);
+}
+
+/* ───────── Login con código ───────── */
+let loginId = null, loginTimer = null;
+function showLogin(msg) { $('vMain').classList.add('hide'); $('vLogin').classList.remove('hide'); $('lStart').classList.remove('hide'); $('lCode').classList.add('hide'); $('lErr').textContent = msg || ''; }
+async function startLogin() {
+  $('bLogin').disabled = true; $('lErr').textContent = '';
+  try {
+    const d = await api('/api/panel/login/start', { method: 'POST' });
+    loginId = d.id; $('lUri').textContent = String(d.uri || '').replace(/^https?:\/\/(www\.)?/, '') || 'twitch.tv/activate'; $('lCd').textContent = d.code;
+    $('lStart').classList.add('hide'); $('lCode').classList.remove('hide');
+    clearTimeout(loginTimer); loginTimer = setTimeout(pollLogin, (d.interval || 5) * 1000);
+  } catch (e) { $('lErr').textContent = e.message; }
+  $('bLogin').disabled = false;
+}
+async function pollLogin() {
+  if (!loginId) return;
+  try {
+    const r = await fetch('/api/panel/login/poll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: loginId }) });
+    const d = await r.json().catch(() => ({}));
+    if (d.token) { token = d.token; LS.set('silkly_panel_token', token); loginId = null; return boot(); }
+    if (!r.ok) { loginId = null; return showLogin(d.error || 'Algo falló, intenta de nuevo'); }
+  } catch (e) {}
+  loginTimer = setTimeout(pollLogin, 5000);
+}
+function logoutLocal(msg) { token = null; LS.set('silkly_panel_token', null); clearTimeout(stTimer); showLogin(msg); }
+$('bLogin').onclick = startLogin;
+$('bNew').onclick = () => { loginId = null; clearTimeout(loginTimer); startLogin(); };
+document.querySelectorAll('.cp').forEach(b => b.onclick = () => copyText($(b.dataset.cp).textContent, b));
+function copyText(t, b) {
+  const done = () => { if (!b) return toast('Copiado'); const o = b.textContent; b.textContent = '✓ Copiado'; setTimeout(() => b.textContent = o, 1200); };
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} ta.remove(); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
+}
+
+/* ───────── Menú ───────── */
+$('bCfg').onclick = (e) => { e.stopPropagation(); $('menu').classList.toggle('hide'); };
+document.addEventListener('click', e => { if (!$('menu').contains(e.target)) $('menu').classList.add('hide'); if (!e.target.closest('.dd')) $('gList').classList.add('hide'); });
+$('mOut').onclick = async () => { try { await api('/api/panel/logout', { method: 'POST' }); } catch (e) {} logoutLocal('Cerraste sesión.'); };
+$('mObs').onclick = () => { $('menu').classList.add('hide'); openObs(); };
+$('mObsOff').onclick = () => { $('menu').classList.add('hide'); LS.set('silkly_obs', null); obsClose(); renderPills(); toast('OBS desconectado'); };
+
+/* ───────── Arranque y estado ───────── */
+async function boot() {
+  if (!token) return showLogin();
+  $('vLogin').classList.add('hide'); $('vMain').classList.remove('hide');
+  renderOpts(); await refresh(true); obsConnect();
+}
+let firstFill = true;
+async function refresh(first) {
+  clearTimeout(stTimer);
+  try {
+    st = await api('/api/panel/acciones/estado');
+    if (first || firstFill) { $('tTitle').value = st.title; $('tGame').value = st.game_name; gameSel = { id: st.game_id, name: st.game_name }; updCnt(); firstFill = false; }
+    renderPills(); renderPresets(); renderPoll(); renderPred();
+  } catch (e) { if (e.message === 'login') return; if (first) { $('pills').innerHTML = '<span class="pill bad">No se pudo conectar con SilklyBot</span>'; } }
+  stTimer = setTimeout(refresh, (st?.poll || st?.prediction) ? 4000 : 12000);
+}
+const two = n => String(n).padStart(2, '0');
+const fmtDur = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
+const fmtLeft = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}:${two(s % 60)}` : `${s} s`; };
+function renderPills() {
+  if (!st) return;
+  let h = '';
+  if (obsSt.active || st.live) h += `<span class="pill live" id="pLive">EN VIVO ${fmtDur(obsSt.active ? obsSt.durMs : Date.now() - new Date(st.started_at))}</span>`;
+  else h += '<span class="pill">Fuera de línea</span>';
+  if (st.live && st.viewers != null) h += `<span class="pill">${st.viewers} viewer${st.viewers === 1 ? '' : 's'}</span>`;
+  if (obs && obsSt.ready) {
+    if (obsSt.active) {
+      const kb = obsSt.kbps;
+      h += `<span class="pill ${kb == null ? '' : kb < 1500 ? 'bad' : kb < 3000 ? 'warn' : 'ok'}">${kb == null ? '… kbps' : kb.toLocaleString('es') + ' kbps'}</span>`;
+      const pct = obsSt.total ? obsSt.skipped / obsSt.total * 100 : 0;
+      h += `<span class="pill ${pct >= 1 ? 'bad' : obsSt.skipped > 0 ? 'warn' : 'ok'}">${obsSt.skipped.toLocaleString('es')} frames perdidos${obsSt.skipped ? ` (${pct.toFixed(1)}%)` : ''}</span>`;
+    } else h += '<span class="pill ok">OBS conectado</span>';
+  } else if (LS.get('silkly_obs')) h += `<span class="pill warn link" id="pObs">${obsSt.err ? esc(obsSt.err) : 'Conectando con OBS…'}</span>`;
+  else h += '<span class="pill link" id="pObs">+ Conectar OBS para ver bitrate</span>';
+  $('pills').innerHTML = h;
+  if ($('pObs')) $('pObs').onclick = openObs;
+}
+setInterval(() => { const p = $('pLive'); if (p && st) p.textContent = 'EN VIVO ' + fmtDur(obsSt.active ? obsSt.durMs + (Date.now() - obsSt.at) : Date.now() - new Date(st.started_at)); tickPoll(); }, 1000);
+
+/* ───────── Clip y marcador ───────── */
+let clipUrl = '';
+$('bClip').onclick = () => run($('bClip'), async () => {
+  const d = await post('/api/panel/acciones/clip');
+  clipUrl = d.url || ''; $('clipUrl').textContent = clipUrl; $('clipUrl').href = clipUrl; $('clipRes').classList.toggle('hide', !clipUrl);
+  toast('✂️ Clip creado');
+});
+$('clipCopy').onclick = () => copyText(clipUrl, $('clipCopy'));
+$('clipChat').onclick = () => run($('clipChat'), async () => { await post('/api/panel/chat/send', { text: '✂️ Clip: ' + clipUrl }); toast('Link mandado al chat'); });
+$('bMark').onclick = () => run($('bMark'), async () => {
+  const d = await post('/api/panel/acciones/marcador', {});
+  toast('🔖 Marcador puesto' + (d.at != null ? ` en ${fmtDur(d.at * 1000)}` : ''));
+});
+
+/* ───────── Título y categoría ───────── */
+let gameSel = { id: '', name: '' }, gTimer = null;
+function updCnt() { const n = $('tTitle').value.length; $('tCnt').textContent = `${n}/140`; $('tCnt').classList.toggle('over', n >= 140); }
+$('tTitle').addEventListener('input', updCnt);
+$('tTitle').addEventListener('keydown', e => { if (e.key === 'Enter') $('tSave').click(); });
+$('tGame').addEventListener('input', () => {
+  clearTimeout(gTimer);
+  const q = $('tGame').value.trim(); if (!q) return $('gList').classList.add('hide');
+  gTimer = setTimeout(async () => {
+    try {
+      const l = await api('/api/panel/acciones/categorias?q=' + encodeURIComponent(q));
+      $('gList').innerHTML = l.length ? l.map(g => `<button data-id="${esc(g.id)}" data-n="${esc(g.name)}"><img src="${esc(g.art)}" alt="" onerror="this.style.visibility='hidden'">${esc(g.name)}</button>`).join('') : '<div class="note" style="padding:6px">No encontré esa categoría</div>';
+      $('gList').classList.remove('hide');
+      $('gList').querySelectorAll('button').forEach(b => b.onclick = () => { gameSel = { id: b.dataset.id, name: b.dataset.n }; $('tGame').value = b.dataset.n; $('gList').classList.add('hide'); });
+    } catch (e) {}
+  }, 300);
+});
+$('tSave').onclick = () => run($('tSave'), async () => {
+  const body = { title: $('tTitle').value };
+  if ($('tGame').value.trim() !== (st?.game_name || '')) {
+    if ($('tGame').value.trim() !== gameSel.name) throw new Error('Elige la categoría de la lista');
+    body.game_id = gameSel.id;
+  }
+  await post('/api/panel/acciones/canal', body);
+  st.title = body.title; if (body.game_id != null) { st.game_id = gameSel.id; st.game_name = gameSel.name; }
+  toast('✅ Título y categoría guardados');
+});
+// Atajos por juego: un clic pone el título y la categoría guardados
+let editPre = false;
+function renderPresets() {
+  const l = st?.presets || [];
+  $('presets').innerHTML = l.map((p, i) => `<button class="chip" data-i="${i}" title="${esc(p.game_name || '')} — ${esc(p.title)}">${esc(p.name)}${editPre ? '<span class="x">✕</span>' : ''}</button>`).join('')
+    + (editPre ? '<button class="chip add" id="preOk">Listo</button>' : `<button class="chip add" id="preAdd" title="Guarda el título y la categoría de arriba como atajo">+ Guardar actual</button>${l.length ? '<button class="chip add" id="preEd" title="Quitar atajos">✎</button>' : ''}`);
+  $('presets').querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i, p = st.presets[i];
+    if (editPre) { st.presets.splice(i, 1); savePresets(); return renderPresets(); }
+    if (p.title) $('tTitle').value = p.title;
+    if (p.game_id) { $('tGame').value = p.game_name; gameSel = { id: p.game_id, name: p.game_name }; }
+    updCnt(); $('tSave').click();
+  });
+  if ($('preAdd')) $('preAdd').onclick = () => {
+    const name = ($('tGame').value.trim() === gameSel.name && gameSel.name) || st.game_name || 'Atajo';
+    const p = { name: name.slice(0, 30), title: $('tTitle').value.trim(), game_id: $('tGame').value.trim() === gameSel.name ? gameSel.id : st.game_id, game_name: $('tGame').value.trim() === gameSel.name ? gameSel.name : st.game_name };
+    st.presets = [p, ...st.presets.filter(x => x.name !== p.name)].slice(0, 12); savePresets(); renderPresets(); toast(`Atajo "${p.name}" guardado`);
+  };
+  if ($('preEd')) $('preEd').onclick = () => { editPre = true; renderPresets(); };
+  if ($('preOk')) $('preOk').onclick = () => { editPre = false; renderPresets(); };
+}
+function savePresets() { post('/api/panel/acciones/presets', { list: st.presets }).catch(e => e.message !== 'login' && toast(e.message, true)); }
+
+/* ───────── Shoutout y raid ───────── */
+const uName = () => $('uName').value.trim().replace(/^@/, '');
+$('bSo').onclick = () => { if (!uName()) return toast('Escribe el usuario', true); run($('bSo'), async () => { const d = await post('/api/panel/acciones/shoutout', { login: uName() }); toast(`📣 Shoutout a ${d.display}`); }); };
+$('uName').addEventListener('keydown', e => { if (e.key === 'Enter') $('bSo').click(); });
+$('bRaid').onclick = () => {
+  if (!uName()) return toast('Escribe el canal', true);
+  confirm2($('bRaid'), '¿Raid? Toca otra vez', () => run($('bRaid'), async () => {
+    const d = await post('/api/panel/acciones/raid', { login: uName() });
+    $('raidTxt').textContent = `🚀 Raid a ${d.display} en camino (sale en unos 90 s)`; $('raidRes').classList.remove('hide');
+  }));
+};
+$('raidCancel').onclick = () => run($('raidCancel'), async () => { await post('/api/panel/acciones/raid', { cancel: true }); $('raidRes').classList.add('hide'); toast('Raid cancelado'); });
+
+/* ───────── Encuesta ───────── */
+let opts = ['', ''];
+function renderOpts() {
+  $('pOpts').innerHTML = opts.map((o, i) => `<div class="row"><input class="in" data-o="${i}" maxlength="25" placeholder="Opción ${i + 1}" value="${esc(o)}">${opts.length > 2 ? `<button class="x" data-rm="${i}" title="Quitar">✕</button>` : ''}</div>`).join('');
+  $('pOpts').querySelectorAll('input').forEach(inp => inp.oninput = () => { opts[+inp.dataset.o] = inp.value; });
+  $('pOpts').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { opts.splice(+b.dataset.rm, 1); renderOpts(); });
+  $('pAdd').classList.toggle('hide', opts.length >= 5);
+}
+$('pAdd').onclick = () => { if (opts.length < 5) { opts.push(''); renderOpts(); $('pOpts').querySelector(`[data-o="${opts.length - 1}"]`).focus(); } };
+$('pGo').onclick = () => run($('pGo'), async () => {
+  await post('/api/panel/acciones/encuesta', { title: $('pTitle').value, choices: opts, duration: +$('pDur').value });
+  toast('📊 Encuesta iniciada'); $('pTitle').value = ''; opts = ['', '']; renderOpts(); refresh();
+});
+function renderPoll() {
+  const p = st?.poll;
+  $('pollNo').classList.toggle('hide', st.polls_ok !== false || !!p);
+  $('pollForm').classList.toggle('hide', !!p || st.polls_ok === false);
+  $('pollLive').classList.toggle('hide', !p);
+  if (!p) { $('pollLeft').textContent = ''; return; }
+  const total = p.choices.reduce((a, c) => a + c.votes, 0) || 0;
+  $('pollLive').innerHTML = `<div class="q">${esc(p.title)}</div>` + p.choices.map(c => { const pc = total ? Math.round(c.votes / total * 100) : 0; return `<div class="bar"><i style="width:${pc}%"></i><span><b>${esc(c.title)}</b><span>${pc}% (${c.votes})</span></span></div>`; }).join('')
+    + `<div class="g2" style="margin-top:8px"><button class="bt" id="pEnd">Terminar ahora</button><button class="bt red" id="pCancel">Cancelar</button></div>`;
+  $('pEnd').onclick = () => run($('pEnd'), async () => { await post('/api/panel/acciones/encuesta', { end: 'end', id: p.id }); toast('Encuesta terminada'); refresh(); });
+  $('pCancel').onclick = () => confirm2($('pCancel'), '¿Seguro?', () => run(null, async () => { await post('/api/panel/acciones/encuesta', { end: 'cancel', id: p.id }); toast('Encuesta cancelada'); refresh(); }));
+  tickPoll();
+}
+function tickPoll() {
+  if (st?.poll) $('pollLeft').textContent = 'quedan ' + fmtLeft(new Date(st.poll.ends) - Date.now());
+  const d = st?.prediction;
+  if (d) $('predLeft').textContent = d.status === 'ACTIVE' ? 'apuestas abiertas · ' + fmtLeft(new Date(d.locks) - Date.now()) : 'apuestas cerradas';
+}
+
+/* ───────── Predicción ───────── */
+$('dGo').onclick = () => run($('dGo'), async () => {
+  await post('/api/panel/acciones/prediccion', { title: $('dTitle').value, outcomes: [$('dA').value || 'Sí', $('dB').value || 'No'], window: +$('dWin').value });
+  toast('🔮 Predicción iniciada'); $('dTitle').value = ''; $('dA').value = ''; $('dB').value = ''; refresh();
+});
+function renderPred() {
+  const d = st?.prediction;
+  $('predNo').classList.toggle('hide', st.predictions_ok !== false || !!d);
+  $('predForm').classList.toggle('hide', !!d || st.predictions_ok === false);
+  $('predLive').classList.toggle('hide', !d);
+  if (!d) { $('predLeft').textContent = ''; return; }
+  const total = d.outcomes.reduce((a, o) => a + o.points, 0);
+  $('predLive').innerHTML = `<div class="q">${esc(d.title)}</div>` + d.outcomes.map((o, i) => { const pc = total ? Math.round(o.points / total * 100) : 0;
+    return `<div class="bar ${o.color === 'PINK' || i === 1 ? 'pink' : 'blue'}"><i style="width:${pc}%"></i><span><b>${esc(o.title)}</b><span>${o.points.toLocaleString('es')} pts · ${o.users} persona${o.users === 1 ? '' : 's'}</span></span></div>`; }).join('')
+    + (d.status === 'LOCKED'
+      ? `<div class="note" style="margin-top:8px">¿Quién ganó?</div><div class="g2" style="margin-top:4px">${d.outcomes.map(o => `<button class="bt pr" data-win="${esc(o.id)}">🏆 ${esc(o.title)}</button>`).join('')}</div><button class="bt red" id="dCancel" style="width:100%;margin-top:6px">Cancelar y devolver puntos</button>`
+      : `<div class="g2" style="margin-top:8px"><button class="bt" id="dLock">Cerrar apuestas</button><button class="bt red" id="dCancel">Cancelar</button></div>`);
+  $('predLive').querySelectorAll('[data-win]').forEach(b => b.onclick = () => confirm2(b, '¿Seguro?', () => run(null, async () => { await post('/api/panel/acciones/prediccion', { action: 'resolve', id: d.id, winner: b.dataset.win }); toast('🏆 Predicción resuelta'); refresh(); })));
+  if ($('dLock')) $('dLock').onclick = () => run($('dLock'), async () => { await post('/api/panel/acciones/prediccion', { action: 'lock', id: d.id }); toast('Apuestas cerradas'); refresh(); });
+  $('dCancel').onclick = () => confirm2($('dCancel'), '¿Seguro? Se devuelven los puntos', () => run(null, async () => { await post('/api/panel/acciones/prediccion', { action: 'cancel', id: d.id }); toast('Predicción cancelada'); refresh(); }));
+  tickPoll();
+}
+
+/* ───────── OBS (obs-websocket 5): bitrate y frames perdidos, directo desde tu PC ───────── */
+let obs = null, obsTimer = null, obsRetry = null, obsSt = { ready: false, active: false, kbps: null, skipped: 0, total: 0, durMs: 0, at: 0, err: '' }, obsLast = null, obsReq = 0;
+async function sha256b64(str) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)); return btoa(String.fromCharCode(...new Uint8Array(h))); }
+function obsClose() { clearInterval(obsTimer); clearTimeout(obsRetry); if (obs) { obs.onclose = null; try { obs.close(); } catch (e) {} } obs = null; obsSt = { ready: false, active: false, kbps: null, skipped: 0, total: 0, durMs: 0, at: 0, err: '' }; $('dot').classList.remove('on'); $('mObs').classList.remove('hide'); $('mObsOff').classList.add('hide'); }
+function obsConnect(onDone) {
+  const cfg = (() => { try { return JSON.parse(LS.get('silkly_obs') || 'null'); } catch (e) { return null; } })();
+  if (!cfg) return;
+  obsClose();
+  const host = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('obs')) || `127.0.0.1:${cfg.port || 4455}`;
+  let ws; try { ws = new WebSocket('ws://' + host); } catch (e) { obsSt.err = 'No se pudo conectar con OBS'; renderPills(); return onDone && onDone(obsSt.err); }
+  obs = ws;
+  ws.onmessage = async (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.op === 0) {
+      const id = { op: 1, d: { rpcVersion: 1, eventSubscriptions: 0 } };
+      if (m.d.authentication) { const secret = await sha256b64((cfg.pass || '') + m.d.authentication.salt); id.d.authentication = await sha256b64(secret + m.d.authentication.challenge); }
+      ws.send(JSON.stringify(id));
+    } else if (m.op === 2) {
+      obsSt.ready = true; obsSt.err = ''; $('dot').classList.add('on'); $('mObs').classList.add('hide'); $('mObsOff').classList.remove('hide');
+      renderPills(); onDone && onDone(null); onDone = null;
+      obsPoll(); obsTimer = setInterval(obsPoll, 2000);
+    } else if (m.op === 7 && m.d.requestType === 'GetStreamStatus' && m.d.requestStatus?.result) {
+      const r = m.d.responseData, now = Date.now();
+      obsSt.active = !!r.outputActive; obsSt.durMs = r.outputDuration || 0; obsSt.at = now;
+      obsSt.skipped = r.outputSkippedFrames || 0; obsSt.total = r.outputTotalFrames || 0;
+      if (obsSt.active && obsLast && r.outputBytes >= obsLast.bytes && now > obsLast.t) obsSt.kbps = Math.round((r.outputBytes - obsLast.bytes) * 8 / (now - obsLast.t));
+      else if (!obsSt.active) obsSt.kbps = null;
+      obsLast = { bytes: r.outputBytes || 0, t: now };
+      renderPills();
+    }
+  };
+  ws.onclose = (ev) => {
+    const wasReady = obsSt.ready; clearInterval(obsTimer); obsSt.ready = false; obsSt.active = false; $('dot').classList.remove('on');
+    obsSt.err = ev.code === 4009 ? 'Contraseña de OBS incorrecta' : 'OBS no responde (¿WebSocket activado?)';
+    renderPills(); if (onDone) { onDone(obsSt.err); onDone = null; }
+    if (ev.code !== 4009 && LS.get('silkly_obs')) obsRetry = setTimeout(() => obsConnect(), wasReady ? 3000 : 15000);
+  };
+}
+function obsPoll() { if (obs && obs.readyState === 1) obs.send(JSON.stringify({ op: 6, d: { requestType: 'GetStreamStatus', requestId: 'ss' + (++obsReq) } })); }
+function openObs() {
+  const cfg = (() => { try { return JSON.parse(LS.get('silkly_obs') || 'null'); } catch (e) { return null; } })() || {};
+  $('oPort').value = cfg.port || 4455; $('oPass').value = cfg.pass || ''; $('oErr').textContent = ''; $('obsModal').classList.remove('hide'); $('oPass').focus();
+}
+$('oCancel').onclick = () => $('obsModal').classList.add('hide');
+$('oGo').onclick = () => {
+  const port = parseInt($('oPort').value, 10);
+  if (!(port > 0 && port < 65536)) return $('oErr').textContent = 'Puerto inválido';
+  LS.set('silkly_obs', JSON.stringify({ port, pass: $('oPass').value }));
+  $('oGo').disabled = true; $('oErr').textContent = '';
+  obsConnect(err => { $('oGo').disabled = false; if (err) $('oErr').textContent = err; else { $('obsModal').classList.add('hide'); toast('✅ Conectado con OBS'); } });
+};
+$('oPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('oGo').click(); });
+
+boot();
+</script>
+</body>
+</html>

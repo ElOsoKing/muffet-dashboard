@@ -2218,6 +2218,7 @@ function ahDetail(e, d) {
 }
 async function loadActDock() {
   const cd = document.getElementById('chatDockUrl'); if (cd) cd.value = location.origin + '/panel/chat';
+  const ad = document.getElementById('accDockUrl'); if (ad) ad.value = location.origin + '/panel/acciones';
   const el = document.getElementById('actDockUrl'); if (!el) return;
   try { const d = await (await fetch('/api/actividad-link')).json(); if (d.url) el.value = d.url; } catch (e) {}
 }
@@ -6244,6 +6245,12 @@ function renderMain() {
           <div style="font-size:12px;color:var(--text-dim);margin:6px 0 10px;line-height:1.55;">Tu chat dentro de OBS: escribe con tu cuenta, borra, da timeout o banea con un clic, ve los subs, raids, follows, propinas y notas de voz mezclados en el chat, resalta a quien escribe por primera vez y abre la tarjeta de cada viewer con sus puntos.</div>
           <div style="display:flex;gap:8px;"><input class="form-input" id="chatDockUrl" readonly value="" style="flex:1;font-size:12px;font-family:var(--mono,monospace);color:var(--purple-light);"><button class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('chatDockUrl').value);showToast('Link copiado ✓')">📋 Copiar</button></div>
           <div style="font-size:11px;color:var(--text-dim);margin-top:8px;line-height:1.6;">En OBS: <b>Docks → Custom Browser Docks…</b> → nombre <i>Chat</i>, pega el link → <b>Apply</b>. La primera vez te pide entrar con Twitch con un código. Este link no tiene clave: se puede compartir con otros streamers.</div>
+        </div>
+        <div id="accDockBox" style="border:1px solid rgba(var(--purple-rgb),0.35);background:rgba(var(--purple-rgb),0.07);border-radius:12px;padding:14px;margin-bottom:16px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><b style="font-size:14px;">⚡ Panel de acciones rápidas para OBS</b><span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(64,208,144,0.15);color:#40d090;">NUEVO</span></div>
+          <div style="font-size:12px;color:var(--text-dim);margin:6px 0 10px;line-height:1.55;">Clip y marcador con un clic, cambia título y categoría (con atajos por juego), shoutout, raid, encuestas y predicciones, y mira tu bitrate y frames perdidos sin salir de OBS.</div>
+          <div style="display:flex;gap:8px;"><input class="form-input" id="accDockUrl" readonly value="" style="flex:1;font-size:12px;font-family:var(--mono,monospace);color:var(--purple-light);"><button class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('accDockUrl').value);showToast('Link copiado ✓')">📋 Copiar</button></div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:8px;line-height:1.6;">En OBS: <b>Docks → Custom Browser Docks…</b> → nombre <i>Acciones</i>, pega el link → <b>Apply</b>. Si ya entraste al panel de chat, no te pide el código otra vez.</div>
         </div>
         <div id="ahList"><div style="color:var(--text-dim);font-size:13px;">Cargando…</div></div></div>
     </div>
