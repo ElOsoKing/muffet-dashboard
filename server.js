@@ -2250,7 +2250,7 @@ const DOCK_CLIENT_ID = process.env.TWITCH_DOCK_CLIENT_ID || TWITCH_CLIENT_ID;
 const DOCK_PUBLIC = !!process.env.TWITCH_DOCK_CLIENT_ID;
 const TW_ID = process.env.TWITCH_ID_BASE || 'https://id.twitch.tv';
 const TW_API = process.env.TWITCH_API_BASE || 'https://api.twitch.tv';
-const DOCK_SCOPES = 'user:write:chat moderator:manage:chat_messages moderator:manage:banned_users moderator:read:followers moderator:manage:shoutouts clips:edit channel:manage:broadcast channel:manage:raids channel:manage:polls channel:manage:predictions';
+const DOCK_SCOPES = 'user:write:chat moderator:manage:chat_messages moderator:manage:banned_users moderator:read:followers moderator:manage:shoutouts clips:edit channel:manage:broadcast channel:manage:raids channel:manage:polls channel:manage:predictions user:read:emotes';
 const DOCK_BOTS = ['muffetbot_', 'silklybot', 'silklybot_', 'nightbot', 'streamelements', 'moobot', 'fossabot', 'streamlabs', 'sery_bot', 'wizebot', 'soundalerts', 'kofistreambot'];
 const dockPending = new Map();   // id → { device_code, exp, interval, last }
 const dockStartHits = new Map(); // ip → [timestamps]
@@ -2509,6 +2509,60 @@ app.post('/api/panel/shortcuts', panelAuth, async (req, res) => {
     const st = await sbSelect('streamers', { twitch_id: req.dock.twitch_id }, 'feature_flags');
     await sbUpdate('streamers', { feature_flags: { ...(st?.feature_flags || {}), dock_shortcuts: list } }, { twitch_id: req.dock.twitch_id });
     res.json({ success: true, list });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Emotes para el selector y para dibujarlos en el chat: los de Twitch que puede usar el streamer
+// (su canal, globales y los de canales donde es sub; esto último necesita el permiso user:read:emotes)
+// y los de 7TV, BTTV y FFZ del canal + globales. Caché de 10 min por canal.
+const EMO_7TV = process.env.EMOTES_7TV_BASE || 'https://7tv.io';
+const EMO_BTTV = process.env.EMOTES_BTTV_BASE || 'https://api.betterttv.net';
+const EMO_FFZ = process.env.EMOTES_FFZ_BASE || 'https://api.frankerfacez.com';
+const dockEmoteCache = new Map();
+const twEmoteUrl = (e) => `https://static-cdn.jtvnw.net/emoticons/v2/${e.id}/${(e.format || []).includes('animated') ? 'animated' : 'static'}/dark/1.0`;
+async function getJson(url) {
+  try { const r = await fetch(url, { signal: AbortSignal.timeout(8000) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+}
+async function thirdPartyEmotes(twitchId) {
+  const out = [], add = (src, name, url) => { if (name && url && !out.some(x => x.name === name)) out.push({ src, name: String(name).slice(0, 60), url }); };
+  const [s7, s7g, bt, btg, ff, ffg] = await Promise.all([
+    getJson(`${EMO_7TV}/v3/users/twitch/${twitchId}`), getJson(`${EMO_7TV}/v3/emote-sets/global`),
+    getJson(`${EMO_BTTV}/3/cached/users/twitch/${twitchId}`), getJson(`${EMO_BTTV}/3/cached/emotes/global`),
+    getJson(`${EMO_FFZ}/v1/room/id/${twitchId}`), getJson(`${EMO_FFZ}/v1/set/global`),
+  ]);
+  const s7add = (list, g) => (list || []).forEach(e => { const host = e?.data?.host?.url; if (host) add('7tv' + g, e.name, `https:${host}/1x.webp`); });
+  s7add(s7?.emote_set?.emotes, ''); s7add(s7g?.emotes, 'g');
+  [...(bt?.channelEmotes || []), ...(bt?.sharedEmotes || [])].forEach(e => add('bttv', e.code, `https://cdn.betterttv.net/emote/${e.id}/1x`));
+  (Array.isArray(btg) ? btg : []).forEach(e => add('bttvg', e.code, `https://cdn.betterttv.net/emote/${e.id}/1x`));
+  const ffAdd = (sets, g) => Object.values(sets || {}).forEach(set => (set.emoticons || []).forEach(e => { const u = e.urls?.['1']; if (u) add('ffz' + g, e.name, u.startsWith('//') ? 'https:' + u : u); }));
+  ffAdd(ff?.sets, '');
+  if (ffg) ffAdd(Object.fromEntries(Object.entries(ffg.sets || {}).filter(([k]) => (ffg.default_sets || []).map(String).includes(String(k)))), 'g');
+  return out;
+}
+app.get('/api/panel/emotes', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id, hasScope = String(req.dock.scopes || '').split(' ').includes('user:read:emotes');
+    const key = me + (hasScope ? ':u' : ':c'), c = dockEmoteCache.get(key);
+    if (c && Date.now() - c.at < 600e3 && !req.query.fresh) return res.json(c.data);
+    const twitch = [];
+    const push = (e, group) => { if (e?.id && e?.name && !twitch.some(x => x.name === e.name)) twitch.push({ name: e.name, url: twEmoteUrl(e), group }); };
+    if (hasScope) {
+      let after = '', pages = 0;
+      do {
+        const x = await dockHelix(req, 'GET', `chat/emotes/user?user_id=${me}${after ? '&after=' + encodeURIComponent(after) : ''}`);
+        if (x.status >= 300) break;
+        (x.data?.data || []).forEach(e => push(e, e.owner_id === me ? 'canal' : /^(globals|smilies|hypetrain|limitedtime|rewards|twofactor|prime|turbo)$/.test(e.emote_type) || e.owner_id === '0' ? 'twitch' : 'subs'));
+        after = x.data?.pagination?.cursor || '';
+      } while (after && ++pages < 15);
+    }
+    if (!twitch.length) {
+      const [ch, gl] = await Promise.all([dockHelix(req, 'GET', `chat/emotes?broadcaster_id=${me}`), dockHelix(req, 'GET', 'chat/emotes/global')]);
+      (ch.data?.data || []).forEach(e => push(e, 'canal')); (gl.data?.data || []).forEach(e => push(e, 'twitch'));
+    }
+    const data = { twitch, third: await thirdPartyEmotes(me), need_relogin: !hasScope };
+    dockEmoteCache.set(key, { at: Date.now(), data });
+    res.set('Cache-Control', 'no-store');
+    res.json(data);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

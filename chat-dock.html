@@ -109,6 +109,21 @@ button{font-family:inherit;cursor:pointer}
 @keyframes sp{to{transform:rotate(360deg)}}
 .lk{background:none;border:0;color:#a78bfa;font-size:12px;text-decoration:underline}
 .err{color:#ff8fa3;font-size:12px;margin-top:8px;min-height:16px}
+.emo-b{background:#221f2d!important;border:1px solid #2f2a3e!important;color:#fff;padding:0 9px!important;font-size:16px!important}
+.emo-b.on{border-color:#8b5cf6!important}
+#emo{position:absolute;left:8px;right:8px;z-index:14;background:#1e1b29;border:1px solid #3a3450;border-radius:11px;box-shadow:0 10px 30px rgba(0,0,0,.55);display:flex;flex-direction:column;max-height:min(360px,calc(100% - 140px))}
+#emo .es{padding:8px;border-bottom:1px solid #2a2635}
+#emo .es input{width:100%;background:#100e16;border:1px solid #3a3450;color:#fff;border-radius:7px;padding:6px 8px;font:12px 'Inter'}
+#emo .es input:focus{outline:0;border-color:#8b5cf6}
+#emo .eb{overflow-y:auto;padding:4px 8px 8px}
+#emo h5{font-size:10px;font-weight:700;color:#8b869c;margin:8px 0 4px;text-transform:uppercase;letter-spacing:.4px}
+#emo .eg{display:flex;flex-wrap:wrap;gap:2px}
+#emo .eg button{background:none;border:0;border-radius:6px;width:34px;height:34px;display:grid;place-items:center;padding:0}
+#emo .eg button:hover{background:#2c2840}
+#emo .eg img{max-width:28px;max-height:28px}
+#emo .note{font-size:11px;color:#d9c98a;background:#2f2a16;border-radius:7px;padding:6px 8px;margin:8px 0 2px;line-height:1.45}
+#emo .note button{background:none;border:0;color:#a78bfa;text-decoration:underline;font-size:11px;padding:0}
+#emo .none{color:#7d7890;font-size:12px;padding:14px 4px;text-align:center}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#2a2440;border:1px solid #4a3d70;border-radius:8px;padding:6px 12px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90%;text-align:center}
 .toast.on{opacity:1}
 .toast.bad{background:#4a1f2a;border-color:#7a2f42}
@@ -159,8 +174,9 @@ button{font-family:inherit;cursor:pointer}
 <button id="more" class="hide">▼ Mensajes nuevos</button>
 <div class="ft hide" id="vFoot">
   <div class="sc" id="sc"></div>
-  <div class="in"><input id="txt" maxlength="500" autocomplete="off" placeholder="Escribe en el chat…"><button id="bSend">➤</button></div>
+  <div class="in"><input id="txt" maxlength="500" autocomplete="off" placeholder="Escribe en el chat…"><button id="bEmo" class="emo-b" title="Emotes">😀</button><button id="bSend">➤</button></div>
 </div>
+<div id="emo" class="hide"><div class="es"><input id="emoQ" placeholder="Buscar emote…" autocomplete="off"></div><div class="eb" id="emoB"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -236,6 +252,7 @@ async function boot() {
   $('txt').placeholder = `Escribe como ${me.display || me.login}…`;
   applyPrefs(); renderShortcuts();
   api('/api/panel/badges').then(b => { badges = b || {}; }).catch(() => {});
+  loadEmotes();
   connect(); pollEvents(); setInterval(pollEvents, 10000);
 }
 
@@ -340,12 +357,17 @@ function bodyHtml(text, emotes) {
   let out = '', i = 0;
   for (const [a, z, id] of rep) {
     if (a < i) continue;
-    out += esc(chars.slice(i, a).join(''));
+    out += thirdify(chars.slice(i, a).join(''));
     const name = chars.slice(a, z + 1).join('');
     out += `<img class="em" src="https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/1.0" alt="${esc(name)}" title="${esc(name)}" onerror="this.replaceWith(this.alt)">`;
     i = z + 1;
   }
-  return out + esc(chars.slice(i).join(''));
+  return out + thirdify(chars.slice(i).join(''));
+}
+// Emotes de 7TV, BTTV y FFZ: Twitch no los marca, así que se buscan palabra por palabra
+function thirdify(t) {
+  if (!thirdMap.size) return esc(t);
+  return t.split(/(\s+)/).map(w => { const u = thirdMap.get(w); return u ? `<img class="em" src="${esc(u)}" alt="${esc(w)}" title="${esc(w)}" onerror="this.replaceWith(this.alt)">` : esc(w); }).join('');
 }
 function remember(m, text) {
   const login = (m.tags.login || m.prefix.split('!')[0] || '').toLowerCase();
@@ -515,6 +537,59 @@ async function openCard(login) {
     $('cVoz').textContent = v.voice_notes || 0;
   } catch (e) { if (card) ['cPts', 'cFol', 'cVoz'].forEach(i => $(i).textContent = '—'); }
 }
+
+/* ───────── Emotes ───────── */
+let emoData = { twitch: [], third: [], need_relogin: false };
+const thirdMap = new Map();
+async function loadEmotes() {
+  try {
+    emoData = await api('/api/panel/emotes');
+    thirdMap.clear(); (emoData.third || []).forEach(e => { if (!thirdMap.has(e.name)) thirdMap.set(e.name, e.url); });
+    if (!$('emo').classList.contains('hide')) renderEmotes();
+  } catch (e) {}
+}
+const GROUPS = [['canal', 'Tu canal'], ['subs', 'De tus subs'], ['twitch', 'Twitch'], ['7tv', '7TV del canal'], ['bttv', 'BTTV del canal'], ['ffz', 'FFZ del canal'], ['7tvg', '7TV globales'], ['bttvg', 'BTTV globales'], ['ffzg', 'FFZ globales']];
+const recents = () => { try { return JSON.parse(LS.get('silkly_panel_recent') || '[]'); } catch (e) { return []; } };
+function renderEmotes() {
+  const q = $('emoQ').value.trim().toLowerCase();
+  const all = [...(emoData.twitch || []).map(e => ({ ...e, g: e.group })), ...(emoData.third || []).map(e => ({ ...e, g: e.src }))];
+  const btn = e => `<button data-n="${esc(e.name)}" data-u="${esc(e.url)}" title="${esc(e.name)}"><img loading="lazy" src="${esc(e.url)}" alt="${esc(e.name)}" onerror="emoGone(this)"></button>`;
+  let html = '';
+  if (emoData.need_relogin && !q) html += `<div class="note">Para ver también los emotes de los canales donde eres sub, vuelve a entrar al panel una vez. <button id="emoRe">Volver a entrar</button></div>`;
+  if (q) {
+    const hits = all.filter(e => e.name.toLowerCase().includes(q)).sort((a, b) => a.name.toLowerCase().indexOf(q) - b.name.toLowerCase().indexOf(q)).slice(0, 150);
+    html += hits.length ? `<div class="eg">${hits.map(btn).join('')}</div>` : '<div class="none">No hay emotes con ese nombre</div>';
+  } else {
+    const rec = recents(); if (rec.length) html += `<h5>Recientes</h5><div class="eg">${rec.map(btn).join('')}</div>`;
+    for (const [g, label] of GROUPS) { const l = all.filter(e => e.g === g); if (l.length) html += `<h5>${label}</h5><div class="eg">${l.map(btn).join('')}</div>`; }
+    if (!all.length) html += '<div class="none">Cargando emotes…</div>';
+  }
+  $('emoB').innerHTML = html;
+  const re = $('emoRe'); if (re) re.onclick = async () => { try { await api('/api/panel/logout', { method: 'POST' }); } catch (e) {} logoutLocal('Entra otra vez con Twitch para ver todos tus emotes.'); };
+}
+// Si un emote no carga se quita, y si su grupo queda vacío se quita el título también
+function emoGone(img) { const g = img.closest('.eg'); img.parentNode.remove(); if (g && !g.children.length) { if (g.previousElementSibling?.tagName === 'H5') g.previousElementSibling.remove(); g.remove(); } }
+function placeEmo() { $('emo').style.bottom = ($('vFoot').offsetHeight + 6) + 'px'; }
+$('bEmo').onclick = (e) => {
+  e.stopPropagation();
+  const open = $('emo').classList.toggle('hide') === false;
+  $('bEmo').classList.toggle('on', open);
+  if (open) { placeEmo(); $('emoQ').value = ''; renderEmotes(); $('emoQ').focus(); }
+};
+$('emoQ').addEventListener('input', renderEmotes);
+$('emoQ').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('emoB').querySelector('button[data-n]'); if (b) b.click(); } });
+$('emoB').addEventListener('click', e => {
+  const b = e.target.closest('button[data-n]'); if (!b) return;
+  const name = b.dataset.n, inp = $('txt'), v = inp.value;
+  const at = inp.selectionStart ?? v.length, end = inp.selectionEnd ?? at;
+  const before = v.slice(0, at), after = v.slice(end);
+  const ins = (before && !/\s$/.test(before) ? ' ' : '') + name + ' ';
+  inp.value = (before + ins + after).slice(0, 500);
+  const pos = Math.min(500, before.length + ins.length); inp.focus(); inp.setSelectionRange(pos, pos);
+  const list3 = recents().filter(x => x.n !== name && x.name !== name); list3.unshift({ name, url: b.dataset.u }); LS.set('silkly_panel_recent', JSON.stringify(list3.slice(0, 24)));
+});
+document.addEventListener('click', e => { if (!$('emo').classList.contains('hide') && !$('emo').contains(e.target) && e.target !== $('bEmo')) { $('emo').classList.add('hide'); $('bEmo').classList.remove('on'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('emo').classList.add('hide'); $('bEmo').classList.remove('on'); } });
 
 /* ───────── Atajos ───────── */
 let editSc = false;
