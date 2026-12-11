@@ -397,20 +397,20 @@ function thirdify(t) {
   if (!thirdMap.size) return esc(t);
   return t.split(/(\s+)/).map(w => { const u = thirdMap.get(w); return u ? `<img class="em" src="${esc(u)}" alt="${esc(w)}" title="${esc(w)}" onerror="this.replaceWith(this.alt)">` : esc(w); }).join('');
 }
-function remember(m, text) {
+function remember(m, text, emotes) {
   const login = (m.tags.login || m.prefix.split('!')[0] || '').toLowerCase();
   const u = users[login] || (users[login] = { msgs: [] });
   u.id = m.tags['user-id'] || u.id; u.name = m.tags['display-name'] || login; u.color = readable(m.tags.color, login);
   if (m.tags.badges != null) { u.badges = m.tags.badges; u.months = (String(m.tags['badge-info'] || '').match(/subscriber\/(\d+)/) || [])[1] || null; }
   if (m.tags['msg-param-cumulative-months'] && /^(sub|resub)$/.test(m.tags['msg-id'] || '')) u.months = m.tags['msg-param-cumulative-months'];
   u.badges = u.badges || '';
-  if (text != null) { u.msgs.push(text); if (u.msgs.length > 30) u.msgs.shift(); u.count = (u.count || 0) + 1; }
+  if (text != null) { u.msgs.push({ text, emotes: emotes || '' }); if (u.msgs.length > 30) u.msgs.shift(); u.count = (u.count || 0) + 1; }
   return { login, u };
 }
 function onMsg(m) {
   let text = m.text || '', action = false;
   if (text.startsWith('\x01ACTION ') && text.endsWith('\x01')) { text = text.slice(8, -1); action = true; }
-  const { login, u } = remember(m, text);
+  const { login, u } = remember(m, text, m.tags.emotes);
   const staff = /(^|,)(broadcaster|moderator|vip)\//.test(u.badges);
   const isMe = m.tags['user-id'] === me.id;
   if (m.tags.bits) {
@@ -530,7 +530,7 @@ async function openCard(login) {
       <div><small>Mensajes en este stream</small><b>${u.count || 0}</b></div>
       <div><small>Notas de voz</small><b id="cVoz">…</b></div>
     </div>
-    <div class="lm"><h4>Últimos mensajes</h4>${(u.msgs || []).slice(-5).reverse().map(t => `<p>${esc(t)}</p>`).join('') || '<p>No ha escrito desde que abriste el panel</p>'}</div>
+    <div class="lm"><h4>Últimos mensajes</h4>${(u.msgs || []).slice(-5).reverse().map(t => `<p>${bodyHtml(t.text, t.emotes)}</p>`).join('') || '<p>No ha escrito desde que abriste el panel</p>'}</div>
     <div class="pts hide" id="cPtsBox"><input id="cPtsIn" type="number" placeholder="Cantidad (usa - para quitar)"><button id="cPtsGo">Dar</button></div>
     <div class="ca">
       <button data-c="so">📣 Shoutout</button><button data-c="pts">🏆 Dar puntos</button>
