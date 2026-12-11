@@ -1531,6 +1531,7 @@ app.post('/webhook/twitch', (req, res) => {
     // Manejar canje de puntos para sorteo
     if (eventType === 'channel.channel_points_custom_reward_redemption.add') {
       handleRewardRedemption(event).catch(e => console.error('[redemption]', e.message));
+      recordRedeem(event?.broadcaster_user_login, event).catch(() => {});
     }
 
     // Enviar evento al bot para otros eventos
@@ -2066,6 +2067,38 @@ async function recordRecent(channel, d) {
     }).catch(() => {});
   }).catch(e => console.error('[recent]', e.message));
 }
+// Canjes de puntos del canal: se anotan en alert_recent._redeems (los últimos 30) para los paneles de OBS
+// (actividad y chat). No son alertas: no cuentan para "últimos apoyos" ni se pueden repetir.
+const REDEEM_MAX = 30;
+async function recordRedeem(channel, ev) {
+  channel = String(channel || '').toLowerCase();
+  if (!channel || !ev) return;
+  const clip = (x, n) => String(x ?? '').replace(/[\r\n<>]+/g, ' ').trim().slice(0, n);
+  const item = { id: 'r' + clip(ev.id || Date.now(), 40).replace(/[^a-zA-Z0-9-]/g, ''), ts: ev.redeemed_at || new Date().toISOString(),
+    user: clip(ev.user_name || ev.user_login || 'Alguien', 30), reward: clip(ev.reward?.title, 60), cost: parseInt(ev.reward?.cost) || 0, input: clip(ev.user_input, 200) };
+  return withServerLock('recent:' + channel, async () => {
+    let cur = recentMem.get(channel);
+    if (!cur) {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(channel)}&select=alert_recent&limit=1`, { headers: sbHeaders });
+      const rows = await r.json().catch(() => []);
+      if (!Array.isArray(rows) || !rows[0]) return;
+      cur = rows[0].alert_recent || {};
+    }
+    const old = Array.isArray(cur._redeems) ? cur._redeems : [];
+    if (old.some(x => x.id === item.id)) return; // Twitch reenvió el mismo aviso
+    cur = { ...cur, _redeems: [item, ...old].slice(0, REDEEM_MAX) };
+    recentMem.set(channel, cur);
+    _ttlCache.delete('recent:' + channel);
+    await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(channel)}`, {
+      method: 'PATCH', headers: { ...sbHeaders, 'Content-Type': 'application/json' }, body: JSON.stringify({ alert_recent: cur })
+    }).catch(() => {});
+  }).catch(e => console.error('[redeem]', e.message));
+}
+async function redeemsOf(u) {
+  if (recentMem.has(u)) return recentMem.get(u)._redeems || [];
+  const rows = await (await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${u}&select=alert_recent&limit=1`, { headers: sbHeaders })).json().catch(() => []);
+  return (Array.isArray(rows) && rows[0]?.alert_recent?._redeems) || [];
+}
 const _serverLocks = {};
 function withServerLock(k, fn) { const prev = _serverLocks[k] || Promise.resolve(); const next = prev.then(fn, fn); _serverLocks[k] = next.catch(() => {}); return next; }
 
@@ -2116,7 +2149,7 @@ app.get('/api/recent/:username', async (req, res) => {
       return (Array.isArray(rows) && rows[0]?.alert_box?.ticker) || null;
     }).catch(() => null);
     res.set('Cache-Control', 'no-store');
-    const { _history, ...pub } = data || {};
+    const { _history, _redeems, ...pub } = data || {};
     res.json(tcfg ? { ...pub, _cfg: tcfg } : pub);
   } catch (e) { res.json({}); }
 });
@@ -2177,7 +2210,8 @@ app.get('/api/actividad/:username', async (req, res) => {
     const u = String(s.twitch_username).toLowerCase();
     const thanks = new Set(s.feature_flags?.act_thanks || []);
     const hist = (await alertHistoryOf(u)).map(h => ({ id: h.id, ts: h.ts, event: h.event === 'resub' ? 'sub' : h.event, data: { ...h.data, can_replay: true } }));
-    const items = [...hist, ...(await actVoiceItems(u))].sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 40)
+    const reds = (await redeemsOf(u).catch(() => [])).map(r => ({ id: r.id, ts: r.ts, event: 'redeem', data: { user: r.user, reward: r.reward, cost: r.cost, message: r.input || null, can_replay: false } }));
+    const items = [...hist, ...(await actVoiceItems(u)), ...reds].sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 40)
       .map(i => ({ ...i, thanked: thanks.has(i.id) }));
     res.set('Cache-Control', 'no-store');
     res.json({ channel: u, items });
@@ -2523,7 +2557,8 @@ app.get('/api/panel/eventos', panelAuth, async (req, res) => {
     const notes = voice.length ? await vozRest('GET', `streamer=eq.${u}&id=in.(${voice.map(v => encodeURIComponent(v.id.slice(1))).join(',')})&select=id,audio_path,status`).catch(() => []) : [];
     for (const v of voice) { const n = (notes || []).find(x => 'v' + x.id === v.id); v.data.audio = n?.status === 'approved' ? vozPublicUrl(n.audio_path) : null; }
     res.set('Cache-Control', 'no-store');
-    res.json({ items: [...hist, ...voice].sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 30) });
+    const reds = (await redeemsOf(u).catch(() => [])).map(r => ({ id: r.id, ts: r.ts, event: 'redeem', data: { user: r.user, reward: r.reward, cost: r.cost, message: r.input || null } }));
+    res.json({ items: [...hist, ...voice, ...reds].sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 30) });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

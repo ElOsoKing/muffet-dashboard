@@ -64,7 +64,7 @@ const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const T = {
   follow: ['💜', '#3a1f3a', 'Follows'], sub: ['⭐', '#3a3216', 'Subs'], gift: ['🎁', '#163236', 'Regalos'],
-  bits: ['💎', '#1f2140', 'Bits'], tip: ['💸', '#16352a', 'Propinas'], raid: ['🚀', '#3a2216', 'Raids'], voice: ['🎙️', '#2a1f40', 'Voz'],
+  bits: ['💎', '#1f2140', 'Bits'], tip: ['💸', '#16352a', 'Propinas'], raid: ['🚀', '#3a2216', 'Raids'], voice: ['🎙️', '#2a1f40', 'Voz'], redeem: ['🎟️', '#2d2416', 'Canjes'],
 };
 const SYM = { USD: '$', EUR: '€', MXN: '$', CAD: '$', GBP: '£' };
 let items = [], filter = 'all', seen = null, fresh = new Set(), fails = 0;
@@ -80,6 +80,7 @@ function detail(i) {
     case 'tip': return `${SYM[d.currency] || ''}${d.amount ?? ''} ${d.currency || ''}`.trim();
     case 'raid': return `Raid con ${d.viewers || 0} persona${d.viewers === 1 ? '' : 's'}`;
     case 'voice': return `Nota de voz${d.seconds ? ` · ${Math.round(d.seconds)} s` : ''}`;
+    case 'redeem': return `Canjeó ${d.reward || 'una recompensa'}${d.cost ? ` · ${Number(d.cost).toLocaleString()} pts` : ''}`;
     default: return i.event;
   }
 }
@@ -107,7 +108,7 @@ function draw(flashIds) {
         ${d.message ? `<div class="m">${i.event === 'voice' ? '“' + esc(d.message) + '”' : esc(d.message)}</div>` : ''}
         <div class="a"><button data-act="replay" title="Repetir la alerta en el stream" ${d.can_replay ? '' : 'disabled'}>🔁</button><button data-act="thanks" class="${i.thanked ? 'ok' : ''}" title="Ya agradecí">✓</button></div>
       </div></div>`;
-  }).join('') : `<div class="empty">${items.length ? 'Nada de este tipo todavía.' : 'Todavía no llegó nada.<br>Aquí van a salir los follows, subs, regalos, bits, propinas, raids y notas de voz en cuanto lleguen.'}</div>`;
+  }).join('') : `<div class="empty">${items.length ? 'Nada de este tipo todavía.' : 'Todavía no llegó nada.<br>Aquí van a salir los follows, subs, regalos, bits, propinas, raids, notas de voz y canjes en cuanto lleguen.'}</div>`;
   $('list').querySelectorAll('.it').forEach(el => el.querySelectorAll('button').forEach(b => b.onclick = () => act(el.dataset.id, b.dataset.act)));
   const pend = items.filter(i => !i.thanked).length;
   $('cnt').textContent = items.length ? `${pend} sin agradecer · ${items.length} en la lista` : '';

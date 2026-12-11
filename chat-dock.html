@@ -62,7 +62,7 @@ button{font-family:inherit;cursor:pointer}
 .ev .sm{color:#cfc9de;font-size:12px;margin-top:2px;word-wrap:break-word}
 .ev button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;flex:0 0 auto}
 .ev button:hover{background:rgba(255,255,255,.16)}
-.e-sub{background:#30244f}.e-gift{background:#3b2445}.e-raid{background:#3b3218}.e-bits{background:#1d2c45}.e-follow{background:#2c1f36}.e-tip{background:#173826}.e-voice{background:#16352a}.e-ann{background:#2a2440}
+.e-sub{background:#30244f}.e-gift{background:#3b2445}.e-raid{background:#3b3218}.e-bits{background:#1d2c45}.e-follow{background:#2c1f36}.e-tip{background:#173826}.e-voice{background:#16352a}.e-ann{background:#2a2440}.e-redeem{background:#2d2416}
 .sys{color:#7d7890;font-size:11px;padding:3px 10px;text-align:center}
 .modn{color:#b9a8e8;font-size:11px;padding:3px 10px;background:#1c1926}
 #more{position:absolute;left:50%;transform:translateX(-50%);bottom:120px;background:#5b3fb5;color:#fff;border:0;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:700;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.4)}
@@ -461,6 +461,7 @@ async function pollEvents() {
       const u = esc(it.data?.user || 'Alguien');
       if (it.event === 'follow') push(evBox('follow', '💜', `<b>${u}</b> te sigue`));
       else if (it.event === 'tip') push(evBox('tip', '💰', `<b>${u}</b> dio ${esc(it.data.amount)} ${esc(it.data.currency || '')}`, it.data.message));
+      else if (it.event === 'redeem') push(evBox('redeem', '🎟️', `<b>${u}</b> canjeó <b>${esc(it.data.reward || 'una recompensa')}</b>${it.data.cost ? ` · ${Number(it.data.cost).toLocaleString('es')} pts` : ''}`, it.data.message));
       else if (it.event === 'voice') {
         const a = it.data.audio;
         push(evBox('voice', '🎤', `<b>${u}</b> mandó una nota de voz${a ? '' : ' (falta aprobarla)'}`, it.data.message, a ? { label: 'Oír', fn: () => playAudio(a) } : null));
