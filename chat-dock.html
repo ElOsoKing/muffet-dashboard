@@ -37,6 +37,12 @@ button{font-family:inherit;cursor:pointer}
 .tm{color:#5f5a70;font-size:10px;margin-right:4px}
 .bd{height:16px;width:16px;vertical-align:-3px;margin-right:2px}
 .nm{font-weight:700;cursor:pointer}
+.pf{width:18px;height:18px;border-radius:50%;vertical-align:-4px;margin-right:4px;background:#2c2840;object-fit:cover}
+.nopf .pf{display:none}
+.msg.mention{background:#33290f;box-shadow:inset 3px 0 0 #f0c060}
+.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.ch .age{font-size:11px;color:#8b869c;margin-top:2px}
+.ch .age.newacc{color:#ff8fa3;font-weight:700}
 .nm:hover{text-decoration:underline}
 .em{height:24px;vertical-align:middle;margin:-4px 0}
 .act .tx{font-style:italic}
@@ -167,6 +173,7 @@ button{font-family:inherit;cursor:pointer}
 </div>
 <div class="menu hide" id="menu">
   <div class="row">Letra <button data-fs="-1">A−</button><button data-fs="1">A+</button></div>
+  <button id="bPf">Fotos en el chat: sí</button>
   <button id="bClear">Limpiar mi pantalla</button>
   <button id="bOut">Cerrar sesión del panel</button>
 </div>
@@ -261,6 +268,27 @@ function applyPrefs() {
   document.body.classList.toggle('hidebot', LS.get('silkly_panel_hidebot') === '1');
   $('bBot').classList.toggle('off', LS.get('silkly_panel_hidebot') === '1');
   document.body.style.setProperty('--fs', (parseInt(LS.get('silkly_panel_fs')) || 13) + 'px');
+  const pf = LS.get('silkly_panel_pf') !== '0';
+  document.body.classList.toggle('nopf', !pf); $('bPf').textContent = 'Fotos en el chat: ' + (pf ? 'sí' : 'no');
+}
+$('bPf').onclick = () => { LS.set('silkly_panel_pf', LS.get('silkly_panel_pf') === '0' ? '1' : '0'); applyPrefs(); };
+
+/* ───────── Fotos de perfil (se piden de a muchos juntos) ───────── */
+const pfCache = {}, pfWait = new Set(); let pfTimer = null;
+function pfSrc(login) {
+  if (pfCache[login] !== undefined) return pfCache[login] || '';
+  pfWait.add(login); clearTimeout(pfTimer); pfTimer = setTimeout(pfLoad, 400);
+  return '';
+}
+async function pfLoad() {
+  const ask = [...pfWait].slice(0, 100); ask.forEach(l => pfWait.delete(l));
+  if (!ask.length) return;
+  try {
+    const m = await api('/api/panel/users?logins=' + ask.join(','));
+    ask.forEach(l => { const v = m[l]; pfCache[l] = v?.avatar || null; if (v) users[l] = Object.assign(users[l] || { msgs: [] }, { avatar: v.avatar, created: v.created_at });
+      if (v?.avatar) list.querySelectorAll(`img.pf[data-pf="${CSS.escape(l)}"]`).forEach(i => { i.src = v.avatar; }); });
+  } catch (e) { ask.forEach(l => { pfCache[l] = null; }); }
+  if (pfWait.size) pfTimer = setTimeout(pfLoad, 400);
 }
 $('bBot').onclick = () => { const on = LS.get('silkly_panel_hidebot') !== '1'; LS.set('silkly_panel_hidebot', on ? '1' : '0'); applyPrefs(); toast(on ? 'Mensajes de bots ocultos' : 'Mensajes de bots visibles'); scrollEnd(); };
 $('bCfg').onclick = (e) => { e.stopPropagation(); $('menu').classList.toggle('hide'); };
@@ -390,10 +418,12 @@ function onMsg(m) {
     return push(ev);
   }
   const d = document.createElement('div');
-  d.className = 'msg k-chat' + (staff ? ' staff' : '') + (bots.has(login) ? ' bot' : '') + (action ? ' act' : '') + (m.tags['first-msg'] === '1' ? ' first' : '');
+  const mention = !isMe && new RegExp(`(^|[^a-z0-9_])@?${me.login}([^a-z0-9_]|$)`, 'i').test(text);
+  d.className = 'msg k-chat' + (staff ? ' staff' : '') + (bots.has(login) ? ' bot' : '') + (action ? ' act' : '') + (m.tags['first-msg'] === '1' ? ' first' : '') + (mention ? ' mention' : '');
   d.dataset.id = m.tags.id || ''; d.dataset.login = login; d.dataset.uid = m.tags['user-id'] || '';
   const tools = isMe || /(^|,)broadcaster\//.test(u.badges) ? '' : `<span class="tools"><button data-a="delete" title="Borrar mensaje">🗑</button><button data-a="timeout" title="Timeout 10 min">⏱</button><button data-a="ban" title="Banear">⛔</button></span>`;
-  d.innerHTML = `<span class="tm">${hhmm()}</span>${m.tags['first-msg'] === '1' ? '<span class="tag new">PRIMERA VEZ</span>' : ''}${badgeHtml(u.badges)}<span class="nm" style="color:${u.color}">${esc(u.name)}</span><span class="tx">${action ? ' ' : ': '}${bodyHtml(text, m.tags.emotes)}</span>${tools}`;
+  const src = pfSrc(login);
+  d.innerHTML = `<span class="tm">${hhmm()}</span>${m.tags['first-msg'] === '1' ? '<span class="tag new">PRIMERA VEZ</span>' : ''}<img class="pf" data-pf="${esc(login)}" alt=""${src ? ` src="${esc(src)}"` : ''}>${badgeHtml(u.badges)}<span class="nm" style="color:${u.color}">${esc(u.name)}</span><span class="tx">${action ? ' ' : ': '}${bodyHtml(text, m.tags.emotes)}</span>${tools}`;
   push(d);
 }
 function evBox(kind, icon, html, small, btn) {
@@ -491,8 +521,8 @@ async function openCard(login) {
   const subTxt = u.months ? `Sub ${u.months} ${u.months == 1 ? 'mes' : 'meses'}` : /(^|,)subscriber\//.test(u.badges) ? 'Sub' : 'Sin sub';
   card = document.createElement('div'); card.className = 'card';
   card.innerHTML = `
-    <div class="ch"><div class="av">${esc((u.name || login)[0].toUpperCase())}</div>
-      <div><div class="nn" style="color:${u.color || '#fff'}">${esc(u.name || login)}</div><div class="sub">${badgeHtml(u.badges)} ${esc([subTxt, staffTxt].filter(Boolean).join(' · '))}</div></div>
+    <div class="ch"><div class="av" id="cAv">${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : esc((u.name || login)[0].toUpperCase())}</div>
+      <div><div class="nn" style="color:${u.color || '#fff'}">${esc(u.name || login)}</div><div class="sub">${badgeHtml(u.badges)} ${esc([subTxt, staffTxt].filter(Boolean).join(' · '))}</div><div class="age" id="cAge"></div></div>
       <button class="ib cx" title="Cerrar">✕</button></div>
     <div class="st">
       <div><small id="cPn">Puntos SilklyBot</small><b id="cPts">…</b></div>
@@ -509,9 +539,9 @@ async function openCard(login) {
     </div>`;
   document.body.appendChild(card);
   card.querySelector('.cx').onclick = closeCard;
-  const isBroad = u.id === me.id;
+  const isBroad = u.id === me.id || login === me.login;
+  if (isBroad) card.querySelector('.ca').classList.add('hide');
   card.querySelectorAll('.ca button').forEach(b => {
-    if (isBroad && b.dataset.c !== 'so') b.classList.add('hide');
     b.onclick = async () => {
       const c = b.dataset.c;
       if (c === 'so') return shoutout(login, u.id);
@@ -533,7 +563,13 @@ async function openCard(login) {
     if (!card) return;
     $('cPts').textContent = v.bot_active ? Number(v.points || 0).toLocaleString('es') : 'Bot apagado';
     if (v.points_name && v.bot_active) $('cPn').textContent = v.points_name.charAt(0).toUpperCase() + v.points_name.slice(1);
-    $('cFol').textContent = v.follow_since ? new Date(v.follow_since).toLocaleDateString('es', { month: 'short', year: 'numeric' }) : v.follows === false ? 'No sigue' : '—';
+    $('cFol').textContent = isBroad ? 'Es tu canal' : v.follow_since ? new Date(v.follow_since).toLocaleDateString('es', { month: 'short', year: 'numeric' }) : v.follows === false ? 'No sigue' : '—';
+    if (v.avatar) $('cAv').innerHTML = `<img src="${esc(v.avatar)}" alt="">`;
+    if (v.created_at) {
+      const days = Math.floor((Date.now() - new Date(v.created_at)) / 864e5);
+      $('cAge').textContent = 'Cuenta creada: ' + new Date(v.created_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }) + (days < 30 ? ` · cuenta nueva (${days} día${days === 1 ? '' : 's'})` : '');
+      $('cAge').classList.toggle('newacc', days < 30);
+    }
     $('cVoz').textContent = v.voice_notes || 0;
   } catch (e) { if (card) ['cPts', 'cFol', 'cVoz'].forEach(i => $(i).textContent = '—'); }
 }

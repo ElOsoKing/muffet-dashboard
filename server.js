@@ -2457,6 +2457,29 @@ app.post('/api/panel/mod', panelAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// Fotos de perfil (y fecha de creación de la cuenta) de quienes escriben, para el chat y la tarjeta. Caché de 6 h.
+const dockUserCache = new Map();
+async function dockUsers(req, logins) {
+  const out = {}, miss = [];
+  for (const l of logins) { const c = dockUserCache.get(l); if (c && Date.now() - c.at < 6 * 3600e3) out[l] = c.u; else miss.push(l); }
+  for (let i = 0; i < miss.length; i += 100) {
+    const part = miss.slice(i, i + 100);
+    const x = await dockHelix(req, 'GET', 'users?' + part.map(l => 'login=' + encodeURIComponent(l)).join('&'));
+    (x?.data?.data || []).forEach(u => {
+      const v = { avatar: u.profile_image_url || null, display: u.display_name, created_at: u.created_at || null };
+      dockUserCache.set(u.login, { at: Date.now(), u: v }); out[u.login] = v;
+    });
+  }
+  if (dockUserCache.size > 20000) dockUserCache.clear();
+  return out;
+}
+app.get('/api/panel/users', panelAuth, async (req, res) => {
+  try {
+    const logins = [...new Set(String(req.query.logins || '').toLowerCase().split(',').filter(l => /^[a-z0-9_]{1,25}$/.test(l)))].slice(0, 100);
+    res.json(logins.length ? await dockUsers(req, logins) : {});
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // Tarjeta del viewer: puntos de SilklyBot, desde cuándo sigue y notas de voz
 app.get('/api/panel/viewer', panelAuth, async (req, res) => {
   try {
@@ -2471,6 +2494,7 @@ app.get('/api/panel/viewer', panelAuth, async (req, res) => {
       .then(x => { out.follow_since = x.data?.data?.[0]?.followed_at || null; out.follows = x.status < 300 ? !!out.follow_since : null; }).catch(() => {}));
     jobs.push(vozRest('GET', `streamer=eq.${ch}&viewer_login=eq.${login}&status=in.(pending,approved)&select=id&limit=200`)
       .then(r => { out.voice_notes = (r || []).length; }).catch(() => {}));
+    jobs.push(dockUsers(req, [login]).then(m => { out.avatar = m[login]?.avatar || null; out.created_at = m[login]?.created_at || null; }).catch(() => {}));
     await Promise.all(jobs);
     res.set('Cache-Control', 'no-store');
     res.json(out);
