@@ -157,6 +157,11 @@ async function load() {
     const mine = new Map(items.map(i => [i.id, i.thanked]));
     items = next.map(i => (mine.has(i.id) && mine.get(i.id) !== i.thanked && Date.now() - (window._lastThanks || 0) < 6000) ? { ...i, thanked: mine.get(i.id) } : i);
     draw(flash);
+    let w = $('fwarn');
+    if (d.follows === 'broken') {
+      if (!w) { w = document.createElement('div'); w.id = 'fwarn'; w.style.cssText = 'margin:8px 10px;padding:9px 11px;border-radius:9px;background:#3b3218;border:1px solid #6b5624;color:#ffe2a0;font-size:12px;line-height:1.5'; $('list').before(w); }
+      w.innerHTML = '⚠️ <b>Twitch no le está avisando a SilklyBot de tus follows.</b> Entra al dashboard → Alertas → Caja de alertas y toca <b>Activar ahora</b>. Si da error, reconecta tu cuenta de Twitch ahí mismo.';
+    } else if (w) w.remove();
   } catch (e) {
     if (++fails > 2) { $('dot').classList.add('off'); $('state').textContent = 'sin conexión…'; }
   }

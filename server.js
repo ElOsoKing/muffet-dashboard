@@ -2189,10 +2189,41 @@ const ACT_THANKS_MAX = 80;
 async function actAuth(user, key) {
   const u = String(user || '').toLowerCase();
   if (!/^[a-z0-9_]{3,25}$/.test(u) || !/^[a-f0-9]{24}$/.test(String(key || ''))) return null;
-  const s = await sbSelect('streamers', { twitch_username: u }, 'twitch_username,feature_flags,plan,plan_expires_at');
+  const s = await sbSelect('streamers', { twitch_username: u }, 'twitch_id,twitch_username,feature_flags,plan,plan_expires_at');
   const real = s?.feature_flags?.act_key;
   if (!real || real.length !== key.length || !crypto.timingSafeEqual(Buffer.from(real), Buffer.from(key))) return null;
   return s;
+}
+// ¿Twitch le sigue avisando a SilklyBot de los follows de este canal? Se revisa como mucho cada 30 min por canal
+// (cuando está abierto el panel de actividad) y, si la suscripción no está activa, se intenta reactivar sola.
+// 'broken' = Twitch no la acepta (normalmente falta reconectar la cuenta de Twitch en el dashboard).
+const followWatch = new Map();
+async function ensureFollowSub(twitchId, login) {
+  if (!/^\d{1,20}$/.test(String(twitchId || ''))) return 'ok';
+  const c = followWatch.get(twitchId);
+  if (c && Date.now() - c.at < 30 * 60e3) return c.status;
+  const rec = { at: Date.now(), status: c?.status || 'ok' };
+  followWatch.set(twitchId, rec);
+  try {
+    const appToken = await getTwitchAppToken();
+    if (!appToken) return rec.status;
+    let ok = false, cursor = '';
+    for (let page = 0; page < 5 && !ok; page++) {
+      const r = await fetch(`https://api.twitch.tv/helix/eventsub/subscriptions?user_id=${twitchId}${cursor ? '&after=' + cursor : ''}`, {
+        headers: { 'Authorization': `Bearer ${appToken}`, 'Client-Id': TWITCH_CLIENT_ID }, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) return rec.status;
+      const j = await r.json();
+      ok = (j.data || []).some(x => x.type === 'channel.follow' && x.status === 'enabled' && String(x.transport?.callback || '').endsWith('/webhook/twitch'));
+      cursor = j.pagination?.cursor; if (!cursor) break;
+    }
+    if (ok) { rec.status = 'ok'; return rec.status; }
+    const res = await registerEventSub(twitchId, appToken);
+    const f = res.find(x => x.type === 'channel.follow');
+    _ttlCache.delete('eventsub-status:' + twitchId);
+    rec.status = f && f.status === 'failed' ? 'broken' : 'ok';
+    console.log(`[follows] ${login || twitchId}: la suscripción de follows no estaba activa → ${rec.status === 'ok' ? 'reactivada' : 'Twitch no la aceptó: ' + (f?.message || '?')}`);
+  } catch (e) { console.error('[follows]', e.message); }
+  return rec.status;
 }
 async function actVoiceItems(u) {
   try {
@@ -2213,8 +2244,10 @@ app.get('/api/actividad/:username', async (req, res) => {
     const reds = (await redeemsOf(u).catch(() => [])).map(r => ({ id: r.id, ts: r.ts, event: 'redeem', data: { user: r.user, reward: r.reward, cost: r.cost, message: r.input || null, can_replay: false } }));
     const items = [...hist, ...(await actVoiceItems(u)), ...reds].sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 40)
       .map(i => ({ ...i, thanked: thanks.has(i.id) }));
+    const follows = followWatch.get(String(s.twitch_id))?.status || 'ok';
+    ensureFollowSub(String(s.twitch_id), u).catch(() => {});
     res.set('Cache-Control', 'no-store');
-    res.json({ channel: u, items });
+    res.json({ channel: u, items, follows });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.post('/api/actividad/:username/replay', async (req, res) => {
