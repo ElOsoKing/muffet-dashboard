@@ -2925,6 +2925,27 @@ app.get('/api/scene/:username', async (req, res) => {
   } catch (e) { res.json({ items: [] }); }
 });
 app.get('/overlay/escena/:username', (req, res) => res.sendFile(path.join(__dirname, 'escena.html')));
+// !followage: el bot pregunta desde cuándo alguien sigue el canal (con el permiso de seguidores que dio el streamer al entrar)
+app.post('/api/internal/followage', async (req, res) => {
+  const d = req.body || {};
+  if (d.secret !== (process.env.BOT_SECRET || 'muffetbot-internal-2026')) return res.status(403).end();
+  try {
+    const ch = String(d.channel || '').toLowerCase(), who = String(d.user || '').toLowerCase();
+    if (!/^[a-z0-9_]{2,25}$/.test(ch) || !/^[a-z0-9_]{1,25}$/.test(who)) return res.json({ ok: false, error: 'nouser' });
+    const st = await sbSelect('streamers', { twitch_username: ch }, 'twitch_id,access_token,refresh_token');
+    if (!st) return res.json({ ok: false, error: 'none' });
+    const token = await getFreshTwitchToken(st);
+    if (!token) return res.json({ ok: false, error: 'token' });
+    const h = { 'Authorization': `Bearer ${token}`, 'Client-Id': TWITCH_CLIENT_ID };
+    const u = (await (await fetch(`https://api.twitch.tv/helix/users?login=${who}`, { headers: h, signal: AbortSignal.timeout(8000) })).json().catch(() => ({})))?.data?.[0];
+    if (!u) return res.json({ ok: false, error: 'nouser' });
+    if (u.id === String(st.twitch_id)) return res.json({ ok: true, self: true, display: u.display_name });
+    const r = await fetch(`https://api.twitch.tv/helix/channels/followers?broadcaster_id=${st.twitch_id}&user_id=${u.id}`, { headers: h, signal: AbortSignal.timeout(8000) });
+    if (r.status === 401 || r.status === 403) return res.json({ ok: false, error: 'token' });
+    const f = (await r.json().catch(() => ({})))?.data?.[0];
+    res.json({ ok: true, display: u.display_name, followed_at: f?.followed_at || null });
+  } catch (e) { res.json({ ok: false, error: 'err' }); }
+});
 // !escena <nombre> desde el chat (lo llama el bot): cambia lo que muestra el link principal de la escena
 app.post('/api/internal/scene', async (req, res) => {
   const d = req.body || {};
