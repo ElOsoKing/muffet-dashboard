@@ -130,6 +130,35 @@ button{font-family:inherit;cursor:pointer}
 #emo .note{font-size:11px;color:#d9c98a;background:#2f2a16;border-radius:7px;padding:6px 8px;margin:8px 0 2px;line-height:1.45}
 #emo .note button{background:none;border:0;color:#a78bfa;text-decoration:underline;font-size:11px;padding:0}
 #emo .none{color:#7d7890;font-size:12px;padding:14px 4px;text-align:center}
+.relog{margin:6px 10px 2px;padding:7px 10px;border-radius:8px;background:#2f2a16;border:1px solid #5a4a1c;color:#ffe2a0;font-size:12px;line-height:1.45}
+.relog button{background:none;border:0;color:#c9b6ff;text-decoration:underline;font-size:12px;padding:0}
+.rpl{font-size:11px;color:#8b869c;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pinc{margin:6px 10px 2px;padding:7px 10px;border-radius:8px;background:#241f38;border:1px solid #4b3f78;font-size:12px;display:flex;gap:8px;align-items:flex-start}
+.pinc .pb{flex:1;min-width:0;word-wrap:break-word}
+.pinc small{display:block;color:#9d93c2;font-size:10px;margin-bottom:2px}
+.pinc button{background:#2c2840;border:1px solid #3a3450;color:#ece9f5;border-radius:6px;padding:2px 8px;font-size:11px;flex:0 0 auto}
+.pop{position:absolute;z-index:22;background:#221f2d;border:1px solid #3a3450;border-radius:9px;padding:5px;box-shadow:0 8px 24px rgba(0,0,0,.45);min-width:170px}
+.pop button{display:block;width:100%;text-align:left;background:none;border:0;color:#d9d4e8;padding:6px 9px;border-radius:6px;font-size:12px}
+.pop button:hover{background:#2c2840}
+.pop .t{font-size:10px;color:#8b869c;padding:4px 9px;text-transform:uppercase;letter-spacing:.4px;font-weight:700}
+.pop label{display:flex;align-items:center;gap:8px;padding:6px 9px;font-size:12px;color:#d9d4e8;cursor:pointer;border-radius:6px}
+.pop label:hover{background:#2c2840}
+.pop input[type=checkbox]{accent-color:#8b5cf6}
+.bar2{display:flex;align-items:center;gap:6px;font-size:11px;color:#b9a8e8;background:#221f2d;border:1px solid #332e42;border-radius:7px;padding:4px 8px;margin-bottom:6px}
+.bar2 span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar2 button{background:none;border:0;color:#8b869c;font-size:13px}
+.cdot{width:16px;height:16px;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer}
+.cdot.on{border-color:#fff}
+.ib.on{border-color:#8b5cf6;color:#fff;background:#3a2a5c}
+#sug{position:absolute;left:8px;right:8px;z-index:16;background:#221f2d;border:1px solid #3a3450;border-radius:9px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#sug button{display:flex;align-items:center;gap:7px;width:100%;background:none;border:0;color:#ece9f5;padding:5px 8px;border-radius:6px;font-size:12px;text-align:left}
+#sug button.on,#sug button:hover{background:#3a2a5c}
+#sug img{width:20px;height:20px;border-radius:50%;object-fit:cover}
+.ul{padding:0 12px 10px}
+.ul h4{font-size:10px;color:#8b869c;font-weight:700;margin:8px 0 4px;text-transform:uppercase;letter-spacing:.4px}
+.ul button{display:flex;align-items:center;gap:7px;width:100%;background:none;border:0;color:#ece9f5;padding:4px 6px;border-radius:6px;font-size:12px;text-align:left}
+.ul button:hover{background:#2c2840}
+.ul img{width:20px;height:20px;border-radius:50%;object-fit:cover;background:#2c2840}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#2a2440;border:1px solid #4a3d70;border-radius:8px;padding:6px 12px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90%;text-align:center}
 .toast.on{opacity:1}
 .toast.bad{background:#4a1f2a;border-color:#7a2f42}
@@ -164,12 +193,27 @@ button{font-family:inherit;cursor:pointer}
 <div class="h hide" id="vHead">
   <div class="top"><span class="dot" id="dot"></span><b>Chat</b><small id="chName"></small>
     <span style="margin-left:auto;display:flex;gap:5px">
+      <button class="ib" id="bUsers" title="Quién está en el chat">👥 <span id="uCnt"></span></button>
+      <button class="ib" id="bModes" title="Modos del chat">🛡</button>
       <button class="ib" id="bBot" title="Ocultar los mensajes de bots">🤖</button>
       <button class="ib" id="bCfg" title="Ajustes">⚙</button>
     </span></div>
   <div class="tabs" id="tabs">
     <button data-f="all" class="on">Todo</button><button data-f="chat">Solo chat</button><button data-f="ev">Eventos</button><button data-f="mods">Mods</button>
   </div>
+  <div class="relog hide" id="relog">✨ Hay funciones nuevas en el panel (lista de viewers, anuncios, modos del chat). Para usarlas, vuelve a entrar con Twitch una vez. <button id="bRelog">Volver a entrar</button></div>
+  <div class="pinc hide" id="pinc"></div>
+</div>
+<div class="pop hide" id="modes">
+  <div class="t">Modos del chat</div>
+  <label><input type="checkbox" data-m="slow"> 🐢 Modo lento (30 s)</label>
+  <label><input type="checkbox" data-m="followers"> 💜 Solo seguidores (10 min)</label>
+  <label><input type="checkbox" data-m="subs"> ⭐ Solo subs</label>
+  <label><input type="checkbox" data-m="emotes"> 😀 Solo emotes</label>
+</div>
+<div class="pop hide" id="pinpick">
+  <div class="t">Fijar mensaje</div>
+  <button data-d="0">Hasta que termine el stream</button><button data-d="300">5 minutos</button><button data-d="600">10 minutos</button><button data-d="1800">30 minutos</button>
 </div>
 <div class="menu hide" id="menu">
   <div class="row">Letra <button data-fs="-1">A−</button><button data-fs="1">A+</button></div>
@@ -181,9 +225,14 @@ button{font-family:inherit;cursor:pointer}
 <button id="more" class="hide">▼ Mensajes nuevos</button>
 <div class="ft hide" id="vFoot">
   <div class="sc" id="sc"></div>
-  <div class="in"><input id="txt" maxlength="500" autocomplete="off" placeholder="Escribe en el chat…"><button id="bEmo" class="emo-b" title="Emotes">😀</button><button id="bSend">➤</button></div>
+  <div class="bar2 hide" id="rep"><span id="repTxt"></span><button id="repX" title="Cancelar">✕</button></div>
+  <div class="bar2 hide" id="ann"><span>📣 Anuncio · color:</span>
+    <button class="cdot on" data-c="primary" style="background:#9147ff" title="Morado (normal)"></button><button class="cdot" data-c="blue" style="background:#2b7bd6" title="Azul"></button><button class="cdot" data-c="green" style="background:#1fa865" title="Verde"></button><button class="cdot" data-c="orange" style="background:#e8862a" title="Naranja"></button><button class="cdot" data-c="purple" style="background:#c044d8" title="Rosa"></button>
+    <button id="annX" title="Cancelar">✕</button></div>
+  <div class="in"><input id="txt" maxlength="500" autocomplete="off" placeholder="Escribe en el chat…"><button id="bAnn" class="emo-b" title="Mandar como anuncio de color">📣</button><button id="bEmo" class="emo-b" title="Emotes">😀</button><button id="bSend">➤</button></div>
 </div>
 <div id="emo" class="hide"><div class="es"><input id="emoQ" placeholder="Buscar emote…" autocomplete="off"></div><div class="eb" id="emoB"></div></div>
+<div id="sug" class="hide"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -237,7 +286,7 @@ async function pollLogin() {
   } catch (e) {}
   loginTimer = setTimeout(pollLogin, 5000);
 }
-function logoutLocal(msg) { token = null; LS.set('silkly_panel_token', null); try { ws && ws.close(); } catch (e) {} ws = null; showLogin(msg); }
+function logoutLocal(msg) { token = null; LS.set('silkly_panel_token', null); if (ws) { ws.onclose = null; ws.onmessage = null; try { ws.close(); } catch (e) {} } ws = null; showLogin(msg); }
 $('bLogin').onclick = startLogin;
 $('bNew').onclick = () => { loginId = null; clearTimeout(loginTimer); startLogin(); };
 document.querySelectorAll('.cp').forEach(b => b.onclick = () => copyText($(b.dataset.cp).textContent, b));
@@ -260,7 +309,9 @@ async function boot() {
   applyPrefs(); renderShortcuts();
   api('/api/panel/badges').then(b => { badges = b || {}; }).catch(() => {});
   loadEmotes();
-  connect(); pollEvents(); setInterval(pollEvents, 10000);
+  $('relog').classList.toggle('hide', !me.need_relogin);
+  connect(); pollEvents(); loadPin(); loadChatters();
+  if (!window._timers) { window._timers = 1; setInterval(pollEvents, 10000); setInterval(loadPin, 30000); setInterval(loadChatters, 60000); }
 }
 
 /* ───────── Preferencias ───────── */
@@ -322,7 +373,9 @@ const hhmm = () => { const d = new Date(); return String(d.getHours()).padStart(
 
 /* ───────── Chat de Twitch (solo lectura, sin cuenta) ───────── */
 function connect() {
-  try { ws && ws.close(); } catch (e) {}
+  // La conexión vieja se cierra sin reconectarse sola (si no, quedaban dos y los mensajes salían repetidos)
+  if (ws) { ws.onclose = null; ws.onmessage = null; try { ws.close(); } catch (e) {} }
+  $('dot').classList.remove('on');
   ws = new WebSocket(IRC);
   ws.onopen = () => {
     ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
@@ -421,9 +474,12 @@ function onMsg(m) {
   const mention = !isMe && new RegExp(`(^|[^a-z0-9_])@?${me.login}([^a-z0-9_]|$)`, 'i').test(text);
   d.className = 'msg k-chat' + (staff ? ' staff' : '') + (bots.has(login) ? ' bot' : '') + (action ? ' act' : '') + (m.tags['first-msg'] === '1' ? ' first' : '') + (mention ? ' mention' : '');
   d.dataset.id = m.tags.id || ''; d.dataset.login = login; d.dataset.uid = m.tags['user-id'] || '';
-  const tools = isMe || /(^|,)broadcaster\//.test(u.badges) ? '' : `<span class="tools"><button data-a="delete" title="Borrar mensaje">🗑</button><button data-a="timeout" title="Timeout 10 min">⏱</button><button data-a="ban" title="Banear">⛔</button></span>`;
+  const modT = isMe || /(^|,)broadcaster\//.test(u.badges) ? '' : `<button data-a="delete" title="Borrar mensaje">🗑</button><button data-a="timeout" title="Timeout 10 min">⏱</button><button data-a="ban" title="Banear">⛔</button>`;
+  const tools = m.tags.id ? `<span class="tools"><button data-a="reply" title="Responder">↩</button><button data-a="pin" title="Fijar mensaje">📌</button>${modT}</span>` : '';
   const src = pfSrc(login);
-  d.innerHTML = `<span class="tm">${hhmm()}</span>${m.tags['first-msg'] === '1' ? '<span class="tag new">PRIMERA VEZ</span>' : ''}<img class="pf" data-pf="${esc(login)}" alt=""${src ? ` src="${esc(src)}"` : ''}>${badgeHtml(u.badges)}<span class="nm" style="color:${u.color}">${esc(u.name)}</span><span class="tx">${action ? ' ' : ': '}${bodyHtml(text, m.tags.emotes)}</span>${tools}`;
+  const rp = m.tags['reply-parent-display-name'] ? `<div class="rpl">↩ a <b>${esc(m.tags['reply-parent-display-name'])}</b>: ${esc(String(m.tags['reply-parent-msg-body'] || '').slice(0, 80))}</div>` : '';
+  if (rp && text.startsWith('@')) text = text.replace(/^@\S+\s*/, ''); // Twitch le pone "@nombre" al inicio de las respuestas
+  d.innerHTML = `${rp}<span class="tm">${hhmm()}</span>${m.tags['first-msg'] === '1' ? '<span class="tag new">PRIMERA VEZ</span>' : ''}<img class="pf" data-pf="${esc(login)}" alt=""${src ? ` src="${esc(src)}"` : ''}>${badgeHtml(u.badges)}<span class="nm" style="color:${u.color}">${esc(u.name)}</span><span class="tx">${action ? ' ' : ': '}${bodyHtml(text, m.tags.emotes)}</span>${tools}`;
   push(d);
 }
 function evBox(kind, icon, html, small, btn) {
@@ -445,7 +501,7 @@ function onNotice(m) {
     const login = m.tags['msg-param-login'] || m.tags.login, uid = m.tags['user-id'];
     return push(evBox('raid', '🚀', `<b>${esc(m.tags['msg-param-displayName'] || name)}</b> hizo raid con ${esc(m.tags['msg-param-viewerCount'] || '?')} personas`, null, { label: 'Shoutout', fn: () => shoutout(login, uid) }));
   }
-  if (id === 'announcement') return push(evBox('ann', '📣', `<b>${esc(name)}</b>`, msg));
+  if (id === 'announcement') { const b = evBox('ann', '📣', `<b>${esc(name)}</b>`, msg); const col = { BLUE: '#2b7bd6', GREEN: '#1fa865', ORANGE: '#e8862a', PURPLE: '#c044d8' }[m.tags['msg-param-color']]; if (col) b.style.boxShadow = `inset 3px 0 0 ${col}`; return push(b); }
   if (sysMsg) push(evBox('ann', '✨', esc(sysMsg), msg));
 }
 
@@ -474,15 +530,190 @@ let audio = null;
 function playAudio(url) { try { audio && audio.pause(); audio = new Audio(url); audio.play().catch(() => toast('No se pudo reproducir', true)); } catch (e) {} }
 
 /* ───────── Escribir y moderar ───────── */
-async function send(text) {
+async function send(text, opt = {}) {
   text = String(text || '').trim(); if (!text) return false;
   $('bSend').disabled = true;
-  try { await api('/api/panel/chat/send', { method: 'POST', body: JSON.stringify({ text }) }); return true; }
+  try {
+    if (opt.ann) await api('/api/panel/anuncio', { method: 'POST', body: JSON.stringify({ message: text, color: annColor }) });
+    else await api('/api/panel/chat/send', { method: 'POST', body: JSON.stringify({ text, reply_to: opt.reply || undefined }) });
+    return true;
+  }
   catch (e) { if (e.message !== 'login') toast(e.message, true); return false; }
   finally { $('bSend').disabled = false; }
 }
-$('bSend').onclick = async () => { if (await send($('txt').value)) $('txt').value = ''; $('txt').focus(); };
-$('txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('bSend').click(); } });
+$('bSend').onclick = async () => {
+  const ann = !$('ann').classList.contains('hide');
+  if (await send($('txt').value, { ann, reply: ann ? null : replyTo?.id })) { $('txt').value = ''; setReply(null); if (ann) setAnn(false); }
+  $('txt').focus();
+};
+$('txt').addEventListener('keydown', e => {
+  if (sugOpen() && ['ArrowDown', 'ArrowUp', 'Tab', 'Enter', 'Escape'].includes(e.key)) return sugKey(e);
+  if (e.key === 'Tab') { e.preventDefault(); return tabComplete(); }
+  tabState = null;
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('bSend').click(); }
+  if (e.key === 'Escape') { setReply(null); setAnn(false); }
+});
+$('txt').addEventListener('input', () => { tabState = null; updateSug(); });
+
+/* ───────── Responder y anuncios ───────── */
+let replyTo = null, annColor = 'primary';
+function setReply(r) {
+  replyTo = r;
+  $('rep').classList.toggle('hide', !r);
+  if (r) { setAnn(false); $('repTxt').textContent = `↩ Respondiendo a ${r.name}: ${r.text}`; $('txt').focus(); }
+}
+$('repX').onclick = () => setReply(null);
+function setAnn(on) {
+  $('ann').classList.toggle('hide', !on); $('bAnn').classList.toggle('on', on);
+  $('txt').placeholder = on ? 'Escribe el anuncio…' : `Escribe como ${me?.display || me?.login || ''}…`;
+  if (on) { setReply(null); $('txt').focus(); }
+}
+$('bAnn').onclick = () => setAnn($('ann').classList.contains('hide'));
+$('annX').onclick = () => setAnn(false);
+$('ann').querySelectorAll('.cdot').forEach(b => b.onclick = () => { annColor = b.dataset.c; $('ann').querySelectorAll('.cdot').forEach(x => x.classList.toggle('on', x === b)); $('txt').focus(); });
+
+/* ───────── Mensaje fijado ───────── */
+let pinNow = null;
+async function loadPin() {
+  try { const d = await api('/api/panel/pin'); pinNow = d.pin; renderPin(); } catch (e) {}
+}
+function renderPin() {
+  const el = $('pinc');
+  if (!pinNow) { el.classList.add('hide'); return; }
+  const left = pinNow.ends_at ? Math.max(0, Math.round((new Date(pinNow.ends_at) - Date.now()) / 60000)) : null;
+  el.innerHTML = `<span>📌</span><div class="pb"><small>Fijado · ${esc(pinNow.user)}${left != null ? ` · quedan ${left < 1 ? 'menos de 1 min' : left + ' min'}` : ' · hasta el fin del stream'}</small>${esc(pinNow.text)}</div><button id="bUnpin">Quitar</button>`;
+  el.classList.remove('hide');
+  $('bUnpin').onclick = async () => { try { await api('/api/panel/pin', { method: 'POST', body: JSON.stringify({ unpin: true, message_id: pinNow.message_id }) }); pinNow = null; renderPin(); toast('Mensaje desfijado'); } catch (e) { if (e.message !== 'login') toast(e.message, true); } };
+}
+let pinRow = null;
+function openPinPick(btn, row) {
+  pinRow = row; const p = $('pinpick'), r = btn.getBoundingClientRect();
+  p.style.top = Math.min(window.innerHeight - 170, r.bottom + 4) + 'px'; p.style.right = '8px'; p.style.left = 'auto';
+  p.classList.remove('hide');
+}
+$('pinpick').querySelectorAll('button').forEach(b => b.onclick = async () => {
+  $('pinpick').classList.add('hide'); if (!pinRow) return;
+  try {
+    await api('/api/panel/pin', { method: 'POST', body: JSON.stringify({ message_id: pinRow.dataset.id, duration: +b.dataset.d }) });
+    toast('📌 Mensaje fijado'); setTimeout(loadPin, 800);
+  } catch (e) { if (e.message !== 'login') toast(e.message, true); }
+});
+
+/* ───────── Modos del chat ───────── */
+$('bModes').onclick = async (e) => {
+  e.stopPropagation();
+  const p = $('modes'); if (!p.classList.contains('hide')) return p.classList.add('hide');
+  const r = $('bModes').getBoundingClientRect(); p.style.top = (r.bottom + 4) + 'px'; p.style.right = '8px'; p.classList.remove('hide');
+  try { const m = await api('/api/panel/modos'); p.querySelectorAll('[data-m]').forEach(c => { c.checked = !!m[c.dataset.m]; }); } catch (e) {}
+};
+$('modes').querySelectorAll('[data-m]').forEach(c => c.onchange = async () => {
+  try { await api('/api/panel/modos', { method: 'POST', body: JSON.stringify({ [c.dataset.m]: c.checked }) }); toast((c.checked ? 'Activado: ' : 'Desactivado: ') + c.parentNode.textContent.trim()); }
+  catch (e) { c.checked = !c.checked; if (e.message !== 'login') toast(e.message, true); }
+});
+document.addEventListener('click', e => {
+  if (!$('modes').contains(e.target) && e.target !== $('bModes')) $('modes').classList.add('hide');
+  if (!$('pinpick').contains(e.target) && !e.target.closest('[data-a="pin"]')) $('pinpick').classList.add('hide');
+  if (!$('sug').contains(e.target) && e.target !== $('txt')) hideSug();
+});
+$('bRelog').onclick = async () => { try { await api('/api/panel/logout', { method: 'POST' }); } catch (e) {} logoutLocal('Entra otra vez con Twitch para activar las funciones nuevas.'); };
+
+/* ───────── Quién está en el chat ───────── */
+let chatters = { total: 0, list: [] }, upanel = null;
+async function loadChatters() {
+  try {
+    const d = await api('/api/panel/chatters');
+    if (d.need_relogin) { $('uCnt').textContent = ''; return; }
+    chatters = d; $('uCnt').textContent = d.total ? d.total.toLocaleString('es') : '';
+    d.list.forEach(c => { const u = users[c.login] || (users[c.login] = { msgs: [] }); u.id = u.id || c.id; u.name = u.name || c.name; });
+    if (upanel) renderUsers();
+  } catch (e) {}
+}
+function closeUsers() { if (upanel) { upanel.remove(); upanel = null; } }
+$('bUsers').onclick = () => {
+  if (upanel) return closeUsers();
+  closeCard();
+  if (me.need_relogin) return toast('Vuelve a entrar al panel para ver la lista (aviso amarillo de arriba)', true);
+  upanel = document.createElement('div'); upanel.className = 'card';
+  upanel.innerHTML = `<div class="ch"><div><div class="nn">👥 En el chat</div><div class="sub" id="uSub"></div></div><button class="ib cx" title="Cerrar">✕</button></div>
+    <div class="pts" style="padding-bottom:6px"><input id="uQ" placeholder="Buscar…" autocomplete="off"><button id="uRf" title="Actualizar">↻</button></div><div class="ul" id="uL"></div>`;
+  document.body.appendChild(upanel);
+  upanel.querySelector('.cx').onclick = closeUsers;
+  $('uQ').oninput = renderUsers; $('uRf').onclick = () => loadChatters().then(renderUsers);
+  renderUsers(); $('uQ').focus();
+};
+function renderUsers() {
+  if (!upanel) return;
+  const q = ($('uQ')?.value || '').trim().toLowerCase();
+  const l = chatters.list.filter(c => !q || c.login.includes(q) || String(c.name).toLowerCase().includes(q));
+  const role = c => { const b = users[c.login]?.badges || ''; return /(^|,)broadcaster\//.test(b) ? 0 : /(^|,)moderator\//.test(b) ? 1 : /(^|,)vip\//.test(b) ? 2 : 3; };
+  const groups = [['Streamer', 0], ['Mods', 1], ['VIPs', 2], ['En el chat', 3]];
+  const btn = c => { const src = pfCache[c.login]; return `<button data-l="${esc(c.login)}">${src ? `<img src="${esc(src)}" alt="">` : '<img alt="">'}${esc(c.name)}</button>`; };
+  $('uSub').textContent = `${chatters.total.toLocaleString('es')} conectados · se actualiza cada minuto`;
+  const shown = l.slice(0, 300);
+  $('uL').innerHTML = groups.map(([t, r]) => { const g = shown.filter(c => role(c) === r); return g.length ? `<h4>${t} (${g.length})</h4>` + g.map(btn).join('') : ''; }).join('')
+    + (l.length > 300 ? `<h4>Y ${l.length - 300} más · usa el buscador</h4>` : '') + (!l.length ? '<h4>Nadie con ese nombre</h4>' : '');
+  $('uL').querySelectorAll('button[data-l]').forEach(b => b.onclick = () => { closeUsers(); openCard(b.dataset.l); });
+  shown.slice(0, 100).forEach(c => pfSrc(c.login));
+}
+
+/* ───────── @ con sugerencias y Tab para completar ───────── */
+let sugList = [], sugIdx = 0, tabState = null;
+const sugOpen = () => !$('sug').classList.contains('hide');
+function hideSug() { $('sug').classList.add('hide'); sugList = []; }
+function curWord() { const v = $('txt').value, pos = $('txt').selectionStart ?? v.length; const start = v.slice(0, pos).search(/\S*$/); return { v, pos, start, word: v.slice(start, pos) }; }
+function nameCandidates(pref) {
+  pref = pref.toLowerCase();
+  const seen = new Set(), out = [];
+  const add = (login, name) => { if (!login || seen.has(login) || login === me.login) return; if (login.startsWith(pref) || String(name || '').toLowerCase().startsWith(pref)) { seen.add(login); out.push({ login, name: name || login }); } };
+  // primero los que escribieron hace poco, después el resto del chat
+  [...list.querySelectorAll('.msg[data-login]')].reverse().forEach(el => add(el.dataset.login, users[el.dataset.login]?.name));
+  chatters.list.forEach(c => add(c.login, c.name));
+  return out;
+}
+function updateSug() {
+  const { word } = curWord();
+  if (!/^@\w*$/.test(word)) return hideSug();
+  sugList = nameCandidates(word.slice(1)).slice(0, 6); sugIdx = 0;
+  if (!sugList.length) return hideSug();
+  $('sug').innerHTML = sugList.map((c, i) => `<button class="${i === sugIdx ? 'on' : ''}" data-i="${i}">${pfCache[c.login] ? `<img src="${esc(pfCache[c.login])}" alt="">` : ''}${esc(c.name)}</button>`).join('');
+  $('sug').style.bottom = ($('vFoot').offsetHeight + 6) + 'px';
+  $('sug').classList.remove('hide');
+  $('sug').querySelectorAll('button').forEach(b => b.onclick = () => { sugIdx = +b.dataset.i; pickSug(); });
+}
+function pickSug() {
+  const c = sugList[sugIdx]; if (!c) return hideSug();
+  const { v, pos, start } = curWord();
+  const ins = '@' + c.name + ' ';
+  $('txt').value = (v.slice(0, start) + ins + v.slice(pos)).slice(0, 500);
+  const p = start + ins.length; $('txt').focus(); $('txt').setSelectionRange(p, p); hideSug();
+}
+function sugKey(e) {
+  e.preventDefault();
+  if (e.key === 'Escape') return hideSug();
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    sugIdx = (sugIdx + (e.key === 'ArrowDown' ? 1 : -1) + sugList.length) % sugList.length;
+    $('sug').querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === sugIdx)); return;
+  }
+  pickSug();
+}
+// Tab sin @: completa emotes y nombres por el principio de la palabra; si apretas Tab otra vez, pasa a la siguiente opción
+function tabComplete() {
+  const { v, pos, start, word } = curWord();
+  if (!tabState) {
+    if (!word) return;
+    const w = word.toLowerCase();
+    const em = [...(emoData.twitch || []), ...(emoData.third || [])].map(e => e.name).filter(n => n.toLowerCase().startsWith(w));
+    const nm = nameCandidates(word.replace(/^@/, '')).map(c => (word.startsWith('@') ? '@' : '') + c.name);
+    const opts = [...new Set(word.startsWith('@') ? nm : [...em, ...nm])].slice(0, 30);
+    if (!opts.length) return;
+    tabState = { start, opts, i: 0, len: 0 };
+  } else tabState.i = (tabState.i + 1) % tabState.opts.length;
+  const ins = tabState.opts[tabState.i] + ' ';
+  const before = v.slice(0, tabState.start), after = v.slice(tabState.len ? tabState.start + tabState.len : pos);
+  $('txt').value = (before + ins + after).slice(0, 500);
+  tabState.len = ins.length;
+  const p = tabState.start + ins.length; $('txt').setSelectionRange(p, p);
+}
 async function mod(action, data) {
   try { await api('/api/panel/mod', { method: 'POST', body: JSON.stringify({ action, ...data }) }); return true; }
   catch (e) { if (e.message !== 'login') toast(e.message, true); return false; }
@@ -497,6 +728,8 @@ list.addEventListener('click', async (e) => {
   const tb = e.target.closest('.tools button'), row = e.target.closest('.msg');
   if (tb && row) {
     const a = tb.dataset.a, login = row.dataset.login;
+    if (a === 'reply') return setReply({ id: row.dataset.id, name: users[login]?.name || login, text: (row.querySelector('.tx')?.textContent || '').replace(/^[:\s]+/, '').slice(0, 80) });
+    if (a === 'pin') return openPinPick(tb, row);
     if (a === 'delete') { if (await mod('delete', { message_id: row.dataset.id })) row.classList.add('del'); }
     else if (a === 'timeout') { if (await mod('timeout', { user_id: row.dataset.uid, duration: 600 })) toast(`${login}: timeout de 10 min`); }
     else if (a === 'ban') confirm2(tb, '¿Ban?', async () => { if (await mod('ban', { user_id: row.dataset.uid })) toast(`${login} fue baneado`); });
@@ -514,9 +747,9 @@ async function shoutout(login, uid) {
 /* ───────── Tarjeta del viewer ───────── */
 let card = null;
 function closeCard() { if (card) { card.remove(); card = null; } }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCard(); closeUsers(); } });
 async function openCard(login) {
-  closeCard();
+  closeCard(); closeUsers();
   const u = users[login] || { name: login, msgs: [] };
   const staffTxt = /(^|,)broadcaster\//.test(u.badges) ? 'Streamer' : /(^|,)moderator\//.test(u.badges) ? 'Mod' : /(^|,)vip\//.test(u.badges) ? 'VIP' : '';
   const subTxt = u.months ? `Sub ${u.months} ${u.months == 1 ? 'mes' : 'meses'}` : /(^|,)subscriber\//.test(u.badges) ? 'Sub' : 'Sin sub';

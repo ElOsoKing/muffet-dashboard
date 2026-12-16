@@ -2317,7 +2317,9 @@ const DOCK_CLIENT_ID = process.env.TWITCH_DOCK_CLIENT_ID || TWITCH_CLIENT_ID;
 const DOCK_PUBLIC = !!process.env.TWITCH_DOCK_CLIENT_ID;
 const TW_ID = process.env.TWITCH_ID_BASE || 'https://id.twitch.tv';
 const TW_API = process.env.TWITCH_API_BASE || 'https://api.twitch.tv';
-const DOCK_SCOPES = 'user:write:chat moderator:manage:chat_messages moderator:manage:banned_users moderator:read:followers moderator:manage:shoutouts clips:edit channel:manage:broadcast channel:manage:raids channel:manage:polls channel:manage:predictions user:read:emotes';
+const DOCK_SCOPES = 'user:write:chat moderator:manage:chat_messages moderator:manage:banned_users moderator:read:followers moderator:manage:shoutouts clips:edit channel:manage:broadcast channel:manage:raids channel:manage:polls channel:manage:predictions user:read:emotes moderator:read:chatters moderator:manage:announcements moderator:manage:chat_settings';
+// Si una sesión vieja no tiene alguno de estos, el panel le pide volver a entrar una vez
+const DOCK_NEEDED = ['user:read:emotes', 'moderator:read:chatters', 'moderator:manage:announcements', 'moderator:manage:chat_settings'];
 const DOCK_BOTS = ['muffetbot_', 'silklybot', 'silklybot_', 'nightbot', 'streamelements', 'moobot', 'fossabot', 'streamlabs', 'sery_bot', 'wizebot', 'soundalerts', 'kofistreambot'];
 const dockPending = new Map();   // id → { device_code, exp, interval, last }
 const dockStartHits = new Map(); // ip → [timestamps]
@@ -2456,7 +2458,7 @@ app.post('/api/panel/login/poll', async (req, res) => {
     const token = crypto.randomBytes(32).toString('hex');
     await dockRest('POST', '', { token_hash: dockHash(token), twitch_id: u.id, twitch_login: u.login, display_name: u.display_name, avatar: u.profile_image_url,
       access_token: d.access_token, refresh_token: d.refresh_token, expires_at: new Date(Date.now() + (d.expires_in || 14000) * 1000).toISOString(),
-      scopes: (d.scope || []).join(' '), last_seen: new Date().toISOString() });
+      scopes: (Array.isArray(d.scope) ? d.scope : String(d.scope || '').split(' ')).join(' '), last_seen: new Date().toISOString() });
     res.json({ token, user: { login: u.login, display: u.display_name, avatar: u.profile_image_url } });
   } catch (e) { console.error('[panel] poll:', e.message); res.status(500).json({ error: 'Error del servidor, intenta de nuevo' }); }
 });
@@ -2477,7 +2479,9 @@ app.get('/api/panel/me', panelAuth, async (req, res) => {
     const bots = [...DOCK_BOTS]; if (st?.custom_bot_username) bots.push(String(st.custom_bot_username).toLowerCase());
     if (process.env.MAIN_BOT_LOGIN) bots.push(String(process.env.MAIN_BOT_LOGIN).toLowerCase());
     res.set('Cache-Control', 'no-store');
+    const have = String(req.dock.scopes || '').split(' ');
     res.json({ id: req.dock.twitch_id, login: req.dock.twitch_login, display: req.dock.display_name, avatar: req.dock.avatar,
+      need_relogin: DOCK_NEEDED.some(x => !have.includes(x)),
       bot_active: !!st?.approved, pro: isProPlan(effectivePlan(st)), bots: [...new Set(bots)],
       shortcuts: Array.isArray(st?.feature_flags?.dock_shortcuts) ? st.feature_flags.dock_shortcuts : ['!discord', '!redes'] });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -2655,6 +2659,93 @@ app.get('/api/panel/emotes', panelAuth, async (req, res) => {
     dockEmoteCache.set(key, { at: Date.now(), data });
     res.set('Cache-Control', 'no-store');
     res.json(data);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Mensaje fijado (Twitch: PUT/GET/DELETE chat/pins; usa moderator:manage:chat_messages, que el panel ya tenía) ──
+app.get('/api/panel/pin', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id;
+    const x = await dockHelix(req, 'GET', `chat/pins?broadcaster_id=${me}&moderator_id=${me}`);
+    if (x.status >= 300) return res.json({ pin: null });
+    const p = x.data?.data?.[0];
+    res.set('Cache-Control', 'no-store');
+    res.json({ pin: p ? { message_id: p.message_id, user: p.sender_user_name || p.sender_user_login, login: p.sender_user_login, text: p.message?.text || '', ends_at: p.ends_at || null } : null });
+  } catch (e) { res.json({ pin: null }); }
+});
+app.post('/api/panel/pin', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id, mid = String(req.body?.message_id || '');
+    if (!/^[a-f0-9-]{36}$/.test(mid)) return res.status(400).json({ error: 'Mensaje inválido' });
+    let x;
+    if (req.body?.unpin) x = await dockHelix(req, 'DELETE', `chat/pins?broadcaster_id=${me}&moderator_id=${me}&message_id=${mid}`);
+    else {
+      const d = parseInt(req.body?.duration, 10);
+      const dur = d > 0 ? `&duration_seconds=${Math.min(1800, Math.max(30, d))}` : '';
+      x = await dockHelix(req, 'PUT', `chat/pins?broadcaster_id=${me}&moderator_id=${me}&message_id=${mid}${dur}`);
+    }
+    if (x.status >= 300) return res.status(x.relogin ? 401 : 400).json({ error: helixMsg(x), relogin: !!x.relogin });
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Quién está en el chat (Twitch: chat/chatters, permiso moderator:read:chatters). Caché de 30 s por canal ──
+const dockChattersCache = new Map();
+app.get('/api/panel/chatters', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id, c = dockChattersCache.get(me);
+    res.set('Cache-Control', 'no-store');
+    if (c && Date.now() - c.at < 30e3) return res.json(c.data);
+    const list = []; let after = '', total = 0;
+    for (let page = 0; page < 5; page++) {
+      const x = await dockHelix(req, 'GET', `chat/chatters?broadcaster_id=${me}&moderator_id=${me}&first=1000${after ? '&after=' + encodeURIComponent(after) : ''}`);
+      if (x.status === 401 || x.status === 403) return res.json({ need_relogin: true, total: 0, list: [] });
+      if (x.status >= 300) break;
+      total = x.data?.total ?? total;
+      (x.data?.data || []).forEach(u => list.push({ id: u.user_id, login: u.user_login, name: u.user_name }));
+      after = x.data?.pagination?.cursor || ''; if (!after) break;
+    }
+    const data = { total: total || list.length, list };
+    dockChattersCache.set(me, { at: Date.now(), data });
+    if (dockChattersCache.size > 2000) dockChattersCache.clear();
+    res.json(data);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Anuncio de color (Twitch: chat/announcements, permiso moderator:manage:announcements) ──
+app.post('/api/panel/anuncio', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id;
+    const message = String(req.body?.message || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 500);
+    if (!message) return res.status(400).json({ error: 'Escribe el anuncio primero' });
+    const color = ['blue', 'green', 'orange', 'purple', 'primary'].includes(req.body?.color) ? req.body.color : 'primary';
+    const x = await dockHelix(req, 'POST', `chat/announcements?broadcaster_id=${me}&moderator_id=${me}`, { message, color });
+    if (x.status >= 300) return res.status(x.relogin ? 401 : 400).json({ error: helixMsg(x), relogin: !!x.relogin });
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── Modos del chat: lento, solo seguidores, solo subs, solo emotes (Twitch: chat/settings, permiso moderator:manage:chat_settings) ──
+app.get('/api/panel/modos', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id;
+    const x = await dockHelix(req, 'GET', `chat/settings?broadcaster_id=${me}`);
+    const d = x.data?.data?.[0] || {};
+    res.set('Cache-Control', 'no-store');
+    res.json({ slow: !!d.slow_mode, slow_wait: d.slow_mode_wait_time || 0, followers: !!d.follower_mode, followers_min: d.follower_mode_duration ?? 0, subs: !!d.subscriber_mode, emotes: !!d.emote_mode });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/panel/modos', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id, b = req.body || {}, body = {};
+    if (b.slow != null) { body.slow_mode = !!b.slow; if (b.slow) body.slow_mode_wait_time = Math.min(120, Math.max(3, parseInt(b.slow_wait, 10) || 30)); }
+    if (b.followers != null) { body.follower_mode = !!b.followers; if (b.followers) body.follower_mode_duration = Math.min(129600, Math.max(0, parseInt(b.followers_min, 10) || 10)); }
+    if (b.subs != null) body.subscriber_mode = !!b.subs;
+    if (b.emotes != null) body.emote_mode = !!b.emotes;
+    if (!Object.keys(body).length) return res.status(400).json({ error: 'Nada que cambiar' });
+    const x = await dockHelix(req, 'PATCH', `chat/settings?broadcaster_id=${me}&moderator_id=${me}`, body);
+    if (x.status >= 300) return res.status(x.relogin ? 401 : 400).json({ error: helixMsg(x), relogin: !!x.relogin });
+    res.json({ success: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
