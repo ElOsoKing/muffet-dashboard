@@ -2355,24 +2355,48 @@ async function panelAuth(req, res, next) {
   } catch (e) { res.status(500).json({ error: e.message }); }
 }
 
-// Token de Twitch del panel, refrescado si venció (duran 4 h; el refresh es de un solo uso)
+// Token de Twitch del panel, refrescado si venció (duran 4 h; el refresh de Twitch es de UN solo uso).
+// Varias peticiones del mismo panel llegan a la vez: si todas refrescaban, la primera gastaba el refresh y las demás
+// fallaban → el panel creía que lo habían sacado y pedía entrar otra vez. Ahora hay un solo refresh por sesión a la vez,
+// y si Twitch dice que el refresh ya se usó, se relee la sesión de la base por si otro lo renovó primero.
+const dockRefreshing = new Map(); // token_hash → promesa del refresh en curso
 async function dockToken(req, force) {
   const s = req.dock;
   if (!force && s.access_token && s.expires_at && new Date(s.expires_at).getTime() - Date.now() > 120e3) return s.access_token;
-  if (!s.refresh_token) return null;
-  const r = await fetch(`${TW_ID}/oauth2/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: twForm({ grant_type: 'refresh_token', refresh_token: s.refresh_token }), signal: AbortSignal.timeout(10000) });
-  const d = await r.json().catch(() => ({}));
-  if (!d.access_token) { console.error('[panel] no se pudo refrescar:', d.message || r.status); return null; }
-  const upd = { access_token: d.access_token, refresh_token: d.refresh_token || s.refresh_token, expires_at: new Date(Date.now() + (d.expires_in || 14000) * 1000).toISOString() };
-  Object.assign(s, upd);
-  await dockRest('PATCH', `token_hash=eq.${req.dockHash}`, upd).catch(e => console.error('[panel]', e.message));
-  return s.access_token;
+  if (dockRefreshing.has(req.dockHash)) return dockRefreshing.get(req.dockHash);
+  const p = (async () => {
+    // ¿Otra petición ya lo renovó mientras tanto? (la caché pudo quedar vieja)
+    const fresh = (await dockRest('GET', `token_hash=eq.${req.dockHash}&limit=1`).catch(() => null))?.[0];
+    if (fresh && fresh.refresh_token !== s.refresh_token) {
+      Object.assign(s, { access_token: fresh.access_token, refresh_token: fresh.refresh_token, expires_at: fresh.expires_at });
+      if (!force && new Date(fresh.expires_at).getTime() - Date.now() > 120e3) return s.access_token;
+    }
+    if (!s.refresh_token) return null;
+    let r, d;
+    try {
+      r = await fetch(`${TW_ID}/oauth2/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: twForm({ grant_type: 'refresh_token', refresh_token: s.refresh_token }), signal: AbortSignal.timeout(10000) });
+      d = await r.json().catch(() => ({}));
+    } catch (e) { return 'temp'; } // Twitch no respondió: no es motivo para sacar al usuario
+    if (!d.access_token) {
+      if (r.status >= 500 || r.status === 429) return 'temp';
+      console.error('[panel] no se pudo refrescar:', d.message || r.status);
+      return null;
+    }
+    const upd = { access_token: d.access_token, refresh_token: d.refresh_token || s.refresh_token, expires_at: new Date(Date.now() + (d.expires_in || 14000) * 1000).toISOString() };
+    Object.assign(s, upd);
+    dockSessCache.set(req.dockHash, { s, at: Date.now() });
+    await dockRest('PATCH', `token_hash=eq.${req.dockHash}`, upd).catch(e => console.error('[panel]', e.message));
+    return s.access_token;
+  })().finally(() => dockRefreshing.delete(req.dockHash));
+  dockRefreshing.set(req.dockHash, p);
+  return p;
 }
 
 async function dockHelix(req, method, pathQs, body) {
   for (let i = 0; i < 2; i++) {
     const tok = await dockToken(req, i === 1);
+    if (tok === 'temp') return { status: 503, data: { message: 'Twitch no respondió, intenta en unos segundos' } };
     if (!tok) return { status: 401, data: { message: 'Twitch cerró la sesión del panel. Entra otra vez.' }, relogin: true };
     const r = await fetch(`${TW_API}/helix/${pathQs}`, { method, headers: { Authorization: `Bearer ${tok}`, 'Client-Id': DOCK_CLIENT_ID, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000) });

@@ -252,7 +252,12 @@ function toast(m, bad) { const t = $('toast'); t.textContent = m; t.classList.to
 async function api(path, opt = {}) {
   const r = await fetch(path, { ...opt, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opt.headers || {}) } });
   const d = await r.json().catch(() => ({}));
-  if (r.status === 401 && token && (d.error === 'login' || d.relogin)) { logoutLocal(d.message || d.error); throw new Error('login'); }
+  if (r.status === 401 && token && (d.error === 'login' || d.relogin)) {
+    // Si otro panel (chat/acciones) ya volvió a entrar, aquí se usa su sesión nueva en vez de cerrar y borrarla
+    const ls = LS.get('silkly_panel_token');
+    if (ls && ls !== token && !opt._retry) { token = ls; return api(path, { ...opt, _retry: true }); }
+    logoutLocal(d.message || d.error); throw new Error('login');
+  }
   if (!r.ok) throw new Error(d.error || 'Error de conexión');
   return d;
 }
