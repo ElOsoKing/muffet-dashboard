@@ -62,7 +62,7 @@ button{font-family:inherit;cursor:pointer}
 .ev .sm{color:#cfc9de;font-size:12px;margin-top:2px;word-wrap:break-word}
 .ev button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;flex:0 0 auto}
 .ev button:hover{background:rgba(255,255,255,.16)}
-.e-sub{background:#30244f}.e-gift{background:#3b2445}.e-raid{background:#3b3218}.e-bits{background:#1d2c45}.e-follow{background:#2c1f36}.e-tip{background:#173826}.e-voice{background:#16352a}.e-ann{background:#2a2440}.e-redeem{background:#2d2416}
+.e-sub{background:#30244f}.e-gift{background:#3b2445}.e-raid{background:#3b3218}.e-bits{background:#1d2c45}.e-follow{background:#2c1f36}.e-tip{background:#173826}.e-voice{background:#16352a}.e-ann{background:#2a2440}.e-poll{background:#1d2338}.e-pred{background:#2a1d38}.e-title{background:#1f2a2a}.e-redeem{background:#2d2416}
 .sys{color:#7d7890;font-size:11px;padding:3px 10px;text-align:center}
 .modn{color:#b9a8e8;font-size:11px;padding:3px 10px;background:#1c1926}
 #more{position:absolute;left:50%;transform:translateX(-50%);bottom:120px;background:#5b3fb5;color:#fff;border:0;border-radius:999px;padding:5px 14px;font-size:12px;font-weight:700;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.4)}
@@ -133,6 +133,11 @@ button{font-family:inherit;cursor:pointer}
 .relog{margin:6px 10px 2px;padding:7px 10px;border-radius:8px;background:#2f2a16;border:1px solid #5a4a1c;color:#ffe2a0;font-size:12px;line-height:1.45}
 .relog button{background:none;border:0;color:#c9b6ff;text-decoration:underline;font-size:12px;padding:0}
 .rpl{font-size:11px;color:#8b869c;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lvc{margin:6px 10px 2px;padding:7px 10px;border-radius:8px;background:#1d2338;border:1px solid #33407a;font-size:12px}
+.lvc .q{font-weight:700;margin-bottom:3px;display:flex;gap:6px}.lvc .q span{margin-left:auto;font-weight:600;color:#9fb0e8;font-size:11px}
+.lvb{height:18px;border-radius:5px;background:#272334;position:relative;overflow:hidden;margin-top:3px}
+.lvb i{position:absolute;left:0;top:0;bottom:0;background:#3d4fa0}.lvb.p1 i{background:#9e2b6a}
+.lvb b{position:relative;padding:0 7px;font-size:11px;line-height:18px;display:flex;justify-content:space-between;font-weight:600}
 .pinc{margin:6px 10px 2px;padding:7px 10px;border-radius:8px;background:#241f38;border:1px solid #4b3f78;font-size:12px;display:flex;gap:8px;align-items:flex-start}
 .pinc .pb{flex:1;min-width:0;word-wrap:break-word}
 .pinc small{display:block;color:#9d93c2;font-size:10px;margin-bottom:2px}
@@ -203,6 +208,7 @@ button{font-family:inherit;cursor:pointer}
   </div>
   <div class="relog hide" id="relog">✨ Hay funciones nuevas en el panel (lista de viewers, anuncios, modos del chat). Para usarlas, vuelve a entrar con Twitch una vez. <button id="bRelog">Volver a entrar</button></div>
   <div class="pinc hide" id="pinc"></div>
+  <div id="livec"></div>
 </div>
 <div class="pop hide" id="modes">
   <div class="t">Modos del chat</div>
@@ -315,8 +321,8 @@ async function boot() {
   api('/api/panel/badges').then(b => { badges = b || {}; }).catch(() => {});
   loadEmotes();
   $('relog').classList.toggle('hide', !me.need_relogin);
-  connect(); pollEvents(); loadPin(); loadChatters();
-  if (!window._timers) { window._timers = 1; setInterval(pollEvents, 10000); setInterval(loadPin, 30000); setInterval(loadChatters, 60000); }
+  connect(); pollEvents(); loadPin(); loadChatters(); loadLive();
+  if (!window._timers) { window._timers = 1; setInterval(pollEvents, 10000); setInterval(loadPin, 30000); setInterval(loadChatters, 60000); setInterval(loadLive, 8000); setInterval(drawLive, 1000); }
 }
 
 /* ───────── Preferencias ───────── */
@@ -576,6 +582,42 @@ function setAnn(on) {
 $('bAnn').onclick = () => setAnn($('ann').classList.contains('hide'));
 $('annX').onclick = () => setAnn(false);
 $('ann').querySelectorAll('.cdot').forEach(b => b.onclick = () => { annColor = b.dataset.c; $('ann').querySelectorAll('.cdot').forEach(x => x.classList.toggle('on', x === b)); $('txt').focus(); });
+
+/* ───────── Encuesta, predicción y cambios de título en vivo ───────── */
+let live = null, liveFirst = true;
+async function loadLive() {
+  let d; try { d = await api('/api/panel/acciones/estado'); } catch (e) { return; }
+  const prev = live; live = d;
+  if (!liveFirst && prev) {
+    // Avisos dentro del chat cuando algo empieza, termina o cambia
+    if (d.poll && (!prev.poll || prev.poll.id !== d.poll.id)) push(evBox('poll', '📊', `<b>Encuesta:</b> ${esc(d.poll.title)}`, d.poll.choices.map(c => c.title).join(' · ')));
+    if (prev.poll && (!d.poll || d.poll.id !== prev.poll.id)) { const w = [...prev.poll.choices].sort((a, b) => b.votes - a.votes)[0]; push(evBox('poll', '📊', `<b>Encuesta terminada:</b> ${esc(prev.poll.title)}`, w && w.votes ? `Ganó: ${w.title} (${w.votes} votos)` : 'Sin votos')); }
+    if (d.prediction && (!prev.prediction || prev.prediction.id !== d.prediction.id)) push(evBox('pred', '🔮', `<b>Predicción:</b> ${esc(d.prediction.title)}`, d.prediction.outcomes.map(o => o.title).join(' vs ')));
+    if (d.prediction && prev.prediction && prev.prediction.id === d.prediction.id && prev.prediction.status === 'ACTIVE' && d.prediction.status === 'LOCKED') push(evBox('pred', '🔒', `<b>Apuestas cerradas:</b> ${esc(d.prediction.title)}`));
+    if (prev.prediction && (!d.prediction || d.prediction.id !== prev.prediction.id)) push(evBox('pred', '🔮', `<b>Predicción terminada:</b> ${esc(prev.prediction.title)}`));
+    if (d.title && prev.title && d.title !== prev.title) push(evBox('title', '📝', '<b>Nuevo título</b>', d.title));
+    if (d.game_name && prev.game_name && d.game_name !== prev.game_name) push(evBox('title', '🎮', `<b>Nueva categoría:</b> ${esc(d.game_name)}`));
+  }
+  liveFirst = false; drawLive();
+}
+const lvLeft = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`; };
+function drawLive() {
+  const el = $('livec'); if (!live) return;
+  let h = '';
+  const p = live.poll;
+  if (p) {
+    const tot = p.choices.reduce((a, c) => a + c.votes, 0);
+    h += `<div class="lvc"><div class="q">📊 ${esc(p.title)}<span>quedan ${lvLeft(new Date(p.ends) - Date.now())}</span></div>` +
+      p.choices.map(c => { const pc = tot ? Math.round(c.votes / tot * 100) : 0; return `<div class="lvb"><i style="width:${pc}%"></i><b><span>${esc(c.title)}</span><span>${pc}% (${c.votes})</span></b></div>`; }).join('') + '</div>';
+  }
+  const d = live.prediction;
+  if (d) {
+    const tot = d.outcomes.reduce((a, o) => a + o.points, 0);
+    h += `<div class="lvc"><div class="q">🔮 ${esc(d.title)}<span>${d.status === 'ACTIVE' ? 'apuestas abiertas · ' + lvLeft(new Date(d.locks) - Date.now()) : 'apuestas cerradas'}</span></div>` +
+      d.outcomes.map((o, i) => { const pc = tot ? Math.round(o.points / tot * 100) : 0; return `<div class="lvb ${i ? 'p1' : ''}"><i style="width:${pc}%"></i><b><span>${esc(o.title)}</span><span>${o.points.toLocaleString('es')} pts · ${o.users}</span></b></div>`; }).join('') + '</div>';
+  }
+  if (el._h !== h) { el.innerHTML = h; el._h = h; }
+}
 
 /* ───────── Mensaje fijado ───────── */
 let pinNow = null;

@@ -140,6 +140,7 @@ select.in{appearance:none;cursor:pointer}
       <div class="dd" style="flex:1;min-width:0"><input class="in" id="tGame" placeholder="🎮 Categoría (escribe para buscar)" autocomplete="off"><div class="ddl hide" id="gList"></div></div>
       <button class="bt pr" id="tSave">Guardar</button>
     </div>
+    <div class="res hide" id="tNew"><div class="note">📝 Cambió en Twitch mientras escribías:</div><div style="font-size:12px;margin-top:3px" id="tNewTxt"></div><div class="row"><button class="bt" id="tNewUse">Usar el de Twitch</button><button class="bt" id="tNewX">Mantener el mío</button></div></div>
     <div class="chips" id="presets"></div>
   </div>
 
@@ -261,15 +262,28 @@ async function boot() {
   $('vLogin').classList.add('hide'); $('vMain').classList.remove('hide');
   renderOpts(); await refresh(true); obsConnect();
 }
-let firstFill = true;
+let firstFill = true, shown = { title: '', game_id: '' };
+// Lo que está en Twitch ahora. Si el título o la categoría cambian por fuera (otra app, una IA, el celular),
+// se actualizan solos aquí; si estabas escribiendo, no se pisa: sale un aviso para usar el nuevo.
+function fillChannel() {
+  $('tTitle').value = st.title; $('tGame').value = st.game_name; gameSel = { id: st.game_id, name: st.game_name }; updCnt();
+  shown = { title: st.title, game_id: st.game_id, game_name: st.game_name }; $('tNew').classList.add('hide');
+}
+function channelChanged() {
+  const editing = document.activeElement === $('tTitle') || document.activeElement === $('tGame') || $('tTitle').value !== shown.title || $('tGame').value !== (shown.game_name ?? $('tGame').value);
+  if (!editing) { fillChannel(); flash($('tTitle')); toast('📝 El título o la categoría cambiaron en Twitch'); return; }
+  $('tNewTxt').textContent = `${st.title}${st.game_name ? ' · ' + st.game_name : ''}`; $('tNew').classList.remove('hide');
+}
+function flash(el) { el.style.transition = 'box-shadow .2s'; el.style.boxShadow = '0 0 0 2px #40d090'; setTimeout(() => el.style.boxShadow = '', 1500); }
 async function refresh(first) {
   clearTimeout(stTimer);
   try {
     st = await api('/api/panel/acciones/estado');
-    if (first || firstFill) { $('tTitle').value = st.title; $('tGame').value = st.game_name; gameSel = { id: st.game_id, name: st.game_name }; updCnt(); firstFill = false; }
+    if (first || firstFill) { fillChannel(); firstFill = false; }
+    else if (st.title !== shown.title || st.game_id !== shown.game_id) channelChanged();
     renderPills(); renderPresets(); renderPoll(); renderPred();
   } catch (e) { if (e.message === 'login') return; if (first) { $('pills').innerHTML = '<span class="pill bad">No se pudo conectar con SilklyBot</span>'; } }
-  stTimer = setTimeout(refresh, (st?.poll || st?.prediction) ? 4000 : 12000);
+  stTimer = setTimeout(refresh, (st?.poll || st?.prediction) ? 4000 : 8000);
 }
 const two = n => String(n).padStart(2, '0');
 const fmtDur = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
@@ -312,6 +326,8 @@ $('bMark').onclick = () => run($('bMark'), async () => {
 let gameSel = { id: '', name: '' }, gTimer = null;
 function updCnt() { const n = $('tTitle').value.length; $('tCnt').textContent = `${n}/140`; $('tCnt').classList.toggle('over', n >= 140); }
 $('tTitle').addEventListener('input', updCnt);
+$('tNewUse').onclick = () => fillChannel();
+$('tNewX').onclick = () => { shown = { title: st.title, game_id: st.game_id, game_name: st.game_name }; $('tNew').classList.add('hide'); };
 $('tTitle').addEventListener('keydown', e => { if (e.key === 'Enter') $('tSave').click(); });
 $('tGame').addEventListener('input', () => {
   clearTimeout(gTimer);
@@ -333,6 +349,7 @@ $('tSave').onclick = () => run($('tSave'), async () => {
   }
   await post('/api/panel/acciones/canal', body);
   st.title = body.title; if (body.game_id != null) { st.game_id = gameSel.id; st.game_name = gameSel.name; }
+  shown = { title: st.title, game_id: st.game_id, game_name: st.game_name }; $('tNew').classList.add('hide');
   toast('✅ Título y categoría guardados');
 });
 // Atajos por juego: un clic pone el título y la categoría guardados
@@ -366,10 +383,20 @@ $('bRaid').onclick = () => {
   if (!uName()) return toast('Escribe el canal', true);
   confirm2($('bRaid'), '¿Raid? Toca otra vez', () => run($('bRaid'), async () => {
     const d = await post('/api/panel/acciones/raid', { login: uName() });
-    $('raidTxt').textContent = `🚀 Raid a ${d.display} en camino (sale en unos 90 s)`; $('raidRes').classList.remove('hide');
+    raidTo = d.display; raidEnd = Date.now() + 90e3; $('raidRes').classList.remove('hide'); tickRaid();
   }));
 };
-$('raidCancel').onclick = () => run($('raidCancel'), async () => { await post('/api/panel/acciones/raid', { cancel: true }); $('raidRes').classList.add('hide'); toast('Raid cancelado'); });
+$('raidCancel').onclick = () => run($('raidCancel'), async () => { await post('/api/panel/acciones/raid', { cancel: true }); raidEnd = 0; $('raidRes').classList.add('hide'); toast('Raid cancelado'); });
+// Twitch no deja dar "Raid ahora" desde una app: sale solo al terminar la cuenta, o tocando "Raid Now" en Twitch
+let raidTo = '', raidEnd = 0;
+function tickRaid() {
+  if (!raidEnd) return;
+  const left = Math.ceil((raidEnd - Date.now()) / 1000);
+  if (left <= 0) { $('raidTxt').innerHTML = `🚀 Raid a <b>${esc(raidTo)}</b> enviado`; $('raidCancel').classList.add('hide'); raidEnd = 0; setTimeout(() => $('raidRes').classList.add('hide'), 8000); return; }
+  $('raidCancel').classList.remove('hide');
+  $('raidTxt').innerHTML = `🚀 Raid a <b>${esc(raidTo)}</b> sale en <b>${left} s</b><br><span style="font-size:11px">Para mandarlo ya, toca <b>Raid Now</b> en Twitch (Twitch no deja hacerlo desde otra app)</span>`;
+  setTimeout(tickRaid, 1000);
+}
 
 /* ───────── Encuesta ───────── */
 let opts = ['', ''];
