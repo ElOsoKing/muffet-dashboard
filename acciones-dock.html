@@ -277,6 +277,7 @@ function channelChanged() {
 function flash(el) { el.style.transition = 'box-shadow .2s'; el.style.boxShadow = '0 0 0 2px #40d090'; setTimeout(() => el.style.boxShadow = '', 1500); }
 async function refresh(first) {
   clearTimeout(stTimer);
+  if (document.hidden && !first) { stTimer = setTimeout(refresh, 8000); return; }
   try {
     st = await api('/api/panel/acciones/estado');
     if (first || firstFill) { fillChannel(); firstFill = false; }
@@ -303,10 +304,9 @@ function renderPills() {
     } else h += '<span class="pill ok">OBS conectado</span>';
   } else if (LS.get('silkly_obs')) h += `<span class="pill warn link" id="pObs">${obsSt.err ? esc(obsSt.err) : 'Conectando con OBS…'}</span>`;
   else h += '<span class="pill link" id="pObs">+ Conectar OBS para ver bitrate</span>';
-  $('pills').innerHTML = h;
-  if ($('pObs')) $('pObs').onclick = openObs;
+  if ($('pills')._h !== h) { $('pills').innerHTML = h; $('pills')._h = h; if ($('pObs')) $('pObs').onclick = openObs; }
 }
-setInterval(() => { const p = $('pLive'); if (p && st) p.textContent = 'EN VIVO ' + fmtDur(obsSt.active ? obsSt.durMs + (Date.now() - obsSt.at) : Date.now() - new Date(st.started_at)); tickPoll(); }, 1000);
+setInterval(() => { if (document.hidden) return; const p = $('pLive'); if (p && st) p.textContent = 'EN VIVO ' + fmtDur(obsSt.active ? obsSt.durMs + (Date.now() - obsSt.at) : Date.now() - new Date(st.started_at)); tickPoll(); }, 1000);
 
 /* ───────── Clip y marcador ───────── */
 let clipUrl = '';
@@ -491,7 +491,8 @@ function obsConnect(onDone) {
     if (ev.code !== 4009 && LS.get('silkly_obs')) obsRetry = setTimeout(() => obsConnect(), wasReady ? 3000 : 15000);
   };
 }
-function obsPoll() { if (obs && obs.readyState === 1) obs.send(JSON.stringify({ op: 6, d: { requestType: 'GetStreamStatus', requestId: 'ss' + (++obsReq) } })); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token) { refresh(); obsPoll(); } });
+function obsPoll() { if (document.hidden) { obsLast = null; return; } if (obs && obs.readyState === 1) obs.send(JSON.stringify({ op: 6, d: { requestType: 'GetStreamStatus', requestId: 'ss' + (++obsReq) } })); }
 function openObs() {
   const cfg = (() => { try { return JSON.parse(LS.get('silkly_obs') || 'null'); } catch (e) { return null; } })() || {};
   $('oPort').value = cfg.port || 4455; $('oPass').value = cfg.pass || ''; $('oErr').textContent = ''; $('obsModal').classList.remove('hide'); $('oPass').focus();

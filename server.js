@@ -2561,7 +2561,8 @@ async function dockUsers(req, logins) {
     const part = miss.slice(i, i + 100);
     const x = await dockHelix(req, 'GET', 'users?' + part.map(l => 'login=' + encodeURIComponent(l)).join('&'));
     (x?.data?.data || []).forEach(u => {
-      const v = { avatar: u.profile_image_url || null, display: u.display_name, created_at: u.created_at || null };
+      // Foto chica (70x70): Twitch la da en 300x300 y el panel la muestra a 18-38 px; 300x300 decodificada ocupa ~360 KB por persona
+      const v = { avatar: u.profile_image_url ? String(u.profile_image_url).replace(/-profile_image-\d+x\d+\./, '-profile_image-70x70.') : null, display: u.display_name, created_at: u.created_at || null };
       dockUserCache.set(u.login, { at: Date.now(), u: v }); out[u.login] = v;
     });
   }

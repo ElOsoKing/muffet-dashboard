@@ -13,9 +13,11 @@ html,body{background:#15131c;color:#ece9f5;font:13px/1.35 'Inter',system-ui,sans
 ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#332e42;border-radius:8px}
 .h{position:sticky;top:0;z-index:3;background:#1c1926;border-bottom:1px solid #2a2635}
 .top{display:flex;align-items:center;gap:8px;padding:9px 12px}
-.dot{width:8px;height:8px;border-radius:50%;background:#40d090;animation:pulse 2s infinite}
-.dot.off{background:#ff5c7a;animation:none}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(64,208,144,.55)}70%{box-shadow:0 0 0 7px rgba(64,208,144,0)}100%{box-shadow:0 0 0 0 rgba(64,208,144,0)}}
+.dot{width:8px;height:8px;border-radius:50%;background:#40d090;position:relative;flex:0 0 8px}
+.dot::after{content:'';position:absolute;inset:0;border-radius:50%;background:rgba(64,208,144,.55);animation:pulse 2s infinite;will-change:transform,opacity}
+.dot.off{background:#ff5c7a}.dot.off::after{animation:none;opacity:0}
+@keyframes pulse{0%{transform:scale(1);opacity:1}70%{transform:scale(2.75);opacity:0}100%{transform:scale(2.75);opacity:0}}
+.paused .dot::after{animation-play-state:paused}
 .top b{font-weight:700}
 .top small{font-size:11px;color:#7d7890}
 .top button{margin-left:auto;background:#221f2d;border:1px solid #332e42;color:#cfc9de;border-radius:7px;height:26px;min-width:30px;padding:0 7px;cursor:pointer;font-size:13px}
@@ -95,7 +97,11 @@ function drawChips() {
   $('ch').innerHTML = [['all', 'Todo'], ...kinds.map(k => [k, T[k][2]])].map(([k, l]) => `<button class="${filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('');
   $('ch').querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.f; draw(); });
 }
-function draw(flashIds) {
+let lastSig = '';
+function draw(flashIds, force) {
+  const sig = filter + '|' + items.map(i => `${i.id}:${i.thanked ? 1 : 0}:${i.status || ''}:${fresh.has(i.id) ? 1 : 0}`).join(',');
+  if (!force && sig === lastSig && !(flashIds && flashIds.size)) return;
+  lastSig = sig;
   drawChips();
   const v = items.filter(i => filter === 'all' || i.event === filter);
   $('list').innerHTML = v.length ? v.map(i => {
@@ -139,6 +145,7 @@ async function act(id, what) {
   } catch (e) { toast('Error de conexión'); }
 }
 async function load() {
+  if (document.hidden) return;
   try {
     const r = await fetch(`${API}?k=${encodeURIComponent(key)}`, { cache: 'no-store' });
     const d = await r.json().catch(() => ({}));
@@ -170,7 +177,8 @@ document.addEventListener('click', e => { if (e.target.closest('[data-act="thank
 $('snd').onclick = () => { sound = !sound; try { localStorage.setItem('silkly-act-sound', sound ? '1' : '0'); } catch (e) {} paintSnd(); if (sound) ding(); };
 function paintSnd() { $('snd').textContent = sound ? '🔔' : '🔕'; $('snd').classList.toggle('mute', !sound); }
 paintSnd();
-setInterval(() => document.querySelectorAll('.t[data-ts]').forEach(el => el.textContent = ago(el.dataset.ts)), 30000);
+setInterval(() => { if (!document.hidden) document.querySelectorAll('.t[data-ts]').forEach(el => el.textContent = ago(el.dataset.ts)); }, 30000);
+document.addEventListener('visibilitychange', () => { document.body.classList.toggle('paused', document.hidden); if (!document.hidden) load(); });
 load();
 setInterval(load, 4000);
 </script>

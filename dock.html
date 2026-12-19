@@ -166,6 +166,9 @@ function setMode(m, remember = true) {
 }
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => { if (t.dataset.m !== mode) setMode(t.dataset.m); });
 
+// Solo tocar el HTML si cambió (antes la cola y las notas se reconstruían enteras cada 2,5 s)
+function setHTML(el, h) { if (el._h !== h) { el.innerHTML = h; el._h = h; } }
+function setBg(el, v) { if (el._bg !== v) { el.style.backgroundImage = v; el._bg = v; } }
 function render() {
   if (!S) return;
   const hasSp = !!(S.spotify && S.spotify.connected);
@@ -184,7 +187,7 @@ function renderYt() {
   $('srcTxt').textContent = !on ? 'Sin overlay' : (st.state === 'paused' ? 'En pausa' : (st.source === 'viewer' ? 'Pedido del chat' : 'Playlist'));
   $('title').textContent = on && st.title ? st.title : (S.online ? 'Nada sonando' : '—');
   $('author').textContent = on ? (st.author || '') : '';
-  $('thumb').style.backgroundImage = on && st.videoId ? `url(https://img.youtube.com/vi/${encodeURIComponent(st.videoId)}/mqdefault.jpg)` : '';
+  setBg($('thumb'), on && st.videoId ? `url(https://img.youtube.com/vi/${encodeURIComponent(st.videoId)}/mqdefault.jpg)` : '');
   $('bPlay').textContent = on && st.state === 'paused' ? '▶' : '⏸';
   const can = !!S.online && !dead;
   $('bPlay').disabled = !can; $('bSkip').disabled = !can; $('vol').disabled = !can;
@@ -193,14 +196,14 @@ function renderYt() {
   $('bClear').disabled = !S.total || dead;
   if (!S.total) { clearArmed = 0; $('bClear').classList.remove('sure'); $('bClear').textContent = 'Vaciar cola'; }
   const q = S.queue || [];
-  $('queue').innerHTML = q.length ? q.map((v, i) => `
+  setHTML($('queue'), q.length ? q.map((v, i) => `
     <div class="item">
       <img loading="lazy" src="https://img.youtube.com/vi/${encodeURIComponent(v.videoId)}/default.jpg" alt="">
       <div class="t"><div title="${esc(v.title)}">${esc(v.title || v.videoId)}</div><div>@${esc(v.requestedBy || '?')}${v.durationSec ? ' · ' + fmt(v.durationSec) : ''}</div></div>
       ${i === 0 && !(on && st.source === 'viewer' && st.videoId === v.videoId) ? `<button data-act="playnow" title="Reproducir ya">▶</button>` : ''}
       <button data-act="remove" data-id="${esc(v.videoId)}" title="Quitar de la cola">✕</button>
     </div>`).join('') + (S.total > q.length ? `<div class="empty">… y ${S.total - q.length} más</div>` : '')
-    : '<div class="empty">La cola está vacía. Los pedidos del chat aparecen aquí.</div>';
+    : '<div class="empty">La cola está vacía. Los pedidos del chat aparecen aquí.</div>');
 }
 
 function renderSp() {
@@ -213,7 +216,7 @@ function renderSp() {
   $('srcTxt').textContent = !ok ? 'Spotify' : (sp.playing ? 'Spotify' : 'En pausa');
   $('title').textContent = ok ? (sp.track || 'Nada sonando') : '—';
   $('author').textContent = ok ? (sp.artist || '') : '';
-  $('thumb').style.backgroundImage = ok && sp.image ? `url("${String(sp.image).replace(/"/g, '%22')}")` : '';
+  setBg($('thumb'), ok && sp.image ? `url("${String(sp.image).replace(/"/g, '%22')}")` : '');
   $('bPlay').textContent = ok && !sp.playing ? '▶' : '⏸';
   const canWake = !sp.error && !sp.active; // inactivo por mucho rato: ▶ intenta despertar Spotify
   if (canWake) $('bPlay').textContent = '▶';
@@ -223,14 +226,14 @@ function renderSp() {
   $('vol').disabled = !volOk;
   if (!draggingVol && sp.volume != null) { $('vol').value = sp.volume; $('volTxt').textContent = sp.volume + '%'; }
   if (!volOk) { if (!draggingVol) $('vol').value = 0; $('volTxt').textContent = '—'; }
-  $('spnote').innerHTML = ok
+  setHTML($('spnote'), ok
     ? `Dispositivo: <b>${esc(sp.device || '?')}</b>${volOk ? '' : '<br>Este dispositivo no permite cambiar el volumen desde aquí.'}<br>Pausa, saltar y volumen necesitan Spotify Premium.`
-    : 'Pausa, saltar y volumen necesitan Spotify Premium y un dispositivo con Spotify abierto.';
+    : 'Pausa, saltar y volumen necesitan Spotify Premium y un dispositivo con Spotify abierto.');
 }
 
 // El tiempo avanza solo entre consulta y consulta
 function tick() {
-  if (!S) return;
+  if (!S || document.hidden) return;
   let cur = 0, dur = 0;
   if (mode === 'sp') {
     const sp = S.spotify || {};
@@ -241,8 +244,10 @@ function tick() {
     if (S.online && st) { dur = st.duration || 0; cur = st.current || 0; if (st.state === 'playing') cur += (Date.now() - T0) / 1000 + Math.max(0, (S.now - st.ts)) / 1000; }
   }
   if (dur) cur = Math.min(cur, dur);
-  $('fill').style.width = dur ? (cur / dur * 100).toFixed(1) + '%' : '0%';
-  $('tCur').textContent = fmt(cur); $('tDur').textContent = dur ? fmt(dur) : '0:00';
+  const w = dur ? (cur / dur * 100).toFixed(1) + '%' : '0%', tc = fmt(cur), td = dur ? fmt(dur) : '0:00';
+  if ($('fill')._w !== w) { $('fill').style.width = w; $('fill')._w = w; }
+  if ($('tCur').textContent !== tc) $('tCur').textContent = tc;
+  if ($('tDur').textContent !== td) $('tDur').textContent = td;
 }
 
 async function control(action, extra) {
@@ -307,7 +312,7 @@ $('queue').onclick = async (e) => {
 };
 
 if (!channel || !key) fatal('Falta el link completo. Copia el link del dock desde el dashboard de SilklyBot.');
-else { document.body.classList.toggle('sp', mode === 'sp'); document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.m === mode)); poll(); setInterval(poll, 2500); setInterval(tick, 500); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); }); }
+else { document.body.classList.toggle('sp', mode === 'sp'); document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.m === mode)); poll(); setInterval(poll, 2500); setInterval(tick, 1000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); }); }
 </script>
 </body>
 </html>

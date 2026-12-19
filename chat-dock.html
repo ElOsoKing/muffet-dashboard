@@ -322,7 +322,12 @@ async function boot() {
   loadEmotes();
   $('relog').classList.toggle('hide', !me.need_relogin);
   connect(); pollEvents(); loadPin(); loadChatters(); loadLive();
-  if (!window._timers) { window._timers = 1; setInterval(pollEvents, 10000); setInterval(loadPin, 30000); setInterval(loadChatters, 60000); setInterval(loadLive, 8000); setInterval(drawLive, 1000); }
+  if (!window._timers) {
+    window._timers = 1;
+    setInterval(pollEvents, 10000); setInterval(loadPin, 30000); setInterval(loadChatters, 60000); setInterval(loadLive, 8000); setInterval(drawLive, 1000);
+    setInterval(trimMemory, 120000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && token && me) { pollEvents(); loadPin(); loadLive(); } });
+  }
 }
 
 /* ───────── Preferencias ───────── */
@@ -334,6 +339,22 @@ function applyPrefs() {
   document.body.classList.toggle('nopf', !pf); $('bPf').textContent = 'Fotos en el chat: ' + (pf ? 'sí' : 'no');
 }
 $('bPf').onclick = () => { LS.set('silkly_panel_pf', LS.get('silkly_panel_pf') === '0' ? '1' : '0'); applyPrefs(); };
+
+/* ───────── Limpieza de memoria (cada 2 min) ─────────
+   En un stream largo pasan miles de personas por el chat. Antes se guardaban todas para siempre (con sus últimos
+   mensajes y su foto). Ahora solo se guarda a quien sigue en pantalla o está conectado al chat. */
+function trimMemory() {
+  const keep = new Set([...list.querySelectorAll('.msg[data-login]')].map(el => el.dataset.login));
+  const inChat = new Set(chatters.list.map(c => c.login));
+  if (me?.login) keep.add(me.login);
+  for (const l of Object.keys(users)) {
+    if (keep.has(l)) continue;
+    if (inChat.has(l)) { const u = users[l]; if (u.msgs && u.msgs.length > 5) u.msgs = u.msgs.slice(-5); continue; }
+    delete users[l];
+  }
+  for (const l of Object.keys(pfCache)) if (!keep.has(l) && !inChat.has(l)) delete pfCache[l];
+  if (seenEv.size > 300) { const a = [...seenEv].slice(-200); seenEv.clear(); a.forEach(x => seenEv.add(x)); }
+}
 
 /* ───────── Fotos de perfil (se piden de a muchos juntos) ───────── */
 const pfCache = {}, pfWait = new Set(); let pfTimer = null;
@@ -347,7 +368,7 @@ async function pfLoad() {
   if (!ask.length) return;
   try {
     const m = await api('/api/panel/users?logins=' + ask.join(','));
-    ask.forEach(l => { const v = m[l]; pfCache[l] = v?.avatar || null; if (v) users[l] = Object.assign(users[l] || { msgs: [] }, { avatar: v.avatar, created: v.created_at });
+    ask.forEach(l => { const v = m[l]; if (v?.avatar) v.avatar = String(v.avatar).replace(/-profile_image-\d+x\d+\./, '-profile_image-70x70.'); pfCache[l] = v?.avatar || null; if (v) users[l] = Object.assign(users[l] || { msgs: [] }, { avatar: v.avatar, created: v.created_at });
       if (v?.avatar) list.querySelectorAll(`img.pf[data-pf="${CSS.escape(l)}"]`).forEach(i => { i.src = v.avatar; }); });
   } catch (e) { ask.forEach(l => { pfCache[l] = null; }); }
   if (pfWait.size) pfTimer = setTimeout(pfLoad, 400);
@@ -365,6 +386,7 @@ $('tabs').onclick = (e) => {
 };
 
 /* ───────── Lista y scroll ───────── */
+const MAX_ROWS = 200; // mensajes que se guardan en pantalla (antes 400); los de más arriba se borran
 const list = $('list');
 list.addEventListener('scroll', () => {
   stick = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
@@ -374,7 +396,7 @@ $('more').onclick = () => { stick = true; scrollEnd(); };
 function scrollEnd() { list.scrollTop = list.scrollHeight; unread = 0; $('more').classList.add('hide'); }
 function push(el) {
   list.appendChild(el);
-  while (list.children.length > 400) list.firstChild.remove();
+  while (list.children.length > MAX_ROWS) list.firstChild.remove();
   if (stick) scrollEnd();
   else if (!el.classList.contains('k-sys')) { unread++; $('more').textContent = `▼ ${unread} mensaje${unread > 1 ? 's' : ''} nuevo${unread > 1 ? 's' : ''}`; $('more').classList.remove('hide'); }
 }
@@ -518,7 +540,7 @@ function onNotice(m) {
 
 /* ───────── Eventos que no pasan por el chat (follows, propinas, notas de voz) ───────── */
 async function pollEvents() {
-  if (!token || !me) return;
+  if (!token || !me || document.hidden) return;
   try {
     const d = await api('/api/panel/eventos');
     const items = (d.items || []).slice().reverse();
@@ -538,7 +560,7 @@ async function pollEvents() {
   } catch (e) {}
 }
 let audio = null;
-function playAudio(url) { try { audio && audio.pause(); audio = new Audio(url); audio.play().catch(() => toast('No se pudo reproducir', true)); } catch (e) {} }
+function playAudio(url) { try { if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); } audio = new Audio(url); audio.play().catch(() => toast('No se pudo reproducir', true)); } catch (e) {} }
 
 /* ───────── Escribir y moderar ───────── */
 async function send(text, opt = {}) {
@@ -586,6 +608,7 @@ $('ann').querySelectorAll('.cdot').forEach(b => b.onclick = () => { annColor = b
 /* ───────── Encuesta, predicción y cambios de título en vivo ───────── */
 let live = null, liveFirst = true;
 async function loadLive() {
+  if (document.hidden) return;
   let d; try { d = await api('/api/panel/acciones/estado'); } catch (e) { return; }
   const prev = live; live = d;
   if (!liveFirst && prev) {
@@ -602,7 +625,8 @@ async function loadLive() {
 }
 const lvLeft = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`; };
 function drawLive() {
-  const el = $('livec'); if (!live) return;
+  const el = $('livec'); if (!live || document.hidden) return;
+  if (!live.poll && !live.prediction && !el._h) return; // nada que dibujar
   let h = '';
   const p = live.poll;
   if (p) {
@@ -622,6 +646,7 @@ function drawLive() {
 /* ───────── Mensaje fijado ───────── */
 let pinNow = null;
 async function loadPin() {
+  if (document.hidden) return;
   try { const d = await api('/api/panel/pin'); pinNow = d.pin; renderPin(); } catch (e) {}
 }
 function renderPin() {
@@ -667,6 +692,7 @@ $('bRelog').onclick = async () => { try { await api('/api/panel/logout', { metho
 /* ───────── Quién está en el chat ───────── */
 let chatters = { total: 0, list: [] }, upanel = null;
 async function loadChatters() {
+  if (document.hidden && !upanel) return;
   try {
     const d = await api('/api/panel/chatters');
     if (d.need_relogin) { $('uCnt').textContent = ''; return; }
@@ -889,7 +915,8 @@ function emoGone(img) { const g = img.closest('.eg'); img.parentNode.remove(); i
 function placeEmo() { $('emo').style.bottom = ($('vFoot').offsetHeight + 6) + 'px'; }
 $('bEmo').onclick = (e) => {
   e.stopPropagation();
-  const open = $('emo').classList.toggle('hide') === false;
+  if (!$('emo').classList.contains('hide')) return closeEmo();
+  $('emo').classList.remove('hide'); const open = true;
   $('bEmo').classList.toggle('on', open);
   if (open) { placeEmo(); $('emoQ').value = ''; renderEmotes(); $('emoQ').focus(); }
 };
@@ -905,8 +932,9 @@ $('emoB').addEventListener('click', e => {
   const pos = Math.min(500, before.length + ins.length); inp.focus(); inp.setSelectionRange(pos, pos);
   const list3 = recents().filter(x => x.n !== name && x.name !== name); list3.unshift({ name, url: b.dataset.u }); LS.set('silkly_panel_recent', JSON.stringify(list3.slice(0, 24)));
 });
-document.addEventListener('click', e => { if (!$('emo').classList.contains('hide') && !$('emo').contains(e.target) && e.target !== $('bEmo')) { $('emo').classList.add('hide'); $('bEmo').classList.remove('on'); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('emo').classList.add('hide'); $('bEmo').classList.remove('on'); } });
+function closeEmo() { if ($('emo').classList.contains('hide')) return; $('emo').classList.add('hide'); $('bEmo').classList.remove('on'); $('emoB').innerHTML = ''; }
+document.addEventListener('click', e => { if (!$('emo').classList.contains('hide') && !$('emo').contains(e.target) && e.target !== $('bEmo')) closeEmo(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeEmo(); });
 
 /* ───────── Atajos ───────── */
 let editSc = false;
