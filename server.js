@@ -5008,7 +5008,7 @@ app.post('/api/checkout', requireAuth, async (req, res) => {
               custom: { twitch_id: String(req.session.user.id) },
             },
             product_options: {
-              redirect_url: `https://muffet-dashboard.onrender.com/dashboard?upgraded=1`,
+              redirect_url: `${/^((www\.)?silklybot\.com|[a-z0-9-]+\.onrender\.com)$/.test(req.get('host')) ? 'https://' + req.get('host') : BASE_URL}/dashboard?upgraded=1`, // vuelve a la misma dirección donde inició sesión
             },
           },
           relationships: {

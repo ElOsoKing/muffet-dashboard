@@ -694,9 +694,6 @@ body.read-only-mode button:not([onclick*="showSection"]):not([onclick*="window.l
     <a href="https://discord.gg/6DCDS3Sfet" target="_blank" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;margin:4px 16px;background:rgba(88,101,242,0.1);border:1px solid rgba(88,101,242,0.25);border-radius:var(--radius-sm);text-decoration:none;font-size:12px;font-weight:500;color:#7289da;transition:all 0.15s;" onmouseover="this.style.background='rgba(88,101,242,0.2)'" onmouseout="this.style.background='rgba(88,101,242,0.1)'">
       💬 Servidor de SilklyBot
     </a>
-    <a href="https://ko-fi.com/muffetbot" target="_blank" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;margin:4px 16px;background:rgba(255,94,91,0.1);border:1px solid rgba(255,94,91,0.25);border-radius:var(--radius-sm);text-decoration:none;font-size:12px;font-weight:500;color:#ff5e5b;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,94,91,0.2)'" onmouseout="this.style.background='rgba(255,94,91,0.1)'">
-      ☕ Apoya a SilklyBot
-    </a>
     <div id="langSlot" style="display:flex;justify-content:center;margin:6px 16px 2px;"></div>
     <button class="btn-logout" onclick="window.location='/logout'">Cerrar sesión</button>
   </div>
@@ -824,6 +821,22 @@ async function loadData() {
   // Restaurar sección activa guardada
   const savedSection = localStorage.getItem('muffet_section') || 'overview';
   showSection(savedSection);
+  showUpgradeNotice();
+}
+
+// ── Al volver de pagar Pro: decir en qué quedó (el aviso del pago puede tardar unos segundos en llegar) ──
+function showUpgradeNotice() {
+  if (new URLSearchParams(location.search).get('upgraded') !== '1') return;
+  history.replaceState(null, '', location.pathname);
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:9999;width:min(420px,calc(100vw - 32px));background:var(--bg3);border:1px solid var(--yellow);border-radius:var(--radius);padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.6);font-size:13px;line-height:1.6;color:var(--text);';
+  box.innerHTML = userIsPro()
+    ? '<b>💎 ¡Gracias! Tu plan Pro ya está activo.</b>'
+    : '<b>💎 ¡Gracias por tu compra!</b><br><span>Tu plan Pro se activa en unos segundos. Si no lo ves, recarga la página en un minuto.</span>';
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:8px;margin-top:12px;';
+  row.innerHTML = (userIsPro() ? '' : '<button class="btn btn-primary btn-sm" onclick="location.reload()">Recargar</button>') + '<button class="btn btn-secondary btn-sm" onclick="this.parentElement.parentElement.remove()">Cerrar</button>';
+  box.appendChild(row); document.body.appendChild(box);
 }
 
 // ── YouTube tab ──
