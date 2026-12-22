@@ -1049,6 +1049,7 @@ app.post('/api/admin/delete/:id', requireAdmin, async (req, res) => {
     if (!del.ok) return res.status(500).json({ error: 'No se pudo borrar la cuenta en la base de datos' });
 
     // 2) Ajustes sueltos y archivos: mejor esfuerzo (nunca rompen la respuesta)
+    try { await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }); } catch (e) {}
     const keys = ['channel_bot:' + login];
     if (row.custom_bot_username) keys.push('bot_auth:' + String(row.custom_bot_username).toLowerCase());
     for (const key of keys) {
@@ -4816,6 +4817,66 @@ async function getFreshTwitchToken(streamer) {
 }
 
 // ── API Último clip ──
+// ══════════════════════════════════════════
+//  RESUMEN DEL STREAM. Los números los junta el bot (resumen.js → tabla stream_summaries); aquí se les suman
+//  propinas y clips la primera vez que alguien abre el resumen. Gratis: el último stream. Pro: los últimos 30 y la comparación.
+// ══════════════════════════════════════════
+async function resumenRows(qs) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?${qs}`, { headers: sbHeaders });
+  if (r.status === 404) return null; // falta la tabla
+  if (!r.ok) throw new Error('No se pudo leer el resumen');
+  return r.json();
+}
+async function resumenExtra(row, user) {
+  const from = new Date(row.started_at), to = new Date(Date.parse(row.ended_at) + 10 * 60 * 1000); // los clips del final se crean un poco después
+  const range = `created_at=gte.${encodeURIComponent(from.toISOString())}&created_at=lte.${encodeURIComponent(to.toISOString())}`;
+  const tr = await fetch(`${SUPABASE_URL}/rest/v1/tips?streamer=eq.${encodeURIComponent(row.channel)}&status=eq.completed&${range}&select=name,amount,currency&order=amount.desc&limit=500`, { headers: sbHeaders });
+  const list = tr.ok ? await tr.json() : null;
+  const totals = {};
+  for (const t of list || []) totals[t.currency] = Math.round(((totals[t.currency] || 0) + Number(t.amount)) * 100) / 100;
+  let clips = null;
+  try {
+    const st = await sbSelect('streamers', { twitch_id: user.id }, 'twitch_id,access_token,refresh_token');
+    const token = await getFreshTwitchToken(st);
+    if (token) {
+      const cr = await fetch(`${TW_API}/helix/clips?broadcaster_id=${st.twitch_id}&first=6&started_at=${encodeURIComponent(from.toISOString())}&ended_at=${encodeURIComponent(to.toISOString())}`, { headers: { Authorization: `Bearer ${token}`, 'Client-Id': TWITCH_CLIENT_ID } });
+      if (cr.ok) clips = ((await cr.json()).data || []).map(c => ({ title: c.title, url: c.url, thumb: c.thumbnail_url, views: c.view_count, by: c.creator_name }));
+    }
+  } catch (e) {}
+  const extra = { tips: totals, tips_count: (list || []).length, top_tips: (list || []).slice(0, 5).map(t => ({ user: t.name || 'Anónimo', amount: Number(t.amount), currency: t.currency })), clips };
+  // Se guarda cuando está completo y ya no van a aparecer clips nuevos; si no, la próxima vez se vuelve a pedir
+  if (list && clips && Date.now() > to.getTime()) {
+    await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?id=eq.${row.id}`, { method: 'PATCH', headers: { ...sbHeaders, Prefer: 'return=minimal' }, body: JSON.stringify({ extra }) }).catch(() => {});
+  }
+  return extra;
+}
+app.get('/api/resumenes', requireAuth, async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const u = String(req.session.user.username || '').toLowerCase();
+    const pro = await channelIsPro(u);
+    const rows = await resumenRows(`channel=eq.${encodeURIComponent(u)}&order=started_at.desc&limit=31&select=id,started_at,ended_at,title:data->title,mins:data->mins,avg:data->avg,peak:data->peak,follows:data->follows,chatters:data->chatters,msgs:data->msgs`);
+    if (!rows) return res.json({ pro, streams: [], pending: true });
+    const live = rows.filter(r => !r.ended_at).slice(0, 1), done = rows.filter(r => r.ended_at);
+    res.json({ pro, streams: [...live, ...(pro ? done.slice(0, 30) : done.slice(0, 1))], locked: pro ? 0 : Math.max(0, done.length - 1) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/resumenes/:id', requireAuth, async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    if (!/^\d{1,18}$/.test(req.params.id)) return res.status(400).json({ error: 'Inválido' });
+    const u = String(req.session.user.username || '').toLowerCase(), chan = `channel=eq.${encodeURIComponent(u)}`;
+    const row = (await resumenRows(`id=eq.${req.params.id}&${chan}&select=id,channel,started_at,ended_at,data,extra&limit=1`))?.[0];
+    if (!row) return res.status(404).json({ error: 'No encontrado' });
+    if (row.ended_at && !(await channelIsPro(u))) { // en el plan gratis solo se abre el último terminado
+      const last = (await resumenRows(`${chan}&ended_at=not.is.null&order=started_at.desc&limit=1&select=id`))?.[0];
+      if (String(last?.id) !== String(row.id)) return res.status(403).json({ error: 'El historial es de Pro' });
+    }
+    if (row.ended_at && !row.extra) row.extra = await resumenExtra(row, req.session.user);
+    res.json({ id: row.id, started_at: row.started_at, ended_at: row.ended_at, data: row.data, extra: row.extra || null });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/api/clips/:username', async (req, res) => {
   try {
     const username = req.params.username.toLowerCase();

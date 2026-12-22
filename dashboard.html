@@ -147,6 +147,28 @@ html,body{width:100%;min-height:100%;background:
 .page-title{font-size:22px;font-weight:600;color:var(--text);letter-spacing:-0.3px;}
 .page-subtitle{font-size:13px;color:var(--text-dim);margin-top:4px;}
 
+/* ── RESUMEN DEL STREAM ── */
+.rs-pick{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:14px;}
+.rs-pick button{flex:0 0 auto;text-align:left;background:var(--bg2);border:1px solid var(--web-line);border-radius:var(--radius);padding:8px 12px;color:var(--text-dim);font:inherit;font-size:11px;cursor:pointer;}
+.rs-pick button b{display:block;color:var(--text);font-size:13px;}
+.rs-pick button.on{border-color:var(--purple);background:var(--purple-dim);}
+.rs-head{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;}
+.rs-title{font-size:18px;font-weight:700;overflow-wrap:anywhere;}
+.rs-meta{font-size:12px;color:var(--text-dim);margin-top:4px;line-height:1.6;}
+.rs-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0;}
+@media(max-width:900px){.rs-tiles{grid-template-columns:repeat(2,1fr);}}
+.rs-tile{background:var(--bg2);border:1px solid var(--web-line);border-radius:var(--radius);padding:12px 14px;}
+.rs-tile > span{font-size:11px;color:var(--text-dim);display:block;}
+.rs-tile strong{font-size:24px;line-height:1.25;display:block;}
+.rs-tile em{font-style:normal;font-size:11px;color:var(--text-dim);}
+.rs-tile em.up{color:var(--green);} .rs-tile em.down{color:var(--pink);}
+.rs-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;}
+.rs-cols .panel{margin:0;}
+.rs-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:13px;border-bottom:1px solid var(--web-line);}
+.rs-row:last-child{border:0;} .rs-row span:first-child{overflow-wrap:anywhere;min-width:0;} .rs-row span:last-child{color:var(--text-dim);flex:0 0 auto;}
+.rs-clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
+.rs-clips a{color:var(--text);text-decoration:none;font-size:12px;} .rs-clips img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;display:block;margin-bottom:5px;background:var(--bg3);}
+.rs-empty{font-size:13px;color:var(--text-dim);line-height:1.6;}
 /* ── CARDS STATS ── */
 .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;}
 .stat-card{
@@ -654,6 +676,7 @@ body.read-only-mode button:not([onclick*="showSection"]):not([onclick*="window.l
     </div>
     <div class="nav-section collapsible active" onclick="toggleNav(this)">Análisis <span class="nav-arrow">▾</span></div>
     <div class="nav-group">
+      <div class="nav-item" onclick="showSection('resumen')"><span class="nav-icon">🎬</span> Resumen del stream <span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(64,208,144,0.15);color:#40d090;">NUEVO</span></div>
       <div class="nav-item" onclick="showSection('stats')"><span class="nav-icon">📊</span> Estadísticas</div>
     </div>
     <div class="nav-section collapsible active" onclick="toggleNav(this)">Cuenta <span class="nav-arrow">▾</span></div>
@@ -1608,6 +1631,7 @@ function showSection(name) {
   if(sec) sec.classList.add('active');
   localStorage.setItem('muffet_section', name);
   if(name === 'stats') loadStats();
+  if(name === 'resumen') loadResumenes();
   if(name === 'profile') setTimeout(() => switchProfileTab('socials'), 100);
   if(name === 'commands') renderCommandsList();
   if(name === 'automessages') renderAutoMsgList();
@@ -1637,7 +1661,7 @@ function showSection(name) {
   }
   if(name === 'spotify') { loadSpotifyStatus(); loadSpotifyHistory(); startSpotifyPolling(); }
   if(name !== 'music' && name !== 'spotify') stopSpotifyPolling();
-  if(window.innerWidth <= 768) toggleSidebar();
+  if(window.innerWidth <= 768 && document.getElementById('sidebar').classList.contains('open')) toggleSidebar(); // solo cerrarlo: al cargar la página lo abría
 }
 
 // ── Vista previa en vivo de overlays ──
@@ -4626,6 +4650,14 @@ function renderMain() {
   </div>
 
   <!-- ESTADÍSTICAS -->
+  <div id="sec-resumen" class="section">
+    <div class="page-header">
+      <div class="page-title">🎬 Resumen del stream</div>
+      <div class="page-subtitle">Cómo te fue en cada directo. Se arma solo unos 10 minutos después de terminar.</div>
+    </div>
+    <div id="rsBody"></div>
+  </div>
+
   <div id="sec-stats" class="section">
     <div class="page-header">
       <div class="page-title">📊 Estadísticas</div>
@@ -9281,6 +9313,104 @@ async function cleanBroadcasterFromRanking() {
     showToast('¡Listo! Ya no apareces en el ranking 🧹');
     loadStats();
   } else showToast('Error','error');
+}
+
+// ── RESUMEN DEL STREAM ──
+let rsList = [], rsNow = null, rsPro = false;
+const rsNum = v => Number(v || 0).toLocaleString('es-DO');
+const rsDur = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+const rsDate = d => new Date(d).toLocaleDateString(window.SILKLY_LANG === 'en' ? 'en' : 'es', { weekday: 'short', day: 'numeric', month: 'short' });
+const rsHour = d => new Date(d).toLocaleTimeString(window.SILKLY_LANG === 'en' ? 'en' : 'es', { hour: 'numeric', minute: '2-digit' });
+async function loadResumenes() {
+  const box = document.getElementById('rsBody');
+  if (!rsList.length) box.innerHTML = '<div class="rs-empty">Cargando…</div>';
+  try {
+    const r = await fetch('/api/resumenes'), d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    rsList = d.streams; rsPro = d.pro;
+    if (!rsList.length) {
+      box.innerHTML = '<div class="panel"><div class="panel-body rs-empty"><b>Todavía no hay resúmenes</b><br><span>Haz un directo de al menos 10 minutos con el bot en tu canal y aquí verás espectadores, chat, seguidores, apoyos y clips.</span></div></div>';
+      return;
+    }
+    box.innerHTML = `<div class="rs-pick" id="rsPick">${rsList.map(s => `<button type="button" data-id="${s.id}" onclick="openResumen(${s.id})"><b>${s.ended_at ? `<span translate="no">${esc(rsDate(s.started_at))}</span>` : '<span>🔴 En vivo</span>'}</b><span translate="no">${rsDur(s.mins || 0)} · 👁 ${rsNum(s.avg)}</span></button>`).join('')}</div>
+      <div id="rsDetail"></div>
+      ${d.locked ? '<div class="panel" style="margin-top:14px;"><div class="panel-body rs-empty"><b>💎 Historial con Pro</b><br><span>Con Pro ves tus últimos 30 directos y cuánto subiste o bajaste entre uno y otro.</span> <a href="/plans" style="color:var(--yellow);">Ver planes</a></div></div>' : ''}`;
+    const keep = rsList.find(s => s.id === rsNow?.id);
+    openResumen((keep || rsList[0]).id);
+  } catch (e) { box.innerHTML = '<div class="rs-empty"><span>No se pudo cargar el resumen.</span> <button class="btn btn-secondary btn-sm" onclick="loadResumenes()">Reintentar</button></div>'; }
+}
+function rsChart(line) {
+  if (!line || line.length < 3) return '';
+  const W = Math.max(300, Math.min(960, (document.getElementById('rsDetail')?.clientWidth || 740) - 40)), H = 170, L = 34, B = 22, T = 10, max = Math.max(4, ...line.map(p => p[1])), x0 = line[0][0], x1 = line[line.length - 1][0] || 1;
+  const x = m => L + (m - x0) / Math.max(1, x1 - x0) * (W - L - 8), y = v => T + (1 - v / max) * (H - T - B);
+  const pts = line.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
+  const hm = m => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')}`;
+  const grid = [0, max / 2, max].map(v => `<line x1="${L}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="var(--web-line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join('');
+  const ticks = [0, .25, .5, .75, 1].map((f, i) => { const m = x0 + (x1 - x0) * f; return `<text x="${x(m)}" y="${H - 5}" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}">${hm(m)}</text>`; }).join('');
+  const step = (W - L - 8) / Math.max(1, line.length - 1);
+  const hits = line.map(p => `<rect x="${x(p[0]) - step / 2}" y="${T}" width="${step}" height="${H - T - B}" fill="transparent"><title>${hm(p[0])} · ${p[1]} 👁</title></rect>`).join('');
+  return `<div class="panel"><div class="panel-header"><span class="panel-title-text">Espectadores durante el directo</span></div><div class="panel-body"><svg viewBox="0 0 ${W} ${H}" translate="no" style="width:100%;height:auto;display:block;" font-size="11" fill="var(--text-dim)" role="img" aria-label="Espectadores">${grid}${ticks}<polygon points="${x(x0)},${y(0)} ${pts} ${x(x1)},${y(0)}" fill="rgba(var(--purple-rgb),0.12)"/><polyline points="${pts}" fill="none" stroke="var(--purple)" stroke-width="2" stroke-linejoin="round"/>${hits}</svg></div></div>`;
+}
+const rsMoney = t => Object.entries(t || {}).map(([c, a]) => `${Number(a).toFixed(2)} ${c}`).join(' + ');
+async function openResumen(id) {
+  document.querySelectorAll('#rsPick button').forEach(b => b.classList.toggle('on', Number(b.dataset.id) === id));
+  const box = document.getElementById('rsDetail');
+  box.style.opacity = .5;
+  let r;
+  try { const q = await fetch('/api/resumenes/' + id); r = await q.json(); if (!q.ok) throw new Error(r.error); }
+  catch (e) { box.style.opacity = 1; box.innerHTML = '<div class="rs-empty">No se pudo cargar el resumen.</div>'; return; }
+  if (!document.querySelector(`#rsPick button.on[data-id="${id}"]`)) return; // ya abrió otro
+  rsNow = r; box.style.opacity = 1;
+  const d = r.data, ex = r.extra || {}, i = rsList.findIndex(s => s.id === id), prev = rsPro && r.ended_at ? rsList[i + 1] : null;
+  const tile = (label, val, k, note = '') => {
+    let em = note ? `<em>${note}</em>` : '';
+    if (prev && k && prev[k] != null) { const df = (Number(d[k]) || 0) - prev[k]; em = `<em class="${df > 0 ? 'up' : df < 0 ? 'down' : ''}"><span translate="no">${df > 0 ? '▲ +' : df < 0 ? '▼ ' : ''}${df ? rsNum(df) + ' ' : ''}</span>${df ? '<span>vs. el anterior</span>' : '<span>igual que el anterior</span>'}</em>`; }
+    return `<div class="rs-tile"><span>${label}</span><strong translate="no">${val}</strong>${em}</div>`;
+  };
+  const panel = (title, rows, empty) => rows.length || empty ? `<div class="panel"><div class="panel-header"><span class="panel-title-text">${title}</span></div><div class="panel-body">${rows.join('') || `<div class="rs-empty">${empty}</div>`}</div></div>` : '';
+  const row = (a, b) => `<div class="rs-row"><span translate="no">${a}</span><span translate="no">${b}</span></div>`;
+  const subs = (d.subs || 0) + (d.resubs || 0) + (d.gifts || 0);
+  const apoyos = [...(ex.top_tips || []).map(t => row(esc(t.user), `💸 ${Number(t.amount).toFixed(2)} ${esc(t.currency)}`)),
+    ...(d.supporters || []).map(p => row(esc(p.user), [p.subs && `⭐ ${p.subs}`, p.gifts && `🎁 ${p.gifts}`, p.bits && `💎 ${rsNum(p.bits)}`].filter(Boolean).join(' · ')))].slice(0, 12);
+  box.innerHTML = `
+    <div class="panel"><div class="panel-body rs-head">
+      <div style="min-width:0;flex:1 1 260px;"><div class="rs-title" translate="no">${esc(d.title || '—')}</div>
+        <div class="rs-meta" translate="no">${esc(rsDate(r.started_at))} · ${rsHour(r.started_at)}${r.ended_at ? ' – ' + rsHour(r.ended_at) : ''} · ${rsDur(d.mins)}${d.games?.length ? '<br>🎮 ' + d.games.map(g => `${esc(g.name)} (${rsDur(g.mins)})`).join(', ') : ''}</div>
+        ${r.ended_at ? '' : '<div class="rs-meta">🔴 El directo sigue: estos números se actualizan cada 5 minutos.</div>'}
+        ${d.from ? '<div class="rs-meta">⚠️ El bot entró con el directo ya empezado: falta la primera parte.</div>' : ''}</div>
+      ${r.ended_at ? '<button class="btn btn-secondary btn-sm" onclick="copyResumen()">📋 Copiar para Discord</button>' : ''}
+    </div></div>
+    <div class="rs-tiles">
+      ${tile('Espectadores (promedio)', rsNum(d.avg), 'avg')}
+      ${tile('Pico de espectadores', rsNum(d.peak), 'peak')}
+      ${tile('Seguidores nuevos', rsNum(d.follows), 'follows')}
+      ${tile('Personas en el chat', rsNum(d.chatters), 'chatters', d.first ? `<span translate="no">${rsNum(d.first)}</span> <span>por primera vez</span>` : '')}
+      ${tile('Mensajes', rsNum(d.msgs), 'msgs')}
+      ${subs ? tile('Subs', rsNum(subs), '', d.gifts ? `<span translate="no">${rsNum(d.gifts)}</span> <span>regaladas</span>` : '') : ''}
+      ${d.bits ? tile('Bits', rsNum(d.bits)) : ''}
+      ${ex.tips_count ? tile('Propinas', esc(rsMoney(ex.tips))) : ''}
+    </div>
+    ${rsChart(d.line)}
+    <div class="rs-cols" style="margin-top:14px;">
+      ${panel('💬 Quién habló más', (d.top_chat || []).map((c, n) => row(`${['🥇', '🥈', '🥉'][n] || (n + 1) + '.'} ${esc(c.user)}`, rsNum(c.count))), 'Nadie escribió en este directo.')}
+      ${panel('💜 Apoyos', apoyos)}
+      ${panel('🚀 Raids recibidos', (d.raids || []).map(x => row(esc(x.user), `👁 ${rsNum(x.viewers)}`)))}
+      ${d.follow_names?.length ? panel('🌱 Seguidores nuevos', [`<div class="rs-empty" translate="no">${d.follow_names.map(esc).join(', ')}</div>`]) : ''}
+    </div>
+    ${ex.clips?.length ? `<div class="panel" style="margin-top:14px;"><div class="panel-header"><span class="panel-title-text">✂️ Clips del directo</span></div><div class="panel-body rs-clips">${ex.clips.filter(c => /^https:\/\//.test(c.url)).map(c => `<a href="${esc(c.url)}" target="_blank" rel="noopener" translate="no"><img src="${esc(c.thumb)}" alt="" loading="lazy">${esc(c.title)}<br><span style="color:var(--text-dim);">👁 ${rsNum(c.views)} · ${esc(c.by)}</span></a>`).join('')}</div></div>` : ''}`;
+}
+async function copyResumen() {
+  const d = rsNow.data, ex = rsNow.extra || {}, subs = (d.subs || 0) + (d.resubs || 0) + (d.gifts || 0), clean = v => String(v).replace(/([*_~`|>\\])/g, '\\$1').replace(/@/g, '@\u200b');
+  const en = window.SILKLY_LANG === 'en', L = (a, b) => en ? b : a;
+  const t = [`🎬 **${L('Resumen del directo', 'Stream recap')}** — ${clean(d.title)}`,
+    `⏱️ ${rsDur(d.mins)}${d.games?.length ? ' · 🎮 ' + d.games.map(g => clean(g.name)).join(', ') : ''}`,
+    `👁️ ${rsNum(d.avg)} ${L('de promedio', 'average')} · ${rsNum(d.peak)} ${L('de pico', 'peak')}`,
+    `💬 ${rsNum(d.msgs)} ${L('mensajes de', 'messages from')} ${rsNum(d.chatters)} ${L('personas', 'people')}`,
+    d.follows ? `🌱 ${rsNum(d.follows)} ${L('seguidores nuevos', 'new followers')}` : '',
+    subs ? `⭐ ${rsNum(subs)} subs` : '', d.bits ? `💎 ${rsNum(d.bits)} bits` : '',
+    d.top_chat?.length ? `🏆 ${L('Más activos', 'Most active')}: ${d.top_chat.slice(0, 3).map(c => clean(c.user)).join(', ')}` : '',
+    ex.clips?.[0] ? `✂️ ${ex.clips[0].url}` : ''].filter(Boolean).join('\n');
+  try { await navigator.clipboard.writeText(t); showToast('Resumen copiado ✓'); } catch (e) { showToast('No se pudo copiar', 'error'); }
 }
 
 // ── ESTADÍSTICAS ──

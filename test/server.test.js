@@ -87,6 +87,21 @@ test('avisos falsos o viejos se rechazan', async () => {
   assert.equal((await aviso('m4', { ts: new Date(Date.now() - 3600e3).toISOString() })).status, 403);
 });
 
+test('resumen: gratis abre el último, Pro el historial, y nadie ve el de otro canal', async () => {
+  const fila = (id, channel, dia) => ({ id, channel, started_at: `2026-12-${dia}T20:00:00Z`, ended_at: `2026-12-${dia}T22:00:00Z`, data: { mins: 120 }, extra: { clips: [] } });
+  db.stream_summaries = [fila(3, 'nee', 20), fila(2, 'nee', 18), fila(9, 'wolf', 19)];
+  db.stream_summaries[0].extra = null; db.tips = [{ streamer: 'nee', status: 'completed', name: 'Zark', amount: 5, currency: 'USD' }];
+  const abrir = (id) => get('/api/resumenes/' + id, COOKIE);
+  let l = await (await get('/api/resumenes', COOKIE)).json();
+  assert.deepEqual([l.streams.map(x => x.id), l.locked], [[3], 1]);
+  assert.deepEqual((await (await abrir(3)).json()).extra.tips, { USD: 5 });
+  assert.equal((await abrir(2)).status, 403); assert.equal((await abrir(9)).status, 404);
+  assert.equal((await get('/api/resumenes/3')).status, 302, 'sin sesión no se ve');
+  db.streamers[0].plan = 'pro'; await stop(); await start();
+  l = await (await get('/api/resumenes', COOKIE)).json();
+  assert.deepEqual(l.streams.map(x => x.id), [3, 2]); assert.equal((await abrir(2)).status, 200);
+});
+
 test('cerrar sesión la borra de la base', async () => {
   await get('/logout', COOKIE);
   assert.equal((await get('/dashboard', COOKIE)).status, 302);
