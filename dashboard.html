@@ -692,10 +692,10 @@ body.read-only-mode button:not([onclick*="showSection"]):not([onclick*="window.l
 
   <div class="sidebar-footer">
     <a href="https://discord.gg/6DCDS3Sfet" target="_blank" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;margin:4px 16px;background:rgba(88,101,242,0.1);border:1px solid rgba(88,101,242,0.25);border-radius:var(--radius-sm);text-decoration:none;font-size:12px;font-weight:500;color:#7289da;transition:all 0.15s;" onmouseover="this.style.background='rgba(88,101,242,0.2)'" onmouseout="this.style.background='rgba(88,101,242,0.1)'">
-      💬 Servidor de MuffetBot
+      💬 Servidor de SilklyBot
     </a>
     <a href="https://ko-fi.com/muffetbot" target="_blank" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;margin:4px 16px;background:rgba(255,94,91,0.1);border:1px solid rgba(255,94,91,0.25);border-radius:var(--radius-sm);text-decoration:none;font-size:12px;font-weight:500;color:#ff5e5b;transition:all 0.15s;" onmouseover="this.style.background='rgba(255,94,91,0.2)'" onmouseout="this.style.background='rgba(255,94,91,0.1)'">
-      ☕ Apoya a MuffetBot
+      ☕ Apoya a SilklyBot
     </a>
     <div id="langSlot" style="display:flex;justify-content:center;margin:6px 16px 2px;"></div>
     <button class="btn-logout" onclick="window.location='/logout'">Cerrar sesión</button>
@@ -1475,7 +1475,7 @@ async function loadChannelBotStatus() {
   try {
     const j = await (await fetch('/api/channel-bot-status')).json();
     el.innerHTML = j.authorized
-      ? '<span style="color:var(--green);">✅ Muffet ya tiene tu permiso</span>'
+      ? '<span style="color:var(--green);">✅ SilklyBot ya tiene tu permiso</span>'
       : '<span style="color:var(--text-muted);">Sin autorizar todavía</span>';
     const ok = !!j.authorized;
     const info = document.getElementById('chBotInfo'), btn = document.getElementById('chBotBtn'), re = document.getElementById('chBotRe');
@@ -1592,10 +1592,10 @@ async function loadOverviewLive() {
 }
 
 
-// ── Encender / apagar a Muffet en el canal (system_commands.muffet) ──
+// ── Encender / apagar a SilklyBot en el canal (system_commands.muffet) ──
 async function toggleMuffetPower() {
   const on = (streamerData.system_commands || {}).muffet !== false;
-  if (on && !confirm('¿Apagar a Muffet?\n\nNo hablará en tu chat: ni comandos, ni mensajes automáticos, ni agradecimientos.\nEl subatón y las metas siguen contando.\n\nPuedes encenderla cuando quieras desde aquí.')) return;
+  if (on && !confirm('¿Apagar a SilklyBot?\n\nNo hablará en tu chat: ni comandos, ni mensajes automáticos, ni agradecimientos.\nEl subatón y las metas siguen contando.\n\nPuedes encenderla cuando quieras desde aquí.')) return;
   const sys = { ...(streamerData.system_commands || {}), muffet: !on };
   try {
     const res = await fetch('/api/system-commands', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ system_commands: sys }) });
@@ -1603,17 +1603,17 @@ async function toggleMuffetPower() {
     streamerData.system_commands = sys;
     const nowOn = !on;
     const lbl = document.getElementById('muffetStateLbl');
-    if (lbl) { lbl.textContent = '● Muffet ' + (nowOn ? 'activa' : 'apagada'); lbl.style.color = nowOn ? 'var(--green)' : '#ff6b8a'; }
+    if (lbl) { lbl.textContent = '● SilklyBot ' + (nowOn ? 'activo' : 'apagado'); lbl.style.color = nowOn ? 'var(--green)' : '#ff6b8a'; }
     const btn = document.getElementById('muffetPowerBtn');
     if (btn) {
-      btn.textContent = '⏻ ' + (nowOn ? 'Apagar Muffet' : 'Encender Muffet');
+      btn.textContent = '⏻ ' + (nowOn ? 'Apagar SilklyBot' : 'Encender SilklyBot');
       btn.style.background = nowOn ? 'rgba(255,107,138,0.10)' : 'rgba(64,208,144,0.12)';
       btn.style.border = '1px solid ' + (nowOn ? 'rgba(255,107,138,0.35)' : 'rgba(64,208,144,0.4)');
       btn.style.color = nowOn ? '#ff9db4' : '#40d090';
     }
     const ban = document.getElementById('muffetOffBanner'); if (ban) ban.style.display = nowOn ? 'none' : 'flex';
     const dot = document.getElementById('muffetDot'); if (dot) { dot.style.background = nowOn ? 'var(--green)' : '#ff6b8a'; dot.style.boxShadow = '0 0 6px ' + (nowOn ? 'rgba(62,207,142,0.8)' : 'rgba(255,107,138,0.8)'); }
-    showToast(nowOn ? 'Muffet encendida 🕷️ (en menos de 30 s)' : 'Muffet apagada 😴 (en menos de 30 s)');
+    showToast(nowOn ? 'SilklyBot encendido 🕷️ (en menos de 30 s)' : 'SilklyBot apagado 😴 (en menos de 30 s)');
   } catch (e) { showToast('Error de conexión', 'error'); }
 }
 
@@ -2314,10 +2314,10 @@ function renderMediaAlertsList() {
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
         <div>
-          <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px;">🎁 Recompensa de Twitch${a.reward_id && a.reward_id === a.managed_reward_id ? ' <span style="color:var(--purple-light);text-transform:none;">· ✨ administrada por Muffet</span>' : ''}</div>
+          <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px;">🎁 Recompensa de Twitch${a.reward_id && a.reward_id === a.managed_reward_id ? ' <span style="color:var(--purple-light);text-transform:none;">· ✨ administrada por SilklyBot</span>' : ''}</div>
           <div style="display:flex;gap:6px;">
             <select class="form-input" onchange="updateMediaAlert(${i},'reward_id',this.value)" style="font-size:12px;flex:1;min-width:0;">${rewardOptions(a.reward_id)}</select>
-            <button onclick="createMediaRewardWithMuffet(${i})" title="Muffet crea la recompensa directo en tu canal de Twitch" style="padding:0 12px;background:rgba(var(--purple-rgb),0.12);border:1px solid var(--purple-border);border-radius:var(--radius-sm);color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);white-space:nowrap;">✨ Crear</button>
+            <button onclick="createMediaRewardWithMuffet(${i})" title="SilklyBot crea la recompensa directo en tu canal de Twitch" style="padding:0 12px;background:rgba(var(--purple-rgb),0.12);border:1px solid var(--purple-border);border-radius:var(--radius-sm);color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);white-space:nowrap;">✨ Crear</button>
           </div>
         </div>
         <div>
@@ -2593,7 +2593,7 @@ function abRenderForm() {
   const ev = abCur, m = abState.events[ev], c = abTarget(), isMain = c === m, name = AB_EVENTS.find(x => x[0] === ev)[2];
   const isVid = c.image && c.image_type === 'video';
   const minLabel = { bits:'Mínimo de bits', raid:'Mínimo de personas en la raid', tip:'Monto mínimo' }[ev];
-  const soundOpts = [['campanita','🔔 Campanita de Muffet'],['archivo','🎵 Mi sonido'],['ninguno','🔇 Sin sonido']].concat(isVid ? [['video','🎬 El sonido del video']] : []);
+  const soundOpts = [['campanita','🔔 Campanita de SilklyBot'],['archivo','🎵 Mi sonido'],['ninguno','🔇 Sin sonido']].concat(isVid ? [['video','🎬 El sonido del video']] : []);
   document.getElementById('abForm').innerHTML = `
     ${isMain ? abToggle('enabled', `Mostrar la alerta de ${name}`, '') : ''}
     ${abVarBar()}
@@ -2765,9 +2765,9 @@ function seRender() {
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:800;margin-bottom:4px;">${SE_EV_NAMES[ev]} ${e.enabled ? '' : '<span style="font-size:11px;color:var(--text-dim);font-weight:600;">(estaba apagada en StreamElements)</span>'}</div>
         ${e.text_se ? `<div style="font-size:11px;color:var(--text-dim);margin-bottom:4px;">StreamElements: <code>${escCmdHtml(e.text_se)}</code></div>` : ''}
-        <input class="form-input" data-se-text="${ev}" value="${escCmdHtml(e.text)}" placeholder="(texto de Muffet por defecto)" style="font-size:12px;padding:7px 10px;">
+        <input class="form-input" data-se-text="${ev}" value="${escCmdHtml(e.text)}" placeholder="(texto de SilklyBot por defecto)" style="font-size:12px;padding:7px 10px;">
         <div style="font-size:11px;color:var(--text-muted);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;">
-          <span>${e.sound_url ? `🔊 <a href="#" onclick="seListen('${escCmdHtml(e.sound_url).replace(/'/g,'')}',${e.volume ?? 70});return false;" style="color:var(--purple-light);">escuchar sonido</a>` : e.sound === 'video' ? '🔊 sonido del video' : '🔔 campanita de Muffet'}</span>
+          <span>${e.sound_url ? `🔊 <a href="#" onclick="seListen('${escCmdHtml(e.sound_url).replace(/'/g,'')}',${e.volume ?? 70});return false;" style="color:var(--purple-light);">escuchar sonido</a>` : e.sound === 'video' ? '🔊 sonido del video' : '🔔 campanita de SilklyBot'}</span>
           ${e.duration ? `<span>⏱️ ${e.duration} s</span>` : ''}${e.volume !== null && e.volume !== undefined ? `<span>🔉 ${e.volume}%</span>` : ''}
           ${(e.variations || []).length ? `<span>🎭 ${e.variations.length} variación(es): ${e.variations.map(v => escCmdHtml(v.name + ' (' + v.cond + ')') + (v.enabled === false ? ' <i>apagada</i>' : '')).join(', ')}</span>` : ''}
         </div>
@@ -2777,7 +2777,7 @@ function seRender() {
     </div>`).join('');
   el.innerHTML = `${pick}${rows}
     ${(box.skipped || []).length ? `<div style="font-size:11px;color:#f0c060;margin:4px 0 10px;line-height:1.6;">No se pueden traer: ${box.skipped.map(escCmdHtml).join(' · ')}</div>` : ''}
-    <div style="font-size:11px;color:var(--text-dim);margin-bottom:10px;line-height:1.6;">Se marcan solo las que tenías prendidas. Lo que traigas reemplaza el texto, la imagen y el sonido de esa alerta en Muffet (el estilo y los colores se quedan). Después la puedes ajustar como quieras.</div>
+    <div style="font-size:11px;color:var(--text-dim);margin-bottom:10px;line-height:1.6;">Se marcan solo las que tenías prendidas. Lo que traigas reemplaza el texto, la imagen y el sonido de esa alerta en SilklyBot (el estilo y los colores se quedan). Después la puedes ajustar como quieras.</div>
     <div class="ab-actions">
       <button class="btn btn-primary" id="seApplyBtn" onclick="seApply()">📥 Traer las marcadas</button>
       <button class="btn btn-secondary" onclick="seCopyRaw()" title="Si algo no salió bien, manda esto a soporte">📋 Copiar datos técnicos</button>
@@ -2858,7 +2858,7 @@ const AB_EXAMPLE = {
 .mensaje { font-size: 24px; opacity: .9; margin-top: 8px; }
 .mensaje:empty, .avisos:empty { display: none; }
 .avisos { margin-top: 12px; font-size: 18px; font-weight: 800; color: #7dffb2; }
-/* Cuando se acaba el tiempo, Muffet le pone la clase "salir" al body */
+/* Cuando se acaba el tiempo, SilklyBot le pone la clase "salir" al body */
 body.salir .alerta { animation: sale .5s ease-in forwards; }
 @keyframes entra { from { opacity: 0; transform: translate(-50%, -50%) scale(.4) rotate(-8deg); } }
 @keyframes sale { to { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }`,
@@ -3402,7 +3402,7 @@ async function exportConfig() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `muffetbot-config-${userData.username}-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `silklybot-config-${userData.username}-${new Date().toISOString().split('T')[0]}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -3517,7 +3517,7 @@ function renderMain() {
         <div style="flex:1;min-width:0;">
           <div style="font-size:22px;font-weight:800;color:var(--text);letter-spacing:-0.5px;line-height:1.1;">¡Hola, ${userData.display_name}! 🕷️</div>
           <div style="font-size:13px;color:var(--text-dim);margin-top:4px;">
-            <span id="muffetStateLbl" style="color:${(s.system_commands||{}).muffet!==false?'var(--green)':'#ff6b8a'};font-weight:600;">● Muffet ${(s.system_commands||{}).muffet!==false?'activa':'apagada'}</span>
+            <span id="muffetStateLbl" style="color:${(s.system_commands||{}).muffet!==false?'var(--green)':'#ff6b8a'};font-weight:600;">● SilklyBot ${(s.system_commands||{}).muffet!==false?'activo':'apagado'}</span>
             <span style="margin:0 8px;color:var(--text-muted);">•</span>
             <span>Plan ${s.plan==='pro'?'<span style="color:var(--gold);font-weight:600;">Pro ⭐</span>':'Gratuito'}</span>
             <span style="margin:0 8px;color:var(--text-muted);">•</span>
@@ -3525,7 +3525,7 @@ function renderMain() {
           </div>
           <button id="muffetPowerBtn" onclick="toggleMuffetPower()" style="margin-top:10px;display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font-weight:600;font-size:12px;font-family:inherit;cursor:pointer;transition:all .15s;
             ${(s.system_commands||{}).muffet!==false?'background:rgba(255,107,138,0.10);border:1px solid rgba(255,107,138,0.35);color:#ff9db4;':'background:rgba(64,208,144,0.12);border:1px solid rgba(64,208,144,0.4);color:#40d090;'}">
-            ⏻ ${(s.system_commands||{}).muffet!==false?'Apagar Muffet':'Encender Muffet'}
+            ⏻ ${(s.system_commands||{}).muffet!==false?'Apagar SilklyBot':'Encender SilklyBot'}
           </button>
         </div>
 
@@ -3549,7 +3549,7 @@ function renderMain() {
 
     <div id="muffetOffBanner" style="display:${(s.system_commands||{}).muffet===false?'flex':'none'};align-items:center;gap:12px;margin:-4px 0 16px;padding:12px 16px;background:rgba(255,107,138,0.08);border:1px solid rgba(255,107,138,0.3);border-radius:var(--radius-sm);font-size:13px;color:#ffb3c4;">
       <span style="font-size:20px;">😴</span>
-      <div style="flex:1;"><b style="color:#fff;">Muffet está apagada en tu chat.</b> No responde comandos ni manda mensajes. El subatón y las metas siguen contando.</div>
+      <div style="flex:1;"><b style="color:#fff;">SilklyBot está apagado en tu chat.</b> No responde comandos ni manda mensajes. El subatón y las metas siguen contando.</div>
       <button class="btn btn-primary" onclick="toggleMuffetPower()">⏻ Encender</button>
     </div>
 
@@ -3594,7 +3594,7 @@ function renderMain() {
       </div>
       <div class="stat-card" style="cursor:pointer;" onclick="toggleAI(!${s.ai_enabled})">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-          <span style="font-size:11px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">IA Muffet</span>
+          <span style="font-size:11px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">IA SilklyBot</span>
           <div id="aiCardIcon" style="width:36px;height:36px;border-radius:10px;background:${s.ai_enabled?'rgba(var(--purple-rgb),0.15)':'rgba(255,255,255,0.05)'};display:flex;align-items:center;justify-content:center;font-size:18px;">🤖</div>
         </div>
         <div id="aiCardValue" style="font-size:24px;font-weight:700;letter-spacing:-0.5px;line-height:1;color:${s.ai_enabled?'var(--purple-light)':'var(--text-muted)'};">${s.ai_enabled?'Activa':'Inactiva'}</div>
@@ -3669,13 +3669,13 @@ function renderMain() {
             date: '20 Noviembre 2026',
             badge: 'nuevo',
             items: [
-              '💸 Propinas con PayPal o tarjeta: tu página silklybot.com/tip/tucanal — el dinero va directo a tu PayPal, sale la alerta en OBS y Muffet agradece',
+              '💸 Propinas con PayPal o tarjeta: tu página silklybot.com/tip/tucanal — el dinero va directo a tu PayPal, sale la alerta en OBS y SilklyBot agradece',
               '💙 Mercado Pago: pega tu link de cobro y registra a mano las propinas que te lleguen para que salgan en el stream',
               '🎯 Metas: una barra en OBS que se llena con propinas, subs o bits, con reto ("50 subs y me rapo") y fecha límite — !meta en el chat',
               '⏱️ Subatón: las propinas suman tiempo y las subs Prime cuentan siempre',
               '🤝 Stream Together: las subs y bits del otro canal ya no suman a tu subatón',
               '🎰 !apostar todo y !slots todo para jugarte todo el saldo',
-              '⏻ Apaga o enciende a Muffet desde Inicio, sin comandos',
+              '⏻ Apaga o enciende a SilklyBot desde Inicio, sin comandos',
               '🗂️ Dashboard reorganizado: menú por categorías, pestañas en las páginas largas e Inicio con lo que pasa "ahora mismo"',
               '⚡ Overlays más ligeros para OBS (Spotify, Subatón y Contadores)',
             ]
@@ -3698,7 +3698,7 @@ function renderMain() {
   <div id="sec-personality" class="section">
     <div class="page-header">
       <div class="page-title">🕷️ Personalidad</div>
-      <div class="page-subtitle">Define cómo habla Muffet en tu canal</div>
+      <div class="page-subtitle">Define cómo habla SilklyBot en tu canal</div>
     </div>
 
     <!-- Info card -->
@@ -3706,7 +3706,7 @@ function renderMain() {
       <div style="width:44px;height:44px;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;box-shadow:0 0 16px rgba(var(--purple-rgb),0.2);">🕷️</div>
       <div>
         <div style="font-size:13px;font-weight:600;color:var(--text);">Instrucciones de personalidad</div>
-        <div style="font-size:12px;color:var(--text-dim);margin-top:3px;line-height:1.5;">Escribe cómo quieres que Muffet se exprese — su tono, estilo, palabras favoritas y cómo trata a los viewers.</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:3px;line-height:1.5;">Escribe cómo quieres que SilklyBot se exprese — su tono, estilo, palabras favoritas y cómo trata a los viewers.</div>
       </div>
     </div>
 
@@ -3716,9 +3716,9 @@ function renderMain() {
         <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;">Prompt de personalidad</div>
         <span style="font-size:11px;color:var(--text-muted);" id="promptCharCount">${(s.bot_prompt||'').length} caracteres</span>
       </div>
-      <textarea id="promptInput" oninput="document.getElementById('promptCharCount').textContent=this.value.length+' caracteres'" style="width:100%;min-height:200px;background:var(--bg3);border:1px solid rgba(255,255,255,0.07);border-radius:var(--radius-sm);color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.7;padding:14px;resize:vertical;outline:none;transition:border-color 0.15s;" onfocus="this.style.borderColor='var(--purple-border)'" onblur="this.style.borderColor='rgba(255,255,255,0.07)'" placeholder="Ej: Eres Muffet, una araña guardiana del canal con una personalidad juguetona y sarcástica. Llamas a los viewers 'dearies' y hablas con mucha actitud pero con cariño...">${s.bot_prompt||''}</textarea>
+      <textarea id="promptInput" oninput="document.getElementById('promptCharCount').textContent=this.value.length+' caracteres'" style="width:100%;min-height:200px;background:var(--bg3);border:1px solid rgba(255,255,255,0.07);border-radius:var(--radius-sm);color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.7;padding:14px;resize:vertical;outline:none;transition:border-color 0.15s;" onfocus="this.style.borderColor='var(--purple-border)'" onblur="this.style.borderColor='rgba(255,255,255,0.07)'" placeholder="Ej: Eres SilklyBot, una araña guardiana del canal con una personalidad juguetona y sarcástica. Llamas a los viewers 'dearies' y hablas con mucha actitud pero con cariño...">${s.bot_prompt||''}</textarea>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;">
-        <span style="font-size:11px;color:var(--text-muted);">💡 Cuanto más detallado, más fiel será Muffet a tu estilo</span>
+        <span style="font-size:11px;color:var(--text-muted);">💡 Cuanto más detallado, más fiel será SilklyBot a tu estilo</span>
         <button onclick="savePrompt()" style="padding:9px 24px;background:var(--purple);border:none;border-radius:var(--radius-sm);color:white;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:opacity 0.15s;" onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">Guardar personalidad</button>
       </div>
     </div>
@@ -3766,7 +3766,7 @@ function renderMain() {
             </div>`).join('')}
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:12px;line-height:1.6;">
-          Los comandos creados desde el chat los puede usar cualquiera; para limitarlos a Subs, VIPs o Mods, edítalos aquí abajo. La respuesta puede tener hasta 450 caracteres y no se puede usar el nombre de un comando que ya trae Muffet, como <code style="color:var(--purple-light);">!top</code> o <code style="color:var(--purple-light);">!slots</code>.
+          Los comandos creados desde el chat los puede usar cualquiera; para limitarlos a Subs, VIPs o Mods, edítalos aquí abajo. La respuesta puede tener hasta 450 caracteres y no se puede usar el nombre de un comando que ya trae SilklyBot, como <code style="color:var(--purple-light);">!top</code> o <code style="color:var(--purple-light);">!slots</code>.
         </div>
       </div>
     </div>
@@ -3882,7 +3882,7 @@ function renderMain() {
   <div id="sec-automessages" class="section">
     <div class="page-header">
       <div class="page-title">💬 Auto mensajes</div>
-      <div class="page-subtitle">Mensajes que Muffet envía automáticamente mientras streameas</div>
+      <div class="page-subtitle">Mensajes que SilklyBot envía automáticamente mientras streameas</div>
     </div>
 
     <!-- Info -->
@@ -3910,7 +3910,7 @@ function renderMain() {
               <div style="text-align:center;padding:40px 20px;color:var(--text-muted);">
                 <div style="font-size:40px;margin-bottom:12px;opacity:0.5;">💬</div>
                 <div style="font-size:15px;font-weight:600;color:var(--text-dim);margin-bottom:8px;">Sin mensajes programados</div>
-                <div style="font-size:12px;">Agrega un mensaje y Muffet lo enviará automáticamente durante el stream</div>
+                <div style="font-size:12px;">Agrega un mensaje y SilklyBot lo enviará automáticamente durante el stream</div>
               </div>`;
             return msgs.map((msg, i) => {
               const isObj = typeof msg === 'object';
@@ -3948,7 +3948,7 @@ function renderMain() {
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;">
           <div>
             <div style="font-size:16px;font-weight:700;color:var(--text);" id="autoMsgModalTitle">Nuevo auto mensaje</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Configura el mensaje y cada cuánto lo enviará Muffet</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Configura el mensaje y cada cuánto lo enviará SilklyBot</div>
           </div>
           <button onclick="closeAutoMsgModal()" style="background:var(--bg3);border:1px solid rgba(255,255,255,0.08);border-radius:8px;width:32px;height:32px;cursor:pointer;color:var(--text-dim);font-size:18px;display:flex;align-items:center;justify-content:center;">×</button>
         </div>
@@ -3956,7 +3956,7 @@ function renderMain() {
         <!-- Mensaje -->
         <div class="form-group">
           <label class="form-label">Mensaje</label>
-          <textarea class="form-input" id="autoMsgText" placeholder="Escribe el mensaje que enviará Muffet automáticamente..." style="min-height:90px;resize:vertical;line-height:1.6;"></textarea>
+          <textarea class="form-input" id="autoMsgText" placeholder="Escribe el mensaje que enviará SilklyBot automáticamente..." style="min-height:90px;resize:vertical;line-height:1.6;"></textarea>
           <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">El bot enviará este mensaje tal cual durante el stream</div>
         </div>
 
@@ -4311,7 +4311,7 @@ function renderMain() {
               <span style="font-size:12px;color:var(--text-dim);">${desc}</span>
             </div>`).join('')}
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:12px;line-height:1.6;">Máximo 450 caracteres. No se pueden usar nombres de comandos que ya trae Muffet (como <code style="color:var(--purple-light);">!top</code> o <code style="color:var(--purple-light);">!slots</code>). Los comandos creados así los puede usar cualquiera; puedes cambiar quién en <strong style="color:var(--text);">Comandos</strong>.</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:12px;line-height:1.6;">Máximo 450 caracteres. No se pueden usar nombres de comandos que ya trae SilklyBot (como <code style="color:var(--purple-light);">!top</code> o <code style="color:var(--purple-light);">!slots</code>). Los comandos creados así los puede usar cualquiera; puedes cambiar quién en <strong style="color:var(--text);">Comandos</strong>.</div>
       </div>
     </div>
 
@@ -4363,9 +4363,9 @@ function renderMain() {
           <div style="font-size:12px;font-weight:500;color:var(--text);margin-bottom:8px;">💡 !duelo ya no se resuelve al instante:</div>
           <div style="font-size:12px;color:var(--text-dim);line-height:1.7;">
             Viewer1: <code style="color:var(--purple-light);">!duelo @Viewer2 100</code><br>
-            Muffet: ⚔️ @Viewer1 reta a @Viewer2 por 100 🏆! @Viewer2 escribe !aceptar o !rechazar (60s)<br>
+            SilklyBot: ⚔️ @Viewer1 reta a @Viewer2 por 100 🏆! @Viewer2 escribe !aceptar o !rechazar (60s)<br>
             Viewer2: <code style="color:var(--purple-light);">!aceptar</code><br>
-            Muffet: ⚔️ ¡Duelo de puntos! ¡Ganó @Viewer2! 🎉
+            SilklyBot: ⚔️ ¡Duelo de puntos! ¡Ganó @Viewer2! 🎉
           </div>
         </div>
         <div style="margin-top:10px;background:var(--bg3);border-radius:var(--radius-sm);padding:14px;">
@@ -4390,7 +4390,7 @@ function renderMain() {
       <div class="panel-body">
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${[
-            ['!ask ¿quién eres?',   'Muffet responde con su personalidad',                    'Todos',  '30s cooldown'],
+            ['!ask ¿quién eres?',   'SilklyBot responde con su personalidad',                    'Todos',  '30s cooldown'],
             ['!8ball ¿ganaré hoy?', 'La bola mágica responde tu pregunta',                    'Todos',  ''],
           ].map(([cmd, desc, who, note]) => `
             <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg3);border-radius:var(--radius-sm);">
@@ -4485,7 +4485,7 @@ function renderMain() {
       <div style="width:56px;height:56px;background:${s.mod_enabled?'rgba(88,166,255,0.2)'  :'rgba(255,255,255,0.05)'};border:1px solid ${s.mod_enabled?'rgba(88,166,255,0.4)'  :'rgba(255,255,255,0.08)'};border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;transition:all 0.3s;box-shadow:${s.mod_enabled?'0 0 20px rgba(88,166,255,0.2)'  :'none'};">🛡️</div>
       <div style="flex:1;" id="modStatusText">
         <div style="font-size:16px;font-weight:700;color:var(--text);">Moderación ${s.mod_enabled?'<span style="color:#58a6ff;">activa</span>'  :'<span style="color:var(--text-muted);">desactivada</span>'}</div>
-        <div style="font-size:12px;color:var(--text-dim);margin-top:4px;">${s.mod_enabled?'🔵 Muffet está vigilando el chat en tiempo real'  :'Activa la moderación para proteger tu chat'}</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:4px;">${s.mod_enabled?'🔵 SilklyBot está vigilando el chat en tiempo real'  :'Activa la moderación para proteger tu chat'}</div>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
         <label class="toggle"><input type="checkbox" id="modEnabled" ${s.mod_enabled?'checked':''} onchange="saveModEnabled()"><span class="toggle-slider"></span></label>
@@ -4495,12 +4495,12 @@ function renderMain() {
 
     <!-- Requisitos para que la moderación funcione -->
     <div style="background:rgba(240,192,96,0.06);border:1px solid rgba(240,192,96,0.22);border-radius:var(--radius);padding:14px 18px;margin-bottom:20px;">
-      <div style="font-size:12px;font-weight:700;color:#f0c060;margin-bottom:8px;">⚠️ Requisitos para que Muffet pueda moderar</div>
+      <div style="font-size:12px;font-weight:700;color:#f0c060;margin-bottom:8px;">⚠️ Requisitos para que SilklyBot pueda moderar</div>
       <div style="font-size:12px;color:var(--text-dim);line-height:1.7;">
         1. El bot debe ser <strong style="color:var(--text);">moderador de tu canal</strong> — escribe <code style="color:var(--purple-light);">/mod ${s.custom_bot_username||'MuffetBot_'}</code> en tu chat si aún no lo es.<br>
         ${s.custom_bot_username?`2. Como usas un bot personalizado (<strong style="color:var(--text);">${s.custom_bot_username}</strong>), su token debe incluir los permisos de moderación (<code style="color:var(--purple-light);">moderator:manage:chat_messages</code> y <code style="color:var(--purple-light);">moderator:manage:banned_users</code>). Si lo generaste antes de julio 2026, regenera el token con esos permisos y actualízalo en Configuración.`:''}
         ${s.custom_bot_username?'3':'2'}. <strong style="color:var(--text);">Comprueba que quedó bien:</strong> escribe <code style="color:var(--purple-light);">!modcheck</code> en tu chat (siendo tú o un mod). El bot prueba si puede borrar mensajes y dar timeouts y te responde <em>"Timeouts ✅ | Borrar mensajes ✅"</em>. Si sale ❌, te dice qué falta.<br>
-        <span style="color:var(--text-muted);">Los mods y el propio streamer nunca son moderados por Muffet.</span>
+        <span style="color:var(--text-muted);">Los mods y el propio streamer nunca son moderados por SilklyBot.</span>
       </div>
     </div>
 
@@ -4640,7 +4640,7 @@ function renderMain() {
           </div>
           <label class="toggle"><input type="checkbox" id="aiMod" ${s.mod_config?.ai_mod?'checked':''} ${s.plan!=='pro'&&s.plan!=='admin'?'disabled':''} onchange="saveModConfig()"><span class="toggle-slider"></span></label>
         </div>
-        <div style="font-size:12px;color:var(--text-dim);line-height:1.7;margin-bottom:14px;padding:10px 12px;background:rgba(var(--purple-rgb),0.05);border-radius:var(--radius-sm);">Muffet analiza cada mensaje con IA para detectar insultos, acoso y contenido dañino. Aprende del contexto sin necesidad de palabras clave.</div>
+        <div style="font-size:12px;color:var(--text-dim);line-height:1.7;margin-bottom:14px;padding:10px 12px;background:rgba(var(--purple-rgb),0.05);border-radius:var(--radius-sm);">SilklyBot analiza cada mensaje con IA para detectar insultos, acoso y contenido dañino. Aprende del contexto sin necesidad de palabras clave.</div>
         <div style="display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid rgba(var(--purple-rgb),0.1);">
           <span style="font-size:12px;color:var(--text-dim);">⏱️ Timeout al detectar con IA</span>
           <label class="toggle" style="transform:scale(0.85);transform-origin:right;"><input type="checkbox" id="timeoutAI" ${s.mod_config?.timeout_ai?'checked':''} ${s.plan!=='pro'&&s.plan!=='admin'?'disabled':''} onchange="saveModConfig()"><span class="toggle-slider"></span></label>
@@ -4858,7 +4858,7 @@ function renderMain() {
         <div id="primRewardBlock" style="display:${s.primerin_config?.mode==='reward'?'block':'none'};margin-top:14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
             <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;">🎁 Canje de puntos del canal</div>
-            <div style="display:flex;gap:6px;align-items:center;"><button onclick="createPrimerinRewardWithMuffet()" title="Muffet crea la recompensa directo en tu canal de Twitch" style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:rgba(var(--purple-rgb),0.12);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);">✨ Crear con Muffet</button><button onclick="loadPrimerinRewards()" id="loadPrimRewardsBtn"
+            <div style="display:flex;gap:6px;align-items:center;"><button onclick="createPrimerinRewardWithMuffet()" title="SilklyBot crea la recompensa directo en tu canal de Twitch" style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:rgba(var(--purple-rgb),0.12);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);">✨ Crear con SilklyBot</button><button onclick="loadPrimerinRewards()" id="loadPrimRewardsBtn"
               style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:var(--bg3);border:1px solid rgba(255,255,255,0.08);border-radius:20px;color:var(--text-dim);font-size:11px;font-weight:600;cursor:pointer;font-family:var(--sans);">
               <span>↺</span> Cargar recompensas
             </button></div>
@@ -4868,7 +4868,7 @@ function renderMain() {
           </div>
 
           <div style="background:rgba(240,192,96,0.08);border:1px solid rgba(240,192,96,0.25);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:10px;font-size:11px;color:#f0c060;line-height:1.5;">
-            ⚠️ Importante: en modo canje, Muffet no controla cuántas veces se puede ganar por stream — eso depende de tu configuración en Twitch. Pon <strong>"Límite de canjes por stream: 1"</strong> en tu recompensa para que solo el primero pueda canjearla. <strong>Si dejas que Muffet la cree, ya queda configurado.</strong>
+            ⚠️ Importante: en modo canje, SilklyBot no controla cuántas veces se puede ganar por stream — eso depende de tu configuración en Twitch. Pon <strong>"Límite de canjes por stream: 1"</strong> en tu recompensa para que solo el primero pueda canjearla. <strong>Si dejas que SilklyBot la cree, ya queda configurado.</strong>
           </div>
 
           <!-- Tutorial -->
@@ -4877,7 +4877,7 @@ function renderMain() {
             <div style="display:flex;flex-direction:column;gap:6px;">
               <div style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--text-dim);line-height:1.5;">
                 <span style="background:var(--purple);color:white;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;margin-top:1px;">1</span>
-                <span>Pulsa <strong style="color:var(--text);">✨ Crear con Muffet</strong> (recomendado: queda con límite de 1 canje por stream y devuelve los puntos si un canje no cuenta), o crea la recompensa tú en Twitch</span>
+                <span>Pulsa <strong style="color:var(--text);">✨ Crear con SilklyBot</strong> (recomendado: queda con límite de 1 canje por stream y devuelve los puntos si un canje no cuenta), o crea la recompensa tú en Twitch</span>
               </div>
               <div style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--text-dim);line-height:1.5;">
                 <span style="background:var(--purple);color:white;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;margin-top:1px;">2</span>
@@ -4885,7 +4885,7 @@ function renderMain() {
               </div>
               <div style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--text-dim);line-height:1.5;">
                 <span style="background:var(--purple);color:white;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;margin-top:1px;">3</span>
-                <span>Ve a <strong style="color:var(--text);">Configuración del canal → 🔔 Activar alertas</strong> (una sola vez) para que Muffet detecte los canjes</span>
+                <span>Ve a <strong style="color:var(--text);">Configuración del canal → 🔔 Activar alertas</strong> (una sola vez) para que SilklyBot detecte los canjes</span>
               </div>
               <div style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--text-dim);line-height:1.5;">
                 <span style="background:var(--purple);color:white;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;margin-top:1px;">4</span>
@@ -4899,7 +4899,7 @@ function renderMain() {
               <span style="font-size:20px;">${s.primerin_config?.reward_image?`<img src="${s.primerin_config.reward_image}" style="width:24px;height:24px;border-radius:4px;">`:'🎁'}</span>
               <div style="flex:1;">
                 <div style="font-size:13px;font-weight:700;color:var(--text);">${s.primerin_config?.reward_name||'Recompensa'}</div>
-                <div style="font-size:10px;color:var(--purple-light);margin-top:1px;">${s.primerin_config?.reward_id && s.primerin_config.reward_id===s.primerin_config.managed_reward_id ? '✨ Creada y administrada por Muffet' : '✅ Seleccionada'}</div>
+                <div style="font-size:10px;color:var(--purple-light);margin-top:1px;">${s.primerin_config?.reward_id && s.primerin_config.reward_id===s.primerin_config.managed_reward_id ? '✨ Creada y administrada por SilklyBot' : '✅ Seleccionada'}</div>
               </div>
               <button onclick="clearPrimerinReward()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;padding:2px 6px;">×</button>
             </div>
@@ -4913,7 +4913,7 @@ function renderMain() {
         <div class="form-group" style="margin-top:14px;">
           <label class="form-label">Mensaje personalizado <span style="color:var(--text-muted);font-size:11px;">(opcional)</span></label>
           <textarea class="form-input" id="priminMsg" style="min-height:70px;" placeholder="Ej: ¡@{user} llegó primero! 🥇 Lleva {wins} veces siendo el primero.">${(s.primerin_config||{}).message||''}</textarea>
-          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Variables: <code style="color:var(--purple-light);">{user}</code> nombre del ganador, <code style="color:var(--purple-light);">{wins}</code> número de victorias. Si lo dejas vacío Muffet improvisa con IA.</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Variables: <code style="color:var(--purple-light);">{user}</code> nombre del ganador, <code style="color:var(--purple-light);">{wins}</code> número de victorias. Si lo dejas vacío SilklyBot improvisa con IA.</div>
         </div>
         <div style="display:flex;gap:8px;margin-top:12px;">
           <button class="btn btn-primary" onclick="savePrimerinConfig()">Guardar</button>
@@ -4970,10 +4970,10 @@ function renderMain() {
       <div class="panel-body">
         <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:14px 16px;font-family:var(--mono,monospace);font-size:13px;line-height:1.8;">
           <div style="color:var(--text-dim);">Viewer1: <span style="color:var(--text);">!emojigame</span></div>
-          <div style="color:#9147ff;">Muffet: 🎮 Pensando un reto de emojis~ 🕷️</div>
-          <div style="color:#9147ff;">Muffet: 🎬 ¡Adivina con emojis! 🕸️🕷️👨 — Escribe tu respuesta en el chat~ (!emojihint para pista, !emojiskip para saltar) 🕷️</div>
+          <div style="color:#9147ff;">SilklyBot: 🎮 Pensando un reto de emojis~ 🕷️</div>
+          <div style="color:#9147ff;">SilklyBot: 🎬 ¡Adivina con emojis! 🕸️🕷️👨 — Escribe tu respuesta en el chat~ (!emojihint para pista, !emojiskip para saltar) 🕷️</div>
           <div style="color:var(--text-dim);">Viewer2: <span style="color:var(--text);">spiderman</span></div>
-          <div style="color:#9147ff;">Muffet: 🎉 ¡@Viewer2 adivinó "Spider-Man"! +30 puntos~ 🕷️🎬</div>
+          <div style="color:#9147ff;">SilklyBot: 🎉 ¡@Viewer2 adivinó "Spider-Man"! +30 puntos~ 🕷️🎬</div>
         </div>
       </div>
     </div>
@@ -5015,7 +5015,7 @@ function renderMain() {
           <div>
             <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;">Tiempo límite (minutos)</div>
             <input type="number" id="emojiGameTimeout" class="form-input" min="1" max="10" value="${s.emojigame_config?.timeout_min??2}" onchange="saveEmojiGameConfig()">
-            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Si nadie adivina en este tiempo, Muffet revela la respuesta</div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Si nadie adivina en este tiempo, SilklyBot revela la respuesta</div>
           </div>
           <div>
             <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;">Cooldown entre rondas (segundos)</div>
@@ -5028,7 +5028,7 @@ function renderMain() {
         </div>
 
         <div class="toggle-row" style="margin-top:4px;">
-          <div><div class="toggle-label">Reto automático</div><div class="toggle-sub">Muffet activa un reto sola cada X minutos si el chat está activo</div></div>
+          <div><div class="toggle-label">Reto automático</div><div class="toggle-sub">SilklyBot activa un reto solo cada X minutos si el chat está activo</div></div>
           <label class="toggle"><input type="checkbox" id="emojiGameAutoEnabled" ${s.emojigame_config?.auto_enabled?'checked':''} onchange="saveEmojiGameConfig()"><span class="toggle-slider"></span></label>
         </div>
         <div id="emojiAutoIntervalRow" style="display:${s.emojigame_config?.auto_enabled?'block':'none'};">
@@ -5044,7 +5044,7 @@ function renderMain() {
       <div class="panel-header"><span class="panel-title-text">🔴 Pokédle — un Pokémon nuevo cada 12 horas</span></div>
       <div class="panel-body">
         <div style="font-size:12px;color:var(--text-dim);margin-bottom:14px;line-height:1.6;">
-          Cada 12 horas (medianoche y mediodía, hora de República Dominicana) Muffet elige un Pokémon al azar de los primeros 151. Todo el chat compite escribiendo <code style="color:var(--purple-light);">!pokedle nombre</code> — la primera persona en acertar gana <strong style="color:var(--text);">100 puntos</strong> y el reto actual se cierra hasta el siguiente. Solo usa datos (tipo, generación, altura, peso, color) — nunca imágenes oficiales.
+          Cada 12 horas (medianoche y mediodía, hora de República Dominicana) SilklyBot elige un Pokémon al azar de los primeros 151. Todo el chat compite escribiendo <code style="color:var(--purple-light);">!pokedle nombre</code> — la primera persona en acertar gana <strong style="color:var(--text);">100 puntos</strong> y el reto actual se cierra hasta el siguiente. Solo usa datos (tipo, generación, altura, peso, color) — nunca imágenes oficiales.
         </div>
         <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:16px;font-size:11px;color:var(--text-dim);">
           💡 Comandos: <code style="color:var(--purple-light);">!pokedle</code> ver estado del reto · <code style="color:var(--purple-light);">!pokedle nombre</code> adivinar · <code style="color:var(--purple-light);">!pokedletop</code> ranking histórico
@@ -5060,7 +5060,7 @@ function renderMain() {
       <div class="panel-header"><span class="panel-title-text">🔪 DBDle — un asesino nuevo cada 12 horas</span></div>
       <div class="panel-body">
         <div style="font-size:12px;color:var(--text-dim);margin-bottom:14px;line-height:1.6;">
-          Cada 12 horas (medianoche y mediodía, hora de República Dominicana) Muffet elige un asesino de Dead by Daylight. Todo el chat compite escribiendo <code style="color:var(--purple-light);">!dbdle nombre</code> y recibe pistas de género, radio de terror, velocidad, tipo de ataque, altura, origen y año de salida — la primera persona en acertar gana <strong style="color:var(--text);">100 puntos</strong>. Solo usa datos escritos — nunca imágenes ni audios oficiales. <span style="color:var(--yellow);">Función de prueba: solo disponible en canales seleccionados.</span>
+          Cada 12 horas (medianoche y mediodía, hora de República Dominicana) SilklyBot elige un asesino de Dead by Daylight. Todo el chat compite escribiendo <code style="color:var(--purple-light);">!dbdle nombre</code> y recibe pistas de género, radio de terror, velocidad, tipo de ataque, altura, origen y año de salida — la primera persona en acertar gana <strong style="color:var(--text);">100 puntos</strong>. Solo usa datos escritos — nunca imágenes ni audios oficiales. <span style="color:var(--yellow);">Función de prueba: solo disponible en canales seleccionados.</span>
         </div>
         <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:16px;font-size:11px;color:var(--text-dim);line-height:1.8;">
           💡 Comandos: <code style="color:var(--purple-light);">!dbdle</code> ver estado · <code style="color:var(--purple-light);">!dbdle nombre</code> adivinar (inglés, español o apodo) · <code style="color:var(--purple-light);">!dbdletop</code> ranking histórico<br>
@@ -5163,8 +5163,8 @@ function renderMain() {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px;">
       ${[
         ['1','📁','Sube tu meme',`Audio o video corto (5-10 seg, hasta ${planLim().upload_mb} MB) en una alerta nueva`],
-        ['2','🎁','Crea la recompensa','Con ✨ Crear en la alerta (Muffet la crea en tu Twitch) o elige una que ya tengas'],
-        ['3','🔔','Activa las alertas','Una sola vez: Configuración del canal → 🔔 Activar alertas, para que Muffet detecte los canjes'],
+        ['2','🎁','Crea la recompensa','Con ✨ Crear en la alerta (SilklyBot la crea en tu Twitch) o elige una que ya tengas'],
+        ['3','🔔','Activa las alertas','Una sola vez: Configuración del canal → 🔔 Activar alertas, para que SilklyBot detecte los canjes'],
         ['4','🎉','¡A disfrutar!','Cuando la canjeen, el meme suena en tu stream. Ten el overlay abierto en OBS'],
       ].map(([num,icon,title,desc])=>`
       <div style="background:linear-gradient(135deg,rgba(var(--purple-rgb),0.06),rgba(var(--purple-rgb),0.02));border:1px solid rgba(var(--purple-rgb),0.15);border-radius:var(--radius);padding:16px;position:relative;overflow:hidden;">
@@ -5328,7 +5328,7 @@ function renderMain() {
           <div style="font-size:11px;color:var(--text-dim);margin-top:6px;">Las subs, gift subs y bits que reciban esos canales también suman tiempo a tu subatón. Tu amigo no tiene que hacer nada: el bot solo lee su chat (no habla ahí). Las raids no cuentan.</div>
         </div>
         <div class="toggle-row" style="margin-top:16px;">
-          <div><div class="toggle-label">Avisar en el chat</div><div class="toggle-sub">Muffet dice "+X min al subatón" cada vez que alguien suma tiempo</div></div>
+          <div><div class="toggle-label">Avisar en el chat</div><div class="toggle-sub">SilklyBot dice "+X min al subatón" cada vez que alguien suma tiempo</div></div>
           <label class="toggle"><input type="checkbox" id="subathonAnnounce" ${s.subathon_config?.announce!==false?'checked':''} onchange="saveSubathonConfig()"><span class="toggle-slider"></span></label>
         </div>
         <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px 14px;margin-top:16px;font-size:11px;color:var(--text-dim);">
@@ -5845,7 +5845,7 @@ function renderMain() {
               <button onclick="setRaffleMode('command')" id="raffleModeCmdBtn" style="flex:1;padding:10px;border-radius:var(--radius-sm);font-size:13px;font-weight:700;cursor:pointer;font-family:var(--sans);transition:all 0.15s;${mode==='command'?on:off}">💬 Comando del chat</button>
               <button onclick="setRaffleMode('reward')" id="raffleModeRewardBtn" style="flex:1;padding:10px;border-radius:var(--radius-sm);font-size:13px;font-weight:700;cursor:pointer;font-family:var(--sans);transition:all 0.15s;${mode==='reward'?on:off}">🎁 Canje de puntos</button>
             </div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:6px;line-height:1.5;">Solo una opción puede estar activa a la vez: la otra queda bloqueada. Si eliges comando y la recompensa la creó Muffet, los canjes se reembolsan solos; si la hiciste a mano, desactívala en Twitch para que nadie gaste puntos sin entrar.</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:6px;line-height:1.5;">Solo una opción puede estar activa a la vez: la otra queda bloqueada. Si eliges comando y la recompensa la creó SilklyBot, los canjes se reembolsan solos; si la hiciste a mano, desactívala en Twitch para que nadie gaste puntos sin entrar.</div>
             <div id="raffleModeLegacyNote" style="display:${mode==='both'?'block':'none'};margin-top:8px;font-size:11px;color:var(--yellow);background:rgba(240,192,96,0.06);border:1px solid rgba(240,192,96,0.22);border-radius:var(--radius-sm);padding:8px 10px;line-height:1.5;">⚠️ Ahora mismo se puede entrar de las dos formas. Elige una para bloquear la otra.</div>
           </div>`;
           })()}
@@ -5859,7 +5859,7 @@ function renderMain() {
           <div id="raffleRewardBlock" style="margin-bottom:16px;display:${(s.raffle_settings?.entry_mode||(s.raffle_settings?.reward_id?'both':'command'))==='command'?'none':'block'};">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
               <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.8px;">🎁 Canje de puntos del canal</div>
-              <div style="display:flex;gap:6px;align-items:center;"><button onclick="createRaffleRewardWithMuffet()" title="Muffet crea la recompensa directo en tu canal de Twitch" style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:rgba(var(--purple-rgb),0.12);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);">✨ Crear con Muffet</button><button onclick="loadRaffleRewards()" id="loadRewardsBtn"
+              <div style="display:flex;gap:6px;align-items:center;"><button onclick="createRaffleRewardWithMuffet()" title="SilklyBot crea la recompensa directo en tu canal de Twitch" style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:rgba(var(--purple-rgb),0.12);border:1px solid var(--purple-border);border-radius:20px;color:var(--purple-light);font-size:11px;font-weight:700;cursor:pointer;font-family:var(--sans);">✨ Crear con SilklyBot</button><button onclick="loadRaffleRewards()" id="loadRewardsBtn"
                 style="display:flex;align-items:center;gap:5px;padding:5px 12px;background:var(--bg3);border:1px solid rgba(255,255,255,0.08);border-radius:20px;color:var(--text-dim);font-size:11px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:all 0.15s;"
                 onmouseover="this.style.borderColor='var(--purple-border)';this.style.color='var(--purple-light)'"
                 onmouseout="this.style.borderColor='rgba(255,255,255,0.08)';this.style.color='var(--text-dim)'">
@@ -5867,7 +5867,7 @@ function renderMain() {
               </button></div>
             </div>
             <div style="font-size:11px;color:var(--text-dim);margin-bottom:10px;line-height:1.5;">
-              Selecciona la recompensa de puntos que usarás para entrar al sorteo, o deja que Muffet la cree por ti (así además reembolsa los puntos si un canje no cuenta). Muffet agregará automáticamente a quien la canjee cuando haya un sorteo activo.
+              Selecciona la recompensa de puntos que usarás para entrar al sorteo, o deja que SilklyBot la cree por ti (así además reembolsa los puntos si un canje no cuenta). SilklyBot agregará automáticamente a quien la canjee cuando haya un sorteo activo.
             </div>
 
             <!-- Tutorial de activación -->
@@ -5876,7 +5876,7 @@ function renderMain() {
               <div style="display:flex;flex-direction:column;gap:6px;">
                 <div style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--text-dim);line-height:1.5;">
                   <span style="background:var(--purple);color:white;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;margin-top:1px;">1</span>
-                  <span>Pulsa <strong style="color:var(--text);">✨ Crear con Muffet</strong> (recomendado: devuelve los puntos si un canje no cuenta), o crea la recompensa tú en Twitch (Panel de creador → Puntos del canal → Recompensas)</span>
+                  <span>Pulsa <strong style="color:var(--text);">✨ Crear con SilklyBot</strong> (recomendado: devuelve los puntos si un canje no cuenta), o crea la recompensa tú en Twitch (Panel de creador → Puntos del canal → Recompensas)</span>
                 </div>
                 <div style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--text-dim);line-height:1.5;">
                   <span style="background:var(--purple);color:white;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;margin-top:1px;">2</span>
@@ -5884,7 +5884,7 @@ function renderMain() {
                 </div>
                 <div style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--text-dim);line-height:1.5;">
                   <span style="background:var(--purple);color:white;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;margin-top:1px;">3</span>
-                  <span>Ve a <strong style="color:var(--text);">Configuración del canal → 🔔 Activar alertas</strong> para que Muffet empiece a detectar los canjes</span>
+                  <span>Ve a <strong style="color:var(--text);">Configuración del canal → 🔔 Activar alertas</strong> para que SilklyBot empiece a detectar los canjes</span>
                 </div>
                 <div style="display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--text-dim);line-height:1.5;">
                   <span style="background:var(--purple);color:white;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;margin-top:1px;">4</span>
@@ -5899,7 +5899,7 @@ function renderMain() {
                 <span style="font-size:20px;">${s.raffle_settings?.reward_image?`<img src="${s.raffle_settings.reward_image}" style="width:24px;height:24px;border-radius:4px;">`:'🎁'}</span>
                 <div style="flex:1;">
                   <div style="font-size:13px;font-weight:700;color:var(--text);">${s.raffle_settings?.reward_name||'Recompensa'}</div>
-                  <div style="font-size:10px;color:var(--purple-light);margin-top:1px;">${s.raffle_settings?.reward_id && s.raffle_settings.reward_id===s.raffle_settings.managed_reward_id ? '✨ Creada y administrada por Muffet' : '✅ Seleccionada'}</div>
+                  <div style="font-size:10px;color:var(--purple-light);margin-top:1px;">${s.raffle_settings?.reward_id && s.raffle_settings.reward_id===s.raffle_settings.managed_reward_id ? '✨ Creada y administrada por SilklyBot' : '✅ Seleccionada'}</div>
                 </div>
                 <button onclick="clearRaffleReward()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;padding:2px 6px;">×</button>
               </div>
@@ -6153,7 +6153,7 @@ function renderMain() {
           </div>
         </div>
         <div class="toggle-row" style="margin-bottom:16px;">
-          <div><div class="toggle-label">Muffet agradece en el chat</div><div class="toggle-sub">"💸 ¡Fulano dejó una propina de 5.00 USD! Muchas gracias…"</div></div>
+          <div><div class="toggle-label">SilklyBot agradece en el chat</div><div class="toggle-sub">"💸 ¡Fulano dejó una propina de 5.00 USD! Muchas gracias…"</div></div>
           <label class="toggle"><input type="checkbox" id="tipsChat" ${s.tips_config?.chat_thanks!==false?'checked':''}><span class="toggle-slider"></span></label>
         </div>
         <button class="btn btn-primary" onclick="saveTipsConfig()">Guardar</button>
@@ -6185,7 +6185,7 @@ function renderMain() {
     <div class="panel">
       <div class="panel-header"><span class="panel-title-text">✍️ Registrar propina</span></div>
       <div class="panel-body">
-        <div style="font-size:12px;color:var(--text-dim);margin-bottom:12px;line-height:1.6;">¿Te llegó una propina por <b>Mercado Pago</b> u otro medio? Regístrala aquí: sale la alerta en OBS, Muffet agradece en el chat y suma tiempo al subatón.</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-bottom:12px;line-height:1.6;">¿Te llegó una propina por <b>Mercado Pago</b> u otro medio? Regístrala aquí: sale la alerta en OBS, SilklyBot agradece en el chat y suma tiempo al subatón.</div>
         <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin-bottom:10px;">
           <input type="text" id="tipManName" class="form-input" maxlength="25" placeholder="Nombre de quien te dio">
           <input type="number" id="tipManAmount" class="form-input" min="0.01" step="0.01" placeholder="Monto">
@@ -6224,14 +6224,14 @@ function renderMain() {
           <input class="form-input" id="abOverlayUrl" readonly value="" style="flex:1;min-width:200px;font-size:12px;font-family:var(--mono,monospace);color:var(--purple-light);">
           <button class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('abOverlayUrl').value);showToast('URL copiada ✓')">📋 Copiar</button>
         </div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:8px;line-height:1.6;">💡 Es la <b>misma URL</b> de las Alertas multimedia: si ya la tienes en OBS, no agregues otra. Los agradecimientos de Muffet en el chat se configuran en <a href="#" onclick="showSection('live');return false;" style="color:var(--purple-light);">Anuncios y agradecimientos</a>.</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:8px;line-height:1.6;">💡 Es la <b>misma URL</b> de las Alertas multimedia: si ya la tienes en OBS, no agregues otra. Los agradecimientos de SilklyBot en el chat se configuran en <a href="#" onclick="showSection('live');return false;" style="color:var(--purple-light);">Anuncios y agradecimientos</a>.</div>
       </div>
     </div>
 
     <div class="panel">
       <div class="panel-header" style="cursor:pointer;" onclick="seToggle()"><span class="panel-title-text">📥 Traer mis alertas de StreamElements</span><span id="seArrow" style="margin-left:auto;color:var(--text-dim);">▸</span></div>
       <div class="panel-body" id="sePanel" style="display:none;">
-        <div style="font-size:12px;color:var(--text-dim);line-height:1.7;margin-bottom:10px;">Muffet lee tus AlertBox de StreamElements y pasa las <b>imágenes, GIF, videos, sonidos, textos, duración, volumen y variaciones</b>. Los archivos se copian a SilklyBot, así que no dependes de StreamElements. Antes de guardar te muestra todo para que elijas.</div>
+        <div style="font-size:12px;color:var(--text-dim);line-height:1.7;margin-bottom:10px;">SilklyBot lee tus AlertBox de StreamElements y pasa las <b>imágenes, GIF, videos, sonidos, textos, duración, volumen y variaciones</b>. Los archivos se copian a SilklyBot, así que no dependes de StreamElements. Antes de guardar te muestra todo para que elijas.</div>
         <div style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-bottom:10px;padding:10px 12px;background:var(--bg3);border-radius:10px;">En StreamElements entra a <b>Account → Canales</b> (<i>Mis canales</i>). Busca <b>JWT Token</b> (no el "Overlay Token"), muéstralo y cópialo completo. Solo lo usamos para leer tus alertas y <b>no se guarda</b>. Ese token da control total de tu cuenta de StreamElements: cuando termines, reinícialo allá.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <input id="seToken" type="password" autocomplete="off" spellcheck="false" placeholder="Pega tu token de StreamElements" class="form-input" style="flex:1;min-width:220px;font-size:12px;">
@@ -6318,7 +6318,7 @@ function renderMain() {
       <div class="panel-header"><span class="panel-title-text">⚙️ Tus metas</span><span id="goalProgress" style="margin-left:auto;font-size:12px;color:var(--text-dim);"></span></div>
       <div class="panel-body">
         <div id="goalEditor"></div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:14px;line-height:1.6;">💸 <b>Propinas:</b> PayPal y las registradas a mano, en tu moneda. ⭐ <b>Subs:</b> cada sub, resub o sub regalada cuenta 1 (Prime incluido). 💎 <b>Bits:</b> se suman todos.<br>Cada meta cuenta desde que la creaste o reiniciaste (cambiar el tipo la reinicia). Con fecha límite, al vencer deja de contar. Las subs/bits del chat compartido no cuentan.<br>En el chat, <b>!meta</b> dice cómo van. Muffet avisa cuando una meta llega al <b>90%</b> 🔥 y cuando se cumple 🎉</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:14px;line-height:1.6;">💸 <b>Propinas:</b> PayPal y las registradas a mano, en tu moneda. ⭐ <b>Subs:</b> cada sub, resub o sub regalada cuenta 1 (Prime incluido). 💎 <b>Bits:</b> se suman todos.<br>Cada meta cuenta desde que la creaste o reiniciaste (cambiar el tipo la reinicia). Con fecha límite, al vencer deja de contar. Las subs/bits del chat compartido no cuentan.<br>En el chat, <b>!meta</b> dice cómo van. SilklyBot avisa cuando una meta llega al <b>90%</b> 🔥 y cuando se cumple 🎉</div>
       </div>
     </div>
   </div>
@@ -6669,7 +6669,7 @@ function renderMain() {
   <div id="sec-profile" class="section">
     <div class="page-header">
       <div class="page-title">🌐 Perfil público</div>
-      <div class="page-subtitle">Tu página pública en muffet-dashboard.onrender.com/canal/${userData.username}</div>
+      <div class="page-subtitle">Tu página pública en silklybot.com/canal/${userData.username}</div>
     </div>
 
     <!-- Preview card de la página pública -->
@@ -6973,13 +6973,13 @@ function renderMain() {
 
     ${!s.custom_bot_username?`
     <div class="panel">
-      <div class="panel-header"><span class="panel-title-text">🏅 Insignia de bot para Muffet</span></div>
+      <div class="panel-header"><span class="panel-title-text">🏅 Insignia de bot para SilklyBot</span></div>
       <div class="panel-body">
         <div id="chBotStatus" style="margin-bottom:8px;font-weight:600;font-size:13px;"></div>
-        <div id="chBotInfo" style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-bottom:10px;">Autoriza a Muffet en tu canal para que Twitch le muestre la <strong>insignia de bot</strong> en tu chat, sin que tengas que darle moderador. Es gratis, opcional y puedes retirar el permiso cuando quieras desde la configuración de conexiones de Twitch.</div>
-        <button id="chBotBtn" class="btn btn-primary btn-sm" onclick="location.href='/auth/twitch/channel-bot'">🏅 Autorizar a Muffet</button>
+        <div id="chBotInfo" style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-bottom:10px;">Autoriza a SilklyBot en tu canal para que Twitch le muestre la <strong>insignia de bot</strong> en tu chat, sin que tengas que darle moderador. Es gratis, opcional y puedes retirar el permiso cuando quieras desde la configuración de conexiones de Twitch.</div>
+        <button id="chBotBtn" class="btn btn-primary btn-sm" onclick="location.href='/auth/twitch/channel-bot'">🏅 Autorizar a SilklyBot</button>
         <a id="chBotRe" href="/auth/twitch/channel-bot" style="display:none;font-size:11px;color:var(--text-muted);">Volver a autorizar</a>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">Para que Muffet también modere (borrar mensajes, timeouts) sigue haciendo falta darle moderador: <code>/mod MuffetBot_</code></div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">Para que SilklyBot también modere (borrar mensajes, timeouts) sigue haciendo falta darle moderador: <code>/mod MuffetBot_</code></div>
       </div>
     </div>`:''}
 
@@ -6990,7 +6990,7 @@ function renderMain() {
 
         <div style="background:rgba(var(--purple-rgb),0.08);border:1px solid var(--purple-border);border-radius:var(--radius-sm);padding:14px;margin-bottom:16px;">
           <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;">⚡ Conectar mi bot (recomendado)</div>
-          <div style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-bottom:8px;">Crea una cuenta nueva en Twitch para tu bot (ej: <strong>MiCanalBot</strong>) y conéctala con un solo permiso. Sin copiar tokens: Muffet deja el bot listo y con la insignia de bot.</div>
+          <div style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-bottom:8px;">Crea una cuenta nueva en Twitch para tu bot (ej: <strong>MiCanalBot</strong>) y conéctala con un solo permiso. Sin copiar tokens: SilklyBot deja el bot listo y con la insignia de bot.</div>
           <button class="btn btn-primary btn-sm" onclick="copyBotConnectLink()">⚡ Copiar enlace para conectar mi bot</button>
           <ol style="margin:8px 0 0 18px;padding:0;font-size:12px;color:var(--text-muted);line-height:1.6;">
             <li>Crea la cuenta del bot en <strong>twitch.tv</strong> (una cuenta aparte de la tuya).</li>
@@ -7036,7 +7036,7 @@ function renderMain() {
         </div>
         </details>
         ${s.custom_bot_username?`<div style="margin-top:14px;padding:12px 14px;background:var(--bg3);border-radius:var(--radius-sm);font-size:12px;color:var(--text-dim);line-height:1.6;">
-          <div id="cbBadgeStatus" style="margin-bottom:6px;font-weight:600;"></div>🤖 <strong style="color:var(--text);">Insignia de bot (opcional)</strong><br>Autoriza la cuenta de tu bot con la app de Muffet para que Twitch le muestre la insignia de bot en el chat. Usa el enlace en una ventana de incógnito para entrar con la cuenta de tu bot sin cerrar tu sesión. Tu bot sigue funcionando igual.
+          <div id="cbBadgeStatus" style="margin-bottom:6px;font-weight:600;"></div>🤖 <strong style="color:var(--text);">Insignia de bot (opcional)</strong><br>Autoriza la cuenta de tu bot con la app de SilklyBot para que Twitch le muestre la insignia de bot en el chat. Usa el enlace en una ventana de incógnito para entrar con la cuenta de tu bot sin cerrar tu sesión. Tu bot sigue funcionando igual.
           <div style="margin-top:8px;"><button class="btn btn-secondary btn-sm" onclick="copyBotAuthLink()">🏅 Copiar enlace de autorización</button>
           <ol style="margin:8px 0 0 18px;padding:0;font-size:12px;color:var(--text-muted);line-height:1.6;">
             <li>Pulsa <strong>Copiar enlace de autorización</strong>.</li>
@@ -7056,7 +7056,7 @@ function renderMain() {
   <div id="sec-live" class="section">
     <div class="page-header">
       <div class="page-title">🔴 Anuncios y agradecimientos</div>
-      <div class="page-subtitle">Lo que Muffet dice sola en tu chat: el aviso cuando empiezas el stream y las gracias por follows, subs y bits</div>
+      <div class="page-subtitle">Lo que SilklyBot dice solo en tu chat: el aviso cuando empiezas el stream y las gracias por follows, subs y bits</div>
     </div>
 
     <div class="panel ${s.plan!=='pro'?'pro-lock':''}">
@@ -7239,7 +7239,7 @@ function renderAutoMsgList() {
       <div style="text-align:center;padding:40px 20px;color:var(--text-muted);">
         <div style="font-size:40px;margin-bottom:12px;opacity:0.5;">💬</div>
         <div style="font-size:15px;font-weight:600;color:var(--text-dim);margin-bottom:8px;">Sin mensajes programados</div>
-        <div style="font-size:12px;">Agrega un mensaje y Muffet lo enviará automáticamente durante el stream</div>
+        <div style="font-size:12px;">Agrega un mensaje y SilklyBot lo enviará automáticamente durante el stream</div>
       </div>`;
     return;
   }
@@ -7418,7 +7418,7 @@ function openImportModal(kind) {
   const ta = document.getElementById('impText');
   ta.value = '';
   ta.placeholder = isTimers
-    ? 'Sigue el canal en todas mis redes\n30 | Usa !ask para hablar con Muffet'
+    ? 'Sigue el canal en todas mis redes\n30 | Usa !ask para hablar con SilklyBot'
     : '!discord Únete a nuestro Discord: https://discord.gg/...\n!abrazo $(user) abraza a $(touser)\n!di $(user) dice: $(query)';
   const f = document.getElementById('impFile'); if (f) f.value = '';
   const sp = document.getElementById('impSePanel'); if (sp) sp.style.display = 'none';
@@ -7880,7 +7880,7 @@ async function saveModEnabled() {
     if (text) {
       text.innerHTML = `
         <div style="font-size:16px;font-weight:700;color:var(--text);">Moderación ${enabled?'<span style="color:#58a6ff;">activa</span>':'<span style="color:var(--text-muted);">desactivada</span>'}</div>
-        <div style="font-size:12px;color:var(--text-dim);margin-top:4px;">${enabled?'🔵 Muffet está vigilando el chat en tiempo real':'Activa la moderación para proteger tu chat'}</div>`;
+        <div style="font-size:12px;color:var(--text-dim);margin-top:4px;">${enabled?'🔵 SilklyBot está vigilando el chat en tiempo real':'Activa la moderación para proteger tu chat'}</div>`;
     }
     // Actualizar badge EN LÍNEA / OFFLINE
     const badge = document.getElementById('modStatusBadge');
@@ -7976,7 +7976,7 @@ function updatePreview(input) {
 
 function addCommand(){
   const list=document.getElementById('commandList');const div=document.createElement('div');div.className='command-item';
-  div.innerHTML=`<div class="command-top"><input class="command-trigger" value="!nuevo" placeholder="!comando"><input class="command-response" value="Respuesta de Muffet" placeholder="Respuesta..."><button class="btn btn-danger btn-sm" onclick="removeCommand(this)">✕</button></div>
+  div.innerHTML=`<div class="command-top"><input class="command-trigger" value="!nuevo" placeholder="!comando"><input class="command-response" value="Respuesta de SilklyBot" placeholder="Respuesta..."><button class="btn btn-danger btn-sm" onclick="removeCommand(this)">✕</button></div>
   <div class="command-perms"><span class="perm-title">Permisos:</span>${['everyone','sub','vip','mod','broadcaster'].map(p=>`<label class="perm-label ${p} ${p==='everyone'?'active':''}" onclick="togglePerm(this,'${p}')"><input type="checkbox" ${p==='everyone'?'checked':''} data-perm="${p}">${{everyone:'Todos',sub:'Subs',vip:'VIPs',mod:'Mods',broadcaster:'Yo'}[p]}</label>`).join('')}</div>`;
   list.appendChild(div);
 }
@@ -7994,7 +7994,7 @@ function toggleMsgType(btn) {
   btn.className = `automsg-type-btn ${next === 'ai' ? 'ai' : ''}`;
   btn.textContent = next === 'ai' ? '🤖 IA' : '📝 Fijo';
   const input = btn.closest('[style*="grid"]').querySelector('.automsg-msg-input');
-  if (input) input.placeholder = next === 'ai' ? 'Tema para Muffet...' : 'Mensaje del chat...';
+  if (input) input.placeholder = next === 'ai' ? 'Tema para SilklyBot...' : 'Mensaje del chat...';
 }
 
 function addAutoMsg() {
@@ -8084,7 +8084,7 @@ async function registerAlerts() {
 }
 
 
-// ── ¿Twitch le avisa a Muffet? Aviso en Alertas multimedia (canjes) y en Alertas (follows) ──
+// ── ¿Twitch le avisa a SilklyBot? Aviso en Alertas multimedia (canjes) y en Alertas (follows) ──
 const EVENTSUB_TEXT = {
   'channel.channel_points_custom_reward_redemption.add': { what: 'los canjes de puntos', why: 'tus alertas multimedia no van a sonar cuando alguien canjee (la prueba del dashboard sí suena, porque no pasa por Twitch)', ok: 'Canjes conectados con Twitch' },
   'channel.follow': { what: 'los follows', why: 'la alerta de follow no va a salir en OBS', ok: 'Follows conectados con Twitch' },
@@ -8109,7 +8109,7 @@ async function renderEventsubBanner(elId, type, fresh) {
   }
   const broken = sub.status === 'broken';
   el.innerHTML = `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:rgba(240,192,96,0.08);border:1px solid rgba(240,192,96,0.35);border-radius:12px;padding:12px 16px;margin-bottom:14px;">
-    <div style="flex:1;min-width:220px;font-size:13px;line-height:1.6;color:var(--text);">⚠️ <b>Twitch ${broken ? 'dejó de avisarle' : 'todavía no le avisa'} a Muffet de ${t.what}</b> de tu canal, así que ${t.why}.
+    <div style="flex:1;min-width:220px;font-size:13px;line-height:1.6;color:var(--text);">⚠️ <b>Twitch ${broken ? 'dejó de avisarle' : 'todavía no le avisa'} a SilklyBot de ${t.what}</b> de tu canal, así que ${t.why}.
       ${broken ? `<br><span style="font-size:12px;color:var(--text-muted);">Pasa cuando se quita un permiso en Twitch. Si al activar te sale error, <a href="/auth/twitch" style="color:var(--purple-light);">reconecta tu cuenta de Twitch</a> y vuelve a darle.</span>` : ''}</div>
     <button class="btn btn-primary" onclick="activateEventsubFrom('${elId}','${type}',this)">🔔 Activar ahora</button>
   </div>`;
@@ -8125,7 +8125,7 @@ async function activateEventsubFrom(elId, type, btn) {
       btn.disabled = false; btn.textContent = '🔔 Activar ahora'; return;
     }
     if (!res.ok && !json.results) throw new Error(json.error || 'Error');
-    showToast('¡Listo! Muffet ya recibe los avisos de Twitch 🔔');
+    showToast('¡Listo! SilklyBot ya recibe los avisos de Twitch 🔔');
     setTimeout(() => renderEventsubBanner(elId, type, true), 1500);
   } catch (e) { showToast('Error al activar alertas: ' + e.message, 'error'); btn.disabled = false; btn.textContent = '🔔 Activar ahora'; }
 }
@@ -9145,7 +9145,7 @@ async function loadPrimerinRewards() {
 async function selectPrimerinReward(id, name, image, managed) {
   const current = streamerData.primerin_config || {};
   const config = { ...current, mode: 'reward', reward_id: id, reward_name: name, reward_image: image };
-  if (managed) config.managed_reward_id = id; // la creó Muffet: puede cumplir y reembolsar sus canjes
+  if (managed) config.managed_reward_id = id; // la creó SilklyBot: puede cumplir y reembolsar sus canjes
   const res = await fetch('/api/primerin', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ primerin_config: config }) });
   if (res.ok) {
     streamerData.primerin_config = config;
@@ -9161,7 +9161,7 @@ async function selectPrimerinReward(id, name, image, managed) {
           <span style="font-size:20px;">${image ? `<img src="${image}" style="width:24px;height:24px;border-radius:4px;">` : '🎁'}</span>
           <div style="flex:1;">
             <div style="font-size:13px;font-weight:700;color:var(--text);">${name}</div>
-            <div style="font-size:10px;color:var(--purple-light);margin-top:1px;">${config.reward_id === config.managed_reward_id ? '✨ Creada y administrada por Muffet' : '✅ Seleccionada'}</div>
+            <div style="font-size:10px;color:var(--purple-light);margin-top:1px;">${config.reward_id === config.managed_reward_id ? '✨ Creada y administrada por SilklyBot' : '✅ Seleccionada'}</div>
           </div>
           <button onclick="clearPrimerinReward()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;padding:2px 6px;">×</button>
         </div>`;
@@ -9983,7 +9983,7 @@ function hexToRgb(hex) {
 
 // ══════════════════════════════════════════
 //  CREAR UNA RECOMPENSA DE TWITCH DESDE MUFFET (sorteo, Primerin, alertas multimedia)
-//  Las recompensas creadas por Muffet las puede administrar él: cumple los canjes que cuentan y
+//  Las recompensas creadas por SilklyBot las puede administrar él: cumple los canjes que cuentan y
 //  reembolsa los que no. Las que haces a mano en Twitch siguen funcionando igual que siempre.
 // ══════════════════════════════════════════
 function closeRewardCreator() {
@@ -10000,8 +10000,8 @@ function openRewardCreator(purpose, { defaultTitle = '', defaultCost = 100, defa
   const lbl = 'font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin:12px 0 6px;display:block;';
   modal.innerHTML = `
     <div style="background:var(--bg2);border:1px solid var(--purple-border);border-radius:16px;max-width:420px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
-      <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;">✨ Crear recompensa con Muffet</div>
-      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">Muffet la crea directo en tu canal de Twitch. ${note}</div>
+      <div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;">✨ Crear recompensa con SilklyBot</div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">SilklyBot la crea directo en tu canal de Twitch. ${note}</div>
       <label style="${lbl}">Nombre</label>
       <input id="rcTitle" class="form-input" maxlength="45">
       <label style="${lbl}">Costo (puntos del canal)</label>
@@ -10048,7 +10048,7 @@ const REWARD_LINK_FAILED = 'La recompensa se creó en Twitch, pero no se pudo vi
 function createRaffleRewardWithMuffet() {
   openRewardCreator('raffle', {
     defaultTitle: 'Entrar al sorteo', defaultCost: 100, defaultCooldown: 0,
-    note: 'Si un canje no cuenta (no hay sorteo activo o ya estabas dentro), Muffet devuelve los puntos.',
+    note: 'Si un canje no cuenta (no hay sorteo activo o ya estabas dentro), SilklyBot devuelve los puntos.',
     onCreated: async (r) => { if (!(await selectRaffleReward(r.id, r.title, r.image, true))) showToast(REWARD_LINK_FAILED, 'error'); },
   });
 }
@@ -10066,12 +10066,12 @@ function createMediaRewardWithMuffet(i) {
   if (!a) return;
   openRewardCreator('media', {
     defaultTitle: a.name || 'Meme', defaultCost: 500, defaultCooldown: 30,
-    note: 'Si el overlay no está abierto en OBS cuando la canjean, Muffet devuelve los puntos.',
+    note: 'Si el overlay no está abierto en OBS cuando la canjean, SilklyBot devuelve los puntos.',
     onCreated: async (r) => {
       if (!mediaAlertRewards) mediaAlertRewards = [];
       mediaAlertRewards.push({ id: r.id, title: r.title, cost: r.cost });
       a.reward_id = r.id;
-      a.managed_reward_id = r.id; // la creó Muffet: puede cumplir y reembolsar sus canjes
+      a.managed_reward_id = r.id; // la creó SilklyBot: puede cumplir y reembolsar sus canjes
       const ok = await saveMediaAlerts(true);
       renderMediaAlertsList();
       if (!ok) showToast(REWARD_LINK_FAILED, 'error');
@@ -10103,7 +10103,7 @@ async function setRaffleMode(mode) {
 async function selectRaffleReward(id, name, image, managed) {
   const current = streamerData.raffle_settings || {};
   const settings = { ...current, reward_id: id, reward_name: name, reward_image: image };
-  if (managed) settings.managed_reward_id = id; // la creó Muffet: puede cumplir y reembolsar sus canjes
+  if (managed) settings.managed_reward_id = id; // la creó SilklyBot: puede cumplir y reembolsar sus canjes
   const res = await fetch('/api/raffle/settings', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ raffle_settings: settings })
@@ -10124,7 +10124,7 @@ async function selectRaffleReward(id, name, image, managed) {
           <span style="font-size:20px;">${image ? `<img src="${image}" style="width:24px;height:24px;border-radius:4px;">` : '🎁'}</span>
           <div style="flex:1;">
             <div style="font-size:13px;font-weight:700;color:var(--text);">${name}</div>
-            <div style="font-size:10px;color:var(--purple-light);margin-top:1px;">${settings.reward_id === settings.managed_reward_id ? '✨ Creada y administrada por Muffet' : '✅ Seleccionada'}</div>
+            <div style="font-size:10px;color:var(--purple-light);margin-top:1px;">${settings.reward_id === settings.managed_reward_id ? '✨ Creada y administrada por SilklyBot' : '✅ Seleccionada'}</div>
           </div>
           <button onclick="clearRaffleReward()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;padding:2px 6px;">×</button>
         </div>`;

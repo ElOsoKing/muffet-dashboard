@@ -540,8 +540,8 @@ async function handleChannelBotCallback(req, res, code) {
     if (!(v.scopes || []).includes('channel:bot')) return page(false, 'Faltó el permiso', '<p>No se aceptó el permiso. Vuelve a intentarlo y pulsa Autorizar.</p>');
     if (String(v.user_id) !== String(req.session.user.id)) return page(false, 'Cuenta distinta', `<p>Autorizaste con <b>@${v.login}</b>, pero tu sesión del dashboard es <b>@${req.session.user.username}</b>. Entra a Twitch con tu cuenta de streamer e inténtalo otra vez.</p>`);
     await setSetting('channel_bot:' + String(v.login).toLowerCase(), { login: v.login, user_id: v.user_id, authorized_at: new Date().toISOString() });
-    adminLog(req, 'permiso de bot a Muffet (channel:bot)', v.login, 'ok');
-    return page(true, '✅ Muffet autorizada', `<p>Listo, <b>@${v.login}</b>. Muffet ya puede mostrar la insignia de bot en tu chat sin que tengas que darle moderador.</p><p style="color:#9a96ad;font-size:13px">Si quieres que modere (borrar mensajes, timeouts), sigue siendo necesario darle moderador: <code>/mod MuffetBot_</code>.</p>`);
+    adminLog(req, 'permiso de bot a SilklyBot (channel:bot)', v.login, 'ok');
+    return page(true, '✅ SilklyBot autorizado', `<p>Listo, <b>@${v.login}</b>. SilklyBot ya puede mostrar la insignia de bot en tu chat sin que tengas que darle moderador.</p><p style="color:#9a96ad;font-size:13px">Si quieres que modere (borrar mensajes, timeouts), sigue siendo necesario darle moderador: <code>/mod MuffetBot_</code>.</p>`);
   } catch (err) {
     console.error('channel-bot callback:', err.message);
     return page(false, 'Error', '<p>Algo falló al autorizar. Inténtalo de nuevo.</p>');
@@ -615,7 +615,7 @@ async function handleBotConnectCallback(req, res, code, ownerId) {
     await setSetting('bot_auth:' + login, { login: v.login, user_id: v.user_id, scopes, authorized_at: new Date().toISOString() });
     _ttlCache.delete('botauth');
     adminLog(req, 'bot conectado con un clic', v.login, 'owner: ' + owner.twitch_username);
-    return page(true, '✅ Bot conectado', `<p>La cuenta <b>@${v.login}</b> quedó conectada a tu canal y con permiso para la insignia de bot.</p><p style="color:#9a96ad;font-size:13px">Muffet lo conecta en menos de un minuto. Recuerda dar moderador a tu bot en tu chat: <code>/mod ${v.login}</code></p>`);
+    return page(true, '✅ Bot conectado', `<p>La cuenta <b>@${v.login}</b> quedó conectada a tu canal y con permiso para la insignia de bot.</p><p style="color:#9a96ad;font-size:13px">SilklyBot lo conecta en menos de un minuto. Recuerda dar moderador a tu bot en tu chat: <code>/mod ${v.login}</code></p>`);
   } catch (err) {
     console.error('connect bot callback:', err.message);
     return page(false, 'Error', '<p>Algo falló al conectar el bot. Inténtalo de nuevo.</p>');
@@ -650,8 +650,8 @@ async function handleBotAuthCallback(req, res, code, kind, ownerId) {
     // El token recién creado no se guarda ni se usa (lo único que importa es la autorización registrada en Twitch); caduca solo.
     if (missing.length) return page(false, 'Faltaron permisos', `<p>La cuenta <b>@${v.login}</b> autorizó, pero faltan: <code>${missing.join(', ')}</code>.</p>`);
     return page(true, '✅ Bot autorizado', kind === 'custom'
-      ? `<p>La cuenta <b>@${v.login}</b> ya autorizó la app de Muffet.</p><p style="color:#9a96ad;font-size:13px">Listo. El administrador activa el envío cuando esté todo preparado; tu bot sigue funcionando igual mientras tanto.</p>`
-      : `<p>La cuenta <b>@${v.login}</b> ya autorizó la app de Muffet.</p><p style="color:#9a96ad;font-size:13px">Siguiente: en Railway agrega <code>HELIX_SEND=test</code> y <code>HELIX_SEND_CHANNELS=elosoking1</code>, y en tu chat escribe <code>!helixcheck</code>.</p>`);
+      ? `<p>La cuenta <b>@${v.login}</b> ya autorizó la app de SilklyBot.</p><p style="color:#9a96ad;font-size:13px">Listo. El administrador activa el envío cuando esté todo preparado; tu bot sigue funcionando igual mientras tanto.</p>`
+      : `<p>La cuenta <b>@${v.login}</b> ya autorizó la app de SilklyBot.</p><p style="color:#9a96ad;font-size:13px">Siguiente: en Railway agrega <code>HELIX_SEND=test</code> y <code>HELIX_SEND_CHANNELS=elosoking1</code>, y en tu chat escribe <code>!helixcheck</code>.</p>`);
   } catch (err) {
     console.error('bot auth callback:', err.message);
     return page(false, 'Error', '<p>Algo falló al autorizar. Revisa el log del servidor.</p>');
@@ -675,7 +675,7 @@ app.get('/auth/twitch/callback', async (req, res) => {
   // El login normal nunca lleva "state". Si llega uno que no reconocemos (enlace caducado o alterado),
   // NO iniciamos sesión ni registramos la cuenta: así una cuenta de bot nunca se crea como streamer por error.
   if (req.query.state) {
-    return res.status(400).send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enlace caducado</title><body style="font-family:system-ui,sans-serif;background:#0e0e12;color:#eee;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0"><div style="max-width:520px;padding:28px;background:#1a1a22;border-radius:14px;border:1px solid #e05a7a"><h2 style="margin-top:0">Enlace caducado</h2><p>Este enlace de autorización ya no es válido (dura 30 minutos). Vuelve a tu dashboard de Muffet, copia un enlace nuevo y ábrelo en una ventana de incógnito.</p><p><a style="color:#b794ff" href="/dashboard">← Volver al dashboard</a></p></div>');
+    return res.status(400).send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enlace caducado</title><body style="font-family:system-ui,sans-serif;background:#0e0e12;color:#eee;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0"><div style="max-width:520px;padding:28px;background:#1a1a22;border-radius:14px;border:1px solid #e05a7a"><h2 style="margin-top:0">Enlace caducado</h2><p>Este enlace de autorización ya no es válido (dura 30 minutos). Vuelve a tu dashboard de SilklyBot, copia un enlace nuevo y ábrelo en una ventana de incógnito.</p><p><a style="color:#b794ff" href="/dashboard">← Volver al dashboard</a></p></div>');
   }
 
   try {
@@ -733,7 +733,7 @@ app.get('/auth/twitch/callback', async (req, res) => {
           body: JSON.stringify({
             embeds: [{
               title: '🕷️ Nuevo streamer registrado',
-              description: `**${twitchUser.display_name}** acaba de unirse a MuffetBot`,
+              description: `**${twitchUser.display_name}** acaba de unirse a SilklyBot`,
               color: 0x9147ff,
               fields: [
                 { name: 'Canal', value: `[twitch.tv/${twitchUser.login}](https://twitch.tv/${twitchUser.login})`, inline: true },
@@ -741,7 +741,7 @@ app.get('/auth/twitch/callback', async (req, res) => {
               ],
               thumbnail: { url: twitchUser.profile_image_url },
               timestamp: new Date().toISOString(),
-              footer: { text: 'MuffetBot Dashboard' }
+              footer: { text: 'SilklyBot Dashboard' }
             }]
           })
         }).catch(e => console.error('[Discord webhook]', e.message));
@@ -1228,7 +1228,7 @@ app.post('/api/config/import', requireAuth, async (req, res) => {
   try {
     const incoming = req.body;
     if (!incoming || incoming._muffetbot_export !== true) {
-      return res.status(400).json({ error: 'Archivo inválido — no es una configuración de MuffetBot' });
+      return res.status(400).json({ error: 'Archivo inválido — no es una configuración de SilklyBot' });
     }
     const updates = {};
     EXPORTABLE_FIELDS.forEach(field => { if (incoming[field] !== undefined) updates[field] = incoming[field]; });
@@ -6429,7 +6429,7 @@ a{padding:11px 24px;border-radius:20px;font-size:13px;font-weight:600;text-decor
   <span class="spider">🕷️</span>
   <div class="code">404</div>
   <h1>¡Dearie, esta página no existe!</h1>
-  <p>Parece que Muffet no puede encontrar lo que buscas.<br>Quizás la URL está mal o la página fue movida.</p>
+  <p>Parece que SilklyBot no puede encontrar lo que buscas.<br>Quizás la URL está mal o la página fue movida.</p>
   <div class="btns">
     <a href="/" class="btn-primary">🏠 Ir al inicio</a>
     <a href="/dashboard" class="btn-ghost">🎮 Dashboard</a>
