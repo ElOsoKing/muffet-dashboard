@@ -1,0 +1,101 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const http = require('node:http');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { fork } = require('node:child_process');
+
+const KEY = 'sesion', EV = 'eventos', PORT = 36000 + Math.floor(Math.random() * 2000), URL_ = `http://127.0.0.1:${PORT}`;
+const db = { streamers: [{ id: 1, twitch_id: '1', twitch_username: 'nee', approved: true, role: 'streamer', plan: 'free', feature_flags: {}, alert_recent: {}, viewer_points: { nee: 5, zark: 40 } }], web_sessions: [] };
+let sb, bot, app, botDown = false, sinTabla = false; const recibidos = [];
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms = 8000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await wait(50); } return false; }
+const listen = (s) => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address().port)));
+const cookieDe = (sid) => 'connect.sid=' + encodeURIComponent(`s:${sid}.` + crypto.createHmac('sha256', KEY).update(sid).digest('base64').replace(/=+$/, ''));
+const get = (p, cookie) => fetch(URL_ + p, { redirect: 'manual', headers: cookie ? { cookie } : {} });
+let ports;
+async function start() {
+  app = fork(path.join(__dirname, '..', 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, EVENTSUB_SECRET: EV, BOT_SECRET: 'b', BOT_URL: `http://127.0.0.1:${ports.bot}`, SUPABASE_URL: `http://127.0.0.1:${ports.sb}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'x', TWITCH_SECRET: 'x' } });
+  app.out = ''; app.stdout.on('data', d => app.out += d); app.stderr.on('data', d => app.out += d);
+  assert.ok(await until(() => get('/').then(r => r.ok).catch(() => false)), app.out);
+}
+const stop = () => new Promise(r => { app.once('exit', r); app.kill('SIGTERM'); });
+const aviso = (id, { secret = EV, ts = new Date().toISOString() } = {}) => {
+  const body = JSON.stringify({ subscription: { type: 'channel.raid' }, event: { to_broadcaster_user_login: 'nee', from_broadcaster_user_login: 'wolf', viewers: 3, n: id } });
+  return fetch(URL_ + '/webhook/twitch', { method: 'POST', body, headers: { 'Content-Type': 'application/json', 'twitch-eventsub-message-id': id, 'twitch-eventsub-message-timestamp': ts, 'twitch-eventsub-message-type': 'notification',
+    'twitch-eventsub-message-signature': 'sha256=' + crypto.createHmac('sha256', secret).update(id + ts + body).digest('hex') } });
+};
+const delBot = (id) => recibidos.filter(x => x.event?.n === id);
+
+before(async () => {
+  sb = http.createServer((q, r) => { let b = ''; q.on('data', c => b += c); q.on('end', () => {
+    const u = new URL(q.url, 'http://x'), t = u.pathname.split('/').pop();
+    const send = (c, o) => { r.writeHead(c, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
+    if (t === 'web_sessions' && sinTabla) return send(404, { code: 'PGRST205' });
+    const T = db[t] || (db[t] = []);
+    const rows = T.filter(x => [...u.searchParams].every(([k, v]) => v.startsWith('eq.') ? String(x[k]) === v.slice(3) : v.startsWith('lt.') ? x[k] < v.slice(3) : true));
+    if (q.method === 'POST') { const d = JSON.parse(b), old = d.sid && T.find(x => x.sid === d.sid); old ? Object.assign(old, d) : T.push(d); return send(201, [d]); }
+    if (q.method === 'PATCH') { rows.forEach(x => Object.assign(x, JSON.parse(b))); return send(200, rows); }
+    if (q.method === 'DELETE') { rows.forEach(x => T.splice(T.indexOf(x), 1)); return send(200, []); }
+    send(200, rows);
+  }); });
+  bot = http.createServer((q, r) => { let b = ''; q.on('data', c => b += c); q.on('end', () => { if (botDown) { r.writeHead(503); return r.end(); } recibidos.push(JSON.parse(b)); r.end('ok'); }); });
+  ports = { sb: await listen(sb), bot: await listen(bot) };
+  await start();
+});
+after(() => { app?.kill('SIGKILL'); sb.close(); bot.close(); });
+
+const SID = 'sesion-de-prueba', COOKIE = cookieDe(SID);
+test('la sesión sigue viva después de actualizar la página', async () => {
+  const r = await get('/r/nee');                                   // esto crea una sesión y debe quedar en la base
+  assert.ok(r.headers.get('set-cookie')?.includes('SameSite=Lax'));
+  assert.ok(await until(() => db.web_sessions.length === 1), 'no se guardó la sesión');
+  assert.ok(!JSON.stringify(db.web_sessions).includes(decodeURIComponent(r.headers.get('set-cookie')).match(/s:([^.]+)\./)[1]), 'el identificador quedó a la vista en la base');
+  db.web_sessions.push({ sid: crypto.createHash('sha256').update(SID).digest('hex'), expires_at: new Date(Date.now() + 3600e3).toISOString(),
+    data: { cookie: { originalMaxAge: 86400000, expires: new Date(Date.now() + 3600e3).toISOString(), httpOnly: true, path: '/' }, user: { id: '1', username: 'nee', role: 'streamer', approved: true } } });
+  assert.equal((await get('/dashboard', COOKIE)).status, 200);
+  await stop(); await start();
+  assert.equal((await get('/dashboard', COOKIE)).status, 200, 'se perdió la sesión al reiniciar');
+  assert.equal((await get('/dashboard')).status, 302, 'sin sesión no se entra');
+});
+
+test('guardar algo en el dashboard avisa al bot', async () => {
+  const r = await fetch(URL_ + '/api/primerin', { method: 'POST', headers: { cookie: COOKIE, 'Content-Type': 'application/json' }, body: JSON.stringify({ primerin_config: { enabled: true } }) });
+  assert.equal(r.status, 200);
+  assert.ok(await until(() => recibidos.some(x => x.type === 'config.changed')));
+});
+
+test('quitarse del ranking avisa al bot', async () => {
+  await fetch(URL_ + '/api/points-clean-broadcaster', { method: 'POST', headers: { cookie: COOKIE } });
+  assert.ok(await until(() => recibidos.some(x => x.type === 'points.remove' && x.event.user === 'nee')));
+});
+
+test('si el bot está reiniciando, el aviso se reintenta y llega', async () => {
+  botDown = true; assert.equal((await aviso('m1')).status, 204);
+  await wait(400); botDown = false;
+  assert.ok(await until(() => delBot('m1').length === 1), 'se perdió el aviso');
+  assert.ok(delBot('m1')[0].id);
+});
+
+test('Twitch repite un aviso: se atiende una vez', async () => {
+  await aviso('m2'); await aviso('m2'); await wait(400);
+  assert.equal(delBot('m2').length, 1);
+});
+
+test('avisos falsos o viejos se rechazan', async () => {
+  assert.equal((await aviso('m3', { secret: 'otra' })).status, 403);
+  assert.equal((await aviso('m4', { ts: new Date(Date.now() - 3600e3).toISOString() })).status, 403);
+});
+
+test('cerrar sesión la borra de la base', async () => {
+  await get('/logout', COOKIE);
+  assert.equal((await get('/dashboard', COOKIE)).status, 302);
+  assert.ok(!db.web_sessions.some(x => x.data.user));
+});
+
+test('sin la tabla web_sessions todo sigue funcionando en memoria', async () => {
+  sinTabla = true; await stop(); await start();
+  const c = (await get('/r/nee')).headers.get('set-cookie').split(';')[0];
+  assert.ok((await get('/', c)).ok);
+  assert.match(app.out, /se guardan en memoria/);
+});

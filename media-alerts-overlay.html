@@ -132,8 +132,9 @@
     display:flex; align-items:center; gap:18px; min-width:420px; max-width:min(900px,92vw); padding:16px 26px 16px 16px; border-radius:999px;
     font-family:'Inter',system-ui,sans-serif; color:#fff; background:linear-gradient(120deg,rgba(30,18,52,.95),rgba(16,10,28,.95));
     border:2px solid rgba(255,111,181,.7); box-shadow:0 0 36px rgba(255,111,181,.4),0 12px 40px rgba(0,0,0,.5); }
+  #voice.show .mic { animation:vPulse 1.2s ease-in-out infinite; } /* solo se anima cuando hay una nota en pantalla: invisible gastaba CPU todo el tiempo */
   #voice.show { opacity:1; transform:translate(-50%,0); }
-  #voice .mic { flex:0 0 64px; height:64px; border-radius:50%; display:grid; place-items:center; font-size:30px; background:linear-gradient(135deg,#9147ff,#ff6fb5); animation:vPulse 1.2s ease-in-out infinite; }
+  #voice .mic { flex:0 0 64px; height:64px; border-radius:50%; display:grid; place-items:center; font-size:30px; background:linear-gradient(135deg,#9147ff,#ff6fb5); }
   @keyframes vPulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,111,181,.55) } 50% { box-shadow:0 0 0 12px rgba(255,111,181,0) } }
   #voice .body { display:flex; flex-direction:column; gap:6px; min-width:0; flex:1; }
   #voice .who { font-size:22px; font-weight:800; text-shadow:0 2px 0 rgba(0,0,0,.4); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

@@ -1,7 +1,18 @@
 const express = require('express');
 const session = require('express-session');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
+
+// ── Red de seguridad: un error suelto en una petición no debe tumbar la página para todos ──
+process.on('unhandledRejection', (e) => console.error('🚨 [unhandledRejection]', e?.message || e, String(e?.stack || '').slice(0, 500)));
+process.on('uncaughtException', (e) => {
+  console.error('🚨 [uncaughtException]', e?.message || e, String(e?.stack || '').slice(0, 500));
+  if (e?.code === 'EADDRINUSE') process.exit(1);
+});
+// ── Tiempo límite para todas las peticiones (2 min para subir archivos): un servicio colgado no deja la página esperando ──
+const _rawFetch = globalThis.fetch;
+globalThis.fetch = (url, opts = {}) => _rawFetch(url, opts.signal ? opts : { ...opts, signal: AbortSignal.timeout(String(url).includes('/storage/v1/') ? 120000 : 20000) });
 
 const app = express();
 
@@ -15,6 +26,10 @@ const BASE_URL         = process.env.BASE_URL || 'http://localhost:8080';
 const PORT             = process.env.PORT || 8080;
 const SPOTIFY_SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing';
 const IS_PROD          = process.env.NODE_ENV === 'production' || !!process.env.RENDER;
+
+// Aviso en el log si falta alguna clave en Render (sin mostrar valores): las de respaldo están escritas en el código
+if (IS_PROD) for (const k of ['EVENTSUB_SECRET', 'SESSION_SECRET', 'BOT_SECRET']) if (!process.env[k]) console.warn(`⚠️ [seguridad] Falta ${k} en las variables de Render: se está usando la clave de respaldo del código`);
+const sameText = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
 // ── Trust proxy para HTTPS en Render/Railway ──
 app.set('trust proxy', 1);
@@ -30,13 +45,12 @@ app.post('/webhooks/lemonsqueezy', express.raw({ type: '*/*' }), async (req, res
     const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from(JSON.stringify(req.body));
 
     // Verificar firma
-    const crypto = require('crypto');
     const hmac = crypto.createHmac('sha256', secret);
     hmac.update(rawBody);
     const digest = hmac.digest('hex');
 
-    if (digest !== signature) {
-      console.log(`[LS Webhook] Firma inválida — esperada: ${digest}, recibida: ${signature}`);
+    if (!sameText(digest, signature)) {
+      console.log('[LS Webhook] Firma inválida: se rechazó');
       return res.status(401).json({ error: 'Invalid signature' });
     }
 
@@ -116,13 +130,74 @@ app.use((req, res, next) => {
 });
 app.use(express.urlencoded({ extended: true, limit: '50kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+// ── Sesiones guardadas en Supabase (tabla web_sessions): actualizar la página ya no saca a nadie del dashboard ──
+//  Se guarda la huella del identificador, no el identificador. Si la tabla no existe o la base falla, siguen en memoria.
+class SupabaseSessions extends session.Store {
+  constructor() {
+    super();
+    this.mem = new Map(); // huella -> { data, exp, saved }
+    this.offUntil = 0;
+    setInterval(() => {
+      for (const [k, v] of this.mem) if (v.exp < Date.now()) this.mem.delete(k);
+      this.db('DELETE', `expires_at=lt.${encodeURIComponent(new Date().toISOString())}`);
+    }, 60 * 60 * 1000).unref();
+  }
+  key(sid) { return crypto.createHash('sha256').update(sid).digest('hex'); }
+  async db(method, qs, body) {
+    if (Date.now() < this.offUntil) return null;
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/web_sessions${qs ? '?' + qs : ''}`, { method, signal: AbortSignal.timeout(5000),
+        headers: { ...sbHeaders, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: body ? JSON.stringify(body) : undefined });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return method === 'GET' ? await r.json() : true;
+    } catch (e) {
+      this.offUntil = Date.now() + 60 * 1000;
+      if (!this.warned) { this.warned = true; console.warn(`[sesiones] web_sessions no disponible (${e.message}): se guardan en memoria`); }
+      return null;
+    }
+  }
+  async get(sid, cb) {
+    const k = this.key(sid);
+    let hit = this.mem.get(k);
+    if (!hit) {
+      const row = (await this.db('GET', `sid=eq.${k}&select=data,expires_at&limit=1`))?.[0];
+      if (row) { hit = { data: JSON.stringify(row.data), exp: Date.parse(row.expires_at), saved: Date.now() }; this.mem.set(k, hit); }
+    }
+    if (!hit || hit.exp < Date.now()) return cb(null, null);
+    cb(null, JSON.parse(hit.data));
+  }
+  async set(sid, sess, cb) {
+    const k = this.key(sid);
+    const exp = sess.cookie?.expires ? new Date(sess.cookie.expires).getTime() : Date.now() + 24 * 60 * 60 * 1000;
+    const hit = { data: JSON.stringify(sess), exp, saved: 0 };
+    this.mem.set(k, hit);
+    if (await this.db('POST', 'on_conflict=sid', { sid: k, data: sess, expires_at: new Date(exp).toISOString() })) hit.saved = Date.now();
+    cb?.(null);
+  }
+  // Cada visita alarga la sesión: en la base se anota como mucho una vez por hora
+  touch(sid, sess, cb) {
+    const hit = this.mem.get(this.key(sid));
+    if (hit && Date.now() - hit.saved < 60 * 60 * 1000) { hit.exp = new Date(sess.cookie.expires).getTime(); return cb?.(null); }
+    if (hit && Date.now() < this.offUntil) { hit.exp = new Date(sess.cookie.expires).getTime(); return cb?.(null); }
+    this.set(sid, sess, cb);
+  }
+  async destroy(sid, cb) {
+    const k = this.key(sid);
+    this.mem.delete(k);
+    await this.db('DELETE', `sid=eq.${k}`);
+    cb?.(null);
+  }
+}
+
 app.use(session({
+  store: new SupabaseSessions(),
   secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   cookie: {
     secure: IS_PROD,   // HTTPS en producción
     httpOnly: true,
+    sameSite: 'lax',
     maxAge: 24 * 60 * 60 * 1000
   }
 }));
@@ -133,6 +208,37 @@ const sbHeaders = {
   'Authorization': `Bearer ${SUPABASE_KEY}`,
   'Content-Type': 'application/json',
 };
+
+// ══════════════════════════════════════════
+//  AVISOS AL BOT. Si el bot se está reiniciando se reintenta hasta 5 min; cada aviso lleva un id y el bot
+//  lo atiende una sola vez aunque le llegue repetido.
+// ══════════════════════════════════════════
+const BOT_BASE = process.env.BOT_URL || 'http://localhost:' + (process.env.BOT_PORT || 3001);
+const BOT_RETRY_S = [2, 4, 8, 15, 30];
+const BOT_RETRY_MAX_MS = 5 * 60 * 1000;
+function botEvent(type, event) { sendToBot({ id: crypto.randomUUID(), type, event }, 0, Date.now()); }
+async function sendToBot(msg, tries, since) {
+  let why;
+  try {
+    const r = await fetch(`${BOT_BASE}/event`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({ secret: process.env.BOT_SECRET || 'muffetbot-internal-2026', ...msg }) });
+    if (r.ok) { if (tries) console.log(`[bot] ${msg.type} entregado en el intento ${tries + 1}`); return; }
+    if (r.status === 400 || r.status === 403) { console.error(`[bot] ${msg.type} rechazado (${r.status})`); return; } // reintentar no lo arregla
+    why = `HTTP ${r.status}`;
+  } catch (e) { why = e.message; }
+  if (Date.now() - since > BOT_RETRY_MAX_MS) { console.error(`[bot] ${msg.type} no se pudo entregar (${why})`); return; }
+  setTimeout(() => sendToBot(msg, tries + 1, since), BOT_RETRY_S[Math.min(tries, BOT_RETRY_S.length - 1)] * 1000).unref();
+}
+// Lo que el bot tiene en memoria: cuando el dashboard cambia algo de esto, se le avisa y lo recarga al momento
+const BOT_COLUMNS = new Set(['approved', 'twitch_username', 'tips_config', 'ai_enabled', 'auto_message_interval', 'auto_messages', 'banned_words', 'bot_prompt', 'commands', 'counters', 'counters_permission', 'custom_bot_token', 'custom_bot_username', 'dbdle_config', 'emojigame_config', 'feature_flags', 'live_announcement', 'mod_config', 'mod_enabled', 'off_message', 'on_message', 'on_off_ai', 'plan', 'points_config', 'plan_expires_at', 'pokedle_config', 'primerin_config', 'raffle_settings', 'social_links', 'subathon_config', 'system_commands', 'warn_message', 'youtube_music_config']);
+const botPendingNotice = new Set();
+function notifyBotOf(row) {
+  const cols = Object.keys(row || {});
+  const type = cols.includes('raffle_active') || cols.includes('raffle_settings') ? 'raffle.changed' : cols.some(c => BOT_COLUMNS.has(c)) ? 'config.changed' : null;
+  if (!type || botPendingNotice.has(type)) return;
+  botPendingNotice.add(type); // varios cambios seguidos = un solo aviso
+  setTimeout(() => { botPendingNotice.delete(type); botEvent(type, {}); }, 500);
+}
 
 // cols: columnas a pedir (por defecto todas). Los endpoints que se consultan seguido piden solo las que usan;
 // si Supabase rechaza alguna columna, se reintenta pidiendo todas para no dejar el endpoint sin respuesta.
@@ -188,6 +294,7 @@ async function sbInsert(table, row) {
     headers: { ...sbHeaders, 'Prefer': 'return=representation' },
     body: JSON.stringify(row)
   });
+  if (table === 'streamers' && res.ok) notifyBotOf(row);
   const data = await res.json();
   return Array.isArray(data) ? data[0] : data;
 }
@@ -199,6 +306,7 @@ async function sbUpdate(table, row, filters = {}) {
     headers: { ...sbHeaders, 'Prefer': 'return=representation' },
     body: JSON.stringify(row)
   });
+  if (table === 'streamers' && res.ok) notifyBotOf(row);
   const data = await res.json();
   return Array.isArray(data) ? data[0] : data;
 }
@@ -776,6 +884,7 @@ async function patchStreamerReturning(id, body) { // PATCH que devuelve el nombr
   const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?id=eq.${encodeURIComponent(id)}`, {
     method: 'PATCH', headers: { ...sbHeaders, 'Prefer': 'return=representation' }, body: JSON.stringify(body)
   });
+  if (r.ok) notifyBotOf(body);
   const rows = await r.json().catch(() => null);
   return { ok: r.ok, name: Array.isArray(rows) ? rows[0]?.twitch_username : null };
 }
@@ -1498,7 +1607,6 @@ app.delete('/api/custom-bot', requireAuth, async (req, res) => {
 
 // ── API Stream Manager ──
 // ── EventSub de Twitch ──
-const crypto = require('crypto');
 
 function verifyTwitchSignature(req) {
   const msgId = req.headers['twitch-eventsub-message-id'];
@@ -1508,7 +1616,8 @@ function verifyTwitchSignature(req) {
   const hmac = 'sha256=' + crypto.createHmac('sha256', EVENTSUB_SECRET)
     .update(msgId + timestamp + req.body)
     .digest('hex');
-  return hmac === signature;
+  if (!sameText(hmac, signature)) return false;
+  return !(Math.abs(Date.now() - Date.parse(timestamp)) > 10 * 60 * 1000); // un aviso viejo no se acepta aunque la firma sea buena
 }
 
 app.post('/webhook/twitch', (req, res) => {
@@ -1519,10 +1628,11 @@ app.post('/webhook/twitch', (req, res) => {
   if (type === 'notification') {
     const eventType = body.subscription?.type;
     const event = body.event;
+    // Twitch puede reenviar el mismo aviso: solo se atiende una vez
+    if (seenRecently(recentWebhookIds, String(req.headers['twitch-eventsub-message-id']), 15 * 60 * 1000)) return res.status(204).send();
 
     // Alerta en pantalla de follow (sin repetir: Twitch puede reenviar el mismo aviso, y hay quien sigue/deja de seguir para spamear)
     if (eventType === 'channel.follow' && event?.broadcaster_user_login && event?.user_login
-        && !seenRecently(recentWebhookIds, String(req.headers['twitch-eventsub-message-id']), 600000)
         && !seenRecently(recentFollowAlerts, `${event.broadcaster_user_login}:${event.user_login}`.toLowerCase(), 12 * 3600000)) {
       recordRecent(event.broadcaster_user_login, { event: 'follow', user: event.user_name || event.user_login });
       sendBoxAlert(event.broadcaster_user_login, { event: 'follow', user: event.user_name || event.user_login }).catch(() => {});
@@ -1535,12 +1645,7 @@ app.post('/webhook/twitch', (req, res) => {
     }
 
     // Enviar evento al bot para otros eventos
-    const botUrl = `${process.env.BOT_URL || 'http://localhost:' + (process.env.BOT_PORT || 3001)}/event`;
-    fetch(botUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ secret: process.env.BOT_SECRET || 'muffetbot-internal-2026', type: eventType, event })
-    }).catch(() => {});
+    botEvent(eventType, event);
   }
   res.status(204).send();
 });
@@ -1637,6 +1742,7 @@ app.post('/api/trial/start', requireAuth, async (req, res) => {
       body: JSON.stringify({ plan: 'pro', plan_expires_at: ends.toISOString(), feature_flags: flags })
     });
     if (!r.ok) return res.status(500).json({ error: 'No se pudo activar la prueba' });
+    notifyBotOf({ plan: 1 });
     _ttlCache.delete('plan:' + String(row.twitch_username).toLowerCase());
     console.log(`[trial] 🎁 ${row.twitch_username} empezó su prueba de Pro hasta ${ends.toISOString()}`);
     res.json({ success: true, plan: 'pro', plan_expires_at: ends.toISOString(), trial: flags.trial });
@@ -3669,10 +3775,7 @@ app.post('/api/tip/:username/capture', async (req, res) => {
       console.log(`[tips] ✅ ${tip.name} → #${s.username}: ${tip.amount} ${tip.currency}`);
       checkGoalReached(s.username, tip.amount, tip.currency);
       tipAlertFor(s.username, tip);
-      const botUrl = `${process.env.BOT_URL || 'http://localhost:' + (process.env.BOT_PORT || 3001)}/event`;
-      fetch(botUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ secret: process.env.BOT_SECRET || 'muffetbot-internal-2026', type: 'tip.received', event: { channel: s.username, name: tip.name, amount: tip.amount, currency: tip.currency } })
-      }).catch(() => {});
+      botEvent('tip.received', { channel: s.username, name: tip.name, amount: tip.amount, currency: tip.currency });
     } else if (!firstTime && !(ins && ins.code === '23505')) {
       console.error('[tips] no se pudo guardar la propina', orderId, JSON.stringify(ins).slice(0, 200));
     }
@@ -3751,12 +3854,6 @@ async function goalOfType(u, type) {
 }
 function computeGoalState(u, id) { invalidateGoal(u); return goalStateCached(u, id); }
 
-function botEvent(type, event) {
-  const botUrl = `${process.env.BOT_URL || 'http://localhost:' + (process.env.BOT_PORT || 3001)}/event`;
-  fetch(botUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ secret: process.env.BOT_SECRET || 'muffetbot-internal-2026', type, event })
-  }).catch(() => {});
-}
 // Después de registrar una propina: avisar al bot si una meta de dinero pasó el 90% o se cumplió
 async function checkGoalReached(username, amountAdded, currency) {
   try {
@@ -3897,10 +3994,7 @@ app.post('/api/tips/manual', requireAuth, async (req, res) => {
     if (!ins || !ins.id) return res.status(500).json({ error: 'No se pudo guardar' });
     checkGoalReached(u, tip.amount, tip.currency);
     tipAlertFor(u, tip);
-    const botUrl = `${process.env.BOT_URL || 'http://localhost:' + (process.env.BOT_PORT || 3001)}/event`;
-    fetch(botUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ secret: process.env.BOT_SECRET || 'muffetbot-internal-2026', type: 'tip.received', event: { channel: u, name: tip.name, amount: tip.amount, currency: tip.currency } })
-    }).catch(() => {});
+    botEvent('tip.received', { channel: u, name: tip.name, amount: tip.amount, currency: tip.currency });
     res.json({ success: true });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -4039,7 +4133,7 @@ const vozIsOpen = (cfg) => { const p = vozPay(cfg); return !!cfg.enabled && (p.t
 // Cobrar o devolver puntos de SilklyBot: lo hace el bot, que tiene los puntos al día en memoria
 async function vozBotPoints(channel, user, delta, reason) {
   try {
-    const url = `${process.env.BOT_URL || 'http://localhost:' + (process.env.BOT_PORT || 3001)}/points`;
+    const url = `${BOT_BASE}/points`;
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(6000),
       body: JSON.stringify({ secret: process.env.BOT_SECRET || 'muffetbot-internal-2026', channel, user, delta, reason }) });
     return await r.json().catch(() => ({ ok: false, error: 'bot' }));
@@ -4547,20 +4641,11 @@ async function handleRewardRedemption(event) {
       method: 'PATCH', headers: { ...sbHeaders, 'Content-Type': 'application/json' },
       body: JSON.stringify({ primerin_config: newConfig })
     });
+    notifyBotOf({ primerin_config: 1 });
 
     console.log(`[redemption] ✅ ${username} ganó Primerin en #${channelName} (${ranking[username.toLowerCase()]} victorias)`);
 
-    const botUrl = `${process.env.BOT_URL || 'http://localhost:' + (process.env.BOT_PORT || 3001)}/event`;
-    console.log(`[redemption] Notificando al bot en: ${botUrl}`);
-    fetch(botUrl, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        secret: process.env.BOT_SECRET || 'muffetbot-internal-2026',
-        type: 'primerin.redemption',
-        event: { channel: channelName, username, wins: ranking[username.toLowerCase()], message: primerinConfig.message || '' }
-      })
-    }).then(r => console.log(`[redemption] Bot respondió status: ${r.status}`))
-      .catch(e => console.error('[redemption] Error al notificar al bot:', e.message));
+    botEvent('primerin.redemption', { channel: channelName, username, wins: ranking[username.toLowerCase()], message: primerinConfig.message || '' });
     if (primerinManaged) await settleRedemption(streamer, rewardId, redemptionId, 'FULFILLED');
     return;
   }
@@ -4607,16 +4692,7 @@ async function handleRewardRedemption(event) {
   if (raffleManaged) await settleRedemption(streamer, rewardId, redemptionId, 'FULFILLED');
 
   // Notificar en el chat via bot
-  const botUrl = `${process.env.BOT_URL || 'http://localhost:' + (process.env.BOT_PORT || 3001)}/event`;
-  fetch(botUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      secret: process.env.BOT_SECRET || 'muffetbot-internal-2026',
-      type: 'raffle.redemption',
-      event: { channel: channelName, username, count: participants.length }
-    })
-  }).catch(() => {});
+  botEvent('raffle.redemption', { channel: channelName, username, count: participants.length });
 }
 
 async function getTwitchAppToken() {
@@ -4934,6 +5010,7 @@ app.post('/api/points-clean-broadcaster', requireAuth, async (req, res) => {
     const viewer_points = data?.[0]?.viewer_points || {};
     delete viewer_points[username];
     await sbUpdate('streamers', { viewer_points }, { twitch_id: req.session.user.id });
+    botEvent('points.remove', { channel: username, user: username }); // el bot tiene los puntos en memoria: que lo quite también
     res.json({ success: true });
   } catch(err) { res.status(500).json({ error: err.message }); }
 });
@@ -5441,16 +5518,7 @@ app.post('/api/raffle/end', requireAuth, async (req, res) => {
     await sbUpdate('streamers', { raffle_active: { active: false, prize: raffle.prize, winner, participants: [], ended_at: new Date().toISOString() } }, { twitch_id: req.session.user.id });
 
     // Notificar al bot para que anuncie el ganador en el chat
-    const botUrl = `${process.env.BOT_URL || 'http://localhost:' + (process.env.BOT_PORT || 3001)}/event`;
-    fetch(botUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        secret: process.env.BOT_SECRET || 'muffetbot-internal-2026',
-        type: 'raffle.winner',
-        event: { broadcaster_user_login: streamer.twitch_username, winner, prize: raffle.prize }
-      })
-    }).catch(() => {});
+    botEvent('raffle.winner', { broadcaster_user_login: streamer.twitch_username, winner, prize: raffle.prize });
 
     res.json({ success: true, winner, prize: raffle.prize });
   } catch(err) { res.status(500).json({ error: err.message }); }
@@ -5612,73 +5680,6 @@ app.get('/api/shoutout-clips/:username', async (req, res) => {
 
     res.json({ user, clip, mp4Url, config: sConfig, overlay_opacity: sConfig.overlay_opacity ?? 100 });
   } catch(e) { res.status(500).json({ error: e.message }); }
-});
-
-// ── PROXY MP4 CLIP ──
-app.get('/api/clip-proxy', async (req, res) => {
-  const { url } = req.query;
-  if (!url || !url.includes('cloudfront.net')) return res.status(400).end();
-  try {
-    const range = req.headers.range;
-    const headers = {
-      'Referer': 'https://clips.twitch.tv/',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      'Origin': 'https://clips.twitch.tv'
-    };
-    if (range) headers['Range'] = range;
-    const videoRes = await fetch(url, { headers });
-    res.setHeader('Content-Type', 'video/mp4');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Cache-Control', 'no-cache');
-    if (videoRes.headers.get('content-length')) res.setHeader('Content-Length', videoRes.headers.get('content-length'));
-    if (videoRes.headers.get('content-range')) res.setHeader('Content-Range', videoRes.headers.get('content-range'));
-    res.status(videoRes.status);
-    videoRes.body.pipe(res);
-  } catch(e) { res.status(500).end(); }
-});
-
-// ── CACHE DE CLIPS EN MEMORIA ──
-const clipCache = new Map(); // username -> { buffer, contentType, expires }
-
-app.post('/api/cache-clip', async (req, res) => {
-  const { username, url } = req.body;
-  if (!username || !url || !url.includes('cloudfront.net')) return res.status(400).json({ error: 'Inválido' });
-  try {
-    const videoRes = await fetch(url, {
-      headers: { 'Referer': 'https://clips.twitch.tv/', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
-    });
-    if (!videoRes.ok) return res.status(videoRes.status).json({ error: 'No se pudo descargar' });
-    const buffer = Buffer.from(await videoRes.arrayBuffer());
-    clipCache.set(username, { buffer, expires: Date.now() + 120000 }); // expira en 2 min
-    console.log(`[Clip cache] ${username} — ${Math.round(buffer.length/1024)}KB`);
-    res.json({ ok: true });
-  } catch(e) { res.status(500).json({ error: e.message }); }
-});
-
-app.get('/api/clip-cached/:username', (req, res) => {
-  const cached = clipCache.get(req.params.username);
-  if (!cached || Date.now() > cached.expires) return res.status(404).end();
-  res.setHeader('Content-Type', 'video/mp4');
-  res.setHeader('Content-Length', cached.buffer.length);
-  res.setHeader('Cache-Control', 'no-cache');
-  res.send(cached.buffer);
-});
-
-// ── PROXY VIDEO CLIP ──
-app.get('/api/clip-video', async (req, res) => {
-  const { url } = req.query;
-  if (!url || !url.includes('cloudfront.net')) return res.status(400).end();
-  try {
-    const videoRes = await fetch(url, {
-      headers: { 'Referer': 'https://clips.twitch.tv/', 'User-Agent': 'Mozilla/5.0' }
-    });
-    if (!videoRes.ok) return res.status(videoRes.status).end();
-    res.setHeader('Content-Type', 'video/mp4');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    const range = req.headers.range;
-    if (range) res.setHeader('Content-Range', videoRes.headers.get('content-range') || '');
-    videoRes.body.pipe(res);
-  } catch(e) { res.status(500).end(); }
 });
 
 // ── SHOUTOUT CONFIG ──
@@ -6376,4 +6377,11 @@ a{padding:11px 24px;border-radius:20px;font-size:13px;font-weight:600;text-decor
 </html>`);
 });
 
-app.listen(PORT, () => console.log(`🐻🕷️ Dashboard en puerto ${PORT} | Producción: ${IS_PROD}`));
+const server = app.listen(PORT, () => console.log(`🐻🕷️ Dashboard en puerto ${PORT} | Producción: ${IS_PROD}`));
+
+// Al actualizar, Render avisa y espera: se terminan las peticiones en curso antes de cerrar
+process.on('SIGTERM', () => {
+  console.log('[apagado] cerrando…');
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 5000);
+});
