@@ -102,6 +102,11 @@ test('resumen: gratis abre el último, Pro el historial, y nadie ve el de otro c
   assert.deepEqual(l.streams.map(x => x.id), [3, 2]); assert.equal((await abrir(2)).status, 200);
 });
 
+test('el icono de la pestaña sale también en las páginas del servidor', async () => {
+  const r = await get('/favicon.ico'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/png');
+  const p = await get('/no-existe'); assert.equal(p.status, 404); assert.ok(!(await p.text()).includes('MuffetBot'));
+});
+
 test('cerrar sesión la borra de la base', async () => {
   await get('/logout', COOKIE);
   assert.equal((await get('/dashboard', COOKIE)).status, 302);
