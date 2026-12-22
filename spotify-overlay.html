@@ -127,8 +127,8 @@ body {
   height: 5px;
   background: #1ed760;
   border-radius: 50%;
-  animation: blink 1.5s ease infinite;
 }
+body.dot-off:not(.lite) .label-dot { opacity: 0.3; } /* lo cambia un temporizador: una animación sin parar redibujaba 60 veces por segundo por un punto de 5 px */
 
 @keyframes blink {
   0%, 100% { opacity: 1; }
@@ -172,7 +172,7 @@ body {
 }
 
 .track-name.marquee, .artist-name.marquee {
-  animation: marquee var(--marquee-dur, 8s) ease-in-out infinite alternate;
+  animation: marquee var(--marquee-dur, 8s) ease-in-out 2 alternate; /* va y vuelve, y descansa (marqueeLoop) */
 }
 
 /* Barra de progreso */
@@ -728,12 +728,25 @@ function loadCover(artEl, url) {
   artEl.src = url || '';
 }
 
+// El nombre largo va y vuelve una vez y espera 12 s antes de repetir
+const MARQUEE_REST = 12000;
+function marqueeLoop(el) {
+  el.addEventListener('animationend', (e) => {
+    if (e.target !== el || !el.classList.contains('marquee')) return;
+    clearTimeout(el._mq);
+    el.style.animation = 'none';
+    el._mq = setTimeout(() => { el.style.animation = el._mqAnim; }, MARQUEE_REST);
+  });
+}
+setInterval(() => { if (!document.hidden) document.body.classList.toggle('dot-off'); }, 750);
 function setupMarquee(el) {
+  if (!el._mqOn) { el._mqOn = true; marqueeLoop(el); }
+  clearTimeout(el._mq);
   el.classList.remove('marquee');
   el.classList.remove('animate');
   el.style.removeProperty('--marquee-dist');
   el.style.removeProperty('--marquee-dur');
-  el.style.removeProperty('animation-name');
+  el.style.removeProperty('animation');
   const wrap = el.parentElement;
   const overflowAmount = el.scrollWidth - wrap.clientWidth;
   if (overflowAmount > 4) {
@@ -743,11 +756,12 @@ function setupMarquee(el) {
     let st = document.getElementById('st-' + kfName);
     if (!st) { st = document.createElement('style'); st.id = 'st-' + kfName; document.head.appendChild(st); }
     st.textContent = `@keyframes ${kfName} { 0%, 10% { transform: translateX(0); } 90%, 100% { transform: translateX(-${overflowAmount + 12}px); } }`;
-    el.style.setProperty('animation-name', kfName);
     // Duración proporcional: más texto = más tiempo, mínimo 6s
     const dur = Math.max(6, overflowAmount / 15);
     el.style.setProperty('--marquee-dur', `${dur}s`);
     el.classList.add('marquee');
+    // Completa y en el propio texto: Glitch y Lobo animan este mismo texto y su ritmo hacía que el nombre saltara en vez de deslizarse
+    el.style.animation = el._mqAnim = `${kfName} ${dur}s ease-in-out 2 alternate`;
   }
 }
 

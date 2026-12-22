@@ -129,8 +129,10 @@ window.addEventListener('message', (e) => {
 });
 async function load() {
   if (Date.now() - liveAt < 20000) return; // el editor está mandando los cambios en vivo
+  if (document.hidden) return; // la fuente no se está viendo en OBS
   try {
-    const r = await fetch(`/api/scene/${encodeURIComponent(user)}${sceneQ}`, { cache: 'no-store' });
+    const r = await fetch(`/api/scene/${encodeURIComponent(user)}${sceneQ}`, { cache: 'no-cache' });
+    if (!r.ok) return; // el servidor se está actualizando o falló: se deja lo que ya está en pantalla
     const d = await r.json();
     const sig = JSON.stringify(d.items || []);
     const msg = document.getElementById('msg');
@@ -143,7 +145,8 @@ async function load() {
 // Plan gratis: una sola marquita para toda la escena (los overlays de adentro no la ponen)
 fetch('/api/brand/' + encodeURIComponent(user), { cache: 'no-store' }).then(r => r.json()).then(d => { if (d.brand) document.getElementById('brand').style.display = 'block'; }).catch(() => {});
 load();
-setInterval(load, qs.get('preview') === '1' ? 5000 : 1500); // los cambios del editor llegan solos a OBS en 1-2 segundos
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+setInterval(load, qs.get('preview') === '1' ? 5000 : 2000); // los cambios del editor llegan solos a OBS en 1-2 segundos
 </script>
 </body>
 </html>

@@ -187,6 +187,7 @@ async function syncState() {
   if (!counterName) { missingMsg.classList.add('show'); widget.classList.remove('show'); return; }
   try {
     const res = await fetch(`/api/counters/state/${channel}?name=${encodeURIComponent(counterName)}&theme=${requestedTheme}`);
+    if (!res.ok) return; // falla temporal: se queda el último valor
     const data = await res.json();
     if (!data.exists) { missingMsg.classList.add('show'); missingMsg.textContent = `No existe el contador "${counterName}" — créalo con !addcounter ${counterName}`; widget.classList.remove('show'); return; }
     missingMsg.classList.remove('show');

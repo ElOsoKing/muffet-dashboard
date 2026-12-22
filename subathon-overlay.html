@@ -197,6 +197,7 @@ function showAddon(sec) {
 async function syncState() {
   try {
     const res = await fetch(`/api/subathon/state/${channel}`);
+    if (!res.ok) return; // falla temporal: el reloj sigue solo
     const data = await res.json();
     if (!data.enabled) { widget.classList.remove('show'); return; }
     setTheme(data.theme);

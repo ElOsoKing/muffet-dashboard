@@ -7,7 +7,7 @@ const { fork } = require('node:child_process');
 
 const KEY = 'sesion', EV = 'eventos', PORT = 36000 + Math.floor(Math.random() * 2000), URL_ = `http://127.0.0.1:${PORT}`;
 const db = { streamers: [{ id: 1, twitch_id: '1', twitch_username: 'nee', approved: true, role: 'streamer', plan: 'free', feature_flags: {}, alert_recent: {}, viewer_points: { nee: 5, zark: 40 } }], web_sessions: [] };
-let sb, bot, app, botDown = false, sinTabla = false; const recibidos = [];
+let sb, bot, app, botDown = false, sinTabla = false, caida = false, lecturas = 0; const recibidos = [];
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 async function until(fn, ms = 8000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await wait(50); } return false; }
 const listen = (s) => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address().port)));
@@ -31,6 +31,8 @@ before(async () => {
   sb = http.createServer((q, r) => { let b = ''; q.on('data', c => b += c); q.on('end', () => {
     const u = new URL(q.url, 'http://x'), t = u.pathname.split('/').pop();
     const send = (c, o) => { r.writeHead(c, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
+    if (caida) return send(503, { message: 'caido' });
+    if (t === 'streamers' && q.method === 'GET') lecturas++;
     if (t === 'web_sessions' && sinTabla) return send(404, { code: 'PGRST205' });
     const T = db[t] || (db[t] = []);
     const rows = T.filter(x => [...u.searchParams].every(([k, v]) => v.startsWith('eq.') ? String(x[k]) === v.slice(3) : v.startsWith('lt.') ? x[k] < v.slice(3) : true));
@@ -105,6 +107,34 @@ test('resumen: gratis abre el último, Pro el historial, y nadie ve el de otro c
 test('el icono de la pestaña sale también en las páginas del servidor', async () => {
   const r = await get('/favicon.ico'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/png');
   const p = await get('/no-existe'); assert.equal(p.status, 404); assert.ok(!(await p.text()).includes('MuffetBot'));
+});
+
+test('los overlays no consultan la base cada vez, pero ven los cambios al momento', async () => {
+  const ver = () => get('/api/counters/state/nee?name=muertes').then(r => r.json()).then(d => d.value);
+  db.streamers[0].counters = { muertes: 3 };
+  await fetch(URL_ + '/api/internal/changed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: 'b', channel: 'nee', cols: ['counters'] }) });
+  assert.equal(await ver(), 3);
+  lecturas = 0; for (let i = 0; i < 10; i++) await ver();
+  assert.equal(lecturas, 0);
+  db.streamers[0].counters = { muertes: 4 }; // lo cambia el bot (!muertes) y avisa
+  assert.equal((await fetch(URL_ + '/api/internal/changed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: 'mala', channel: 'nee' }) })).status, 403);
+  assert.equal(await ver(), 3);
+  await fetch(URL_ + '/api/internal/changed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: 'b', channel: 'nee', cols: ['counters'] }) });
+  assert.equal(await ver(), 4);
+});
+
+test('si la base se cae en pleno directo, la escena no desaparece', async () => {
+  const item = { id: 'a', type: 'alerts', src: '/overlay/alerts/nee', x: 0, y: 0, w: 400, h: 200, zoom: 100, vol: 100, on: true };
+  const g = await fetch(URL_ + '/api/scenes', { method: 'POST', headers: { cookie: COOKIE, 'Content-Type': 'application/json' }, body: JSON.stringify({ scenes: [{ id: 's1', name: 'Juego', items: [item] }] }) });
+  assert.equal(g.status, 200, await g.text());                       // al guardar en el dashboard se ve sin avisar a nadie
+  const escena = () => get('/api/scene/nee');
+  assert.equal((await (await escena()).json()).items.length, 1);
+  caida = true;
+  try {
+    await fetch(URL_ + '/api/internal/changed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ secret: 'b', channel: 'nee' }) });
+    const r = await escena(); assert.equal(r.status, 200); assert.equal((await r.json()).items.length, 1);
+    assert.equal((await get('/api/scene/otro_canal')).status, 503);  // sin nada en memoria: error, nunca "sin elementos"
+  } finally { caida = false; }
 });
 
 test('cerrar sesión la borra de la base', async () => {

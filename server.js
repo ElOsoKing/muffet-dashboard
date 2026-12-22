@@ -12,7 +12,11 @@ process.on('uncaughtException', (e) => {
 });
 // ── Tiempo límite para todas las peticiones (2 min para subir archivos): un servicio colgado no deja la página esperando ──
 const _rawFetch = globalThis.fetch;
-globalThis.fetch = (url, opts = {}) => _rawFetch(url, opts.signal ? opts : { ...opts, signal: AbortSignal.timeout(String(url).includes('/storage/v1/') ? 120000 : 20000) });
+globalThis.fetch = (url, opts = {}) => {
+  const p = _rawFetch(url, opts.signal ? opts : { ...opts, signal: AbortSignal.timeout(String(url).includes('/storage/v1/') ? 120000 : 20000) });
+  // Lo que se escribe en la base deja de valer en la memoria de los overlays (ver liveRow)
+  return opts.method && opts.method !== 'GET' && String(url).includes('/rest/v1/') ? p.finally(() => onDbWrite(String(url), opts)) : p;
+};
 
 const app = express();
 
@@ -264,6 +268,76 @@ function ttlCache(key, ttlMs, fn) {
   promise.catch(() => { if (_ttlCache.get(key)?.promise === promise) _ttlCache.delete(key); }); // los errores no se guardan
   if (_ttlCache.size > 500) { const lim = Date.now() - 60000; for (const [k, v] of _ttlCache) if (v.ts < lim) _ttlCache.delete(k); }
   return promise;
+}
+
+// ══════════════════════════════════════════
+//  DATOS DE LOS OVERLAYS EN MEMORIA. Los overlays preguntan cada pocos segundos durante todo el directo; antes cada
+//  pregunta era una consulta a Supabase. Ahora se lee una vez y se vuelve a leer solo cuando algo cambia:
+//   - si lo escribe este servidor, se nota solo (onDbWrite);
+//   - si lo escribe el bot, avisa a /api/internal/changed.
+//  Por si un aviso se pierde, también caduca solo. Si la base falla, se sigue usando lo último que se leyó.
+// ══════════════════════════════════════════
+const LIVE_GROUPS = {
+  main: { ttl: 60000, cols: ['plan', 'plan_expires_at', 'feature_flags', 'overlay_scenes', 'counters', 'subathon_config', 'tips_config', 'goal_progress', 'spotify_token', 'spotify_refresh', 'spotify_client_id', 'spotify_client_secret', 'spotify_config'] },
+  box: { ttl: 60000, cols: ['alert_box'] },
+  recent: { ttl: 60000, cols: ['alert_recent'] },
+  yt: { ttl: 30000, cols: ['youtube_config'] },
+  raffle: { ttl: 15000, cols: ['approved', 'raffle_active', 'raffle_settings'] },
+};
+const _liveRows = new Map(); // "grupo:canal" -> { ts, stale, p, val, has, id }
+async function liveRead(u, cols) {
+  const get = (c) => fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(u)}&select=${c}&limit=1`, { headers: sbHeaders });
+  let r = await get(['twitch_id', 'twitch_username', ...cols].join(','));
+  if (r.status === 400) r = await get('*'); // alguna columna no existe en esta base
+  const d = r.ok ? await r.json() : null;
+  if (!Array.isArray(d)) throw new Error(`Supabase respondió ${r.status}`);
+  return d[0] || null;
+}
+function liveRow(username, group = 'main') {
+  const u = String(username || '').toLowerCase(), g = LIVE_GROUPS[group], k = group + ':' + u;
+  if (!/^[a-z0-9_]{1,30}$/.test(u)) return Promise.resolve(null);
+  const old = _liveRows.get(k);
+  if (old && !old.stale && Date.now() - old.ts < g.ttl) return old.p;
+  const e = { ts: Date.now(), stale: false, val: old?.val, has: !!old?.has, id: old?.id };
+  e.p = liveRead(u, g.cols).then(v => { e.val = v; e.has = true; e.id = v?.twitch_id; return v; }, (err) => {
+    if (!e.has) { if (_liveRows.get(k) === e) _liveRows.delete(k); throw err; }
+    e.ts = Date.now() - g.ttl + 3000; // con lo último que se sabía, y se vuelve a probar en 3 s
+    return e.val;
+  });
+  _liveRows.set(k, e);
+  if (_liveRows.size > 3000) for (const [x, v] of _liveRows) if (Date.now() - v.ts > 10 * 60000) _liveRows.delete(x);
+  return e.p;
+}
+// who: { u } o { id }; sin ninguno, todos los canales. cols: columnas que cambiaron (null = cualquiera)
+function liveForget(who, cols) {
+  const hit = (g) => !cols || LIVE_GROUPS[g].cols.some(c => cols.includes(c));
+  const forgetU = new Set(who.u ? [who.u] : []);
+  for (const [k, e] of _liveRows) {
+    const [g, u] = k.split(':');
+    if (who.u ? u !== who.u : who.id ? (e.id && String(e.id) !== who.id) : false) continue;
+    forgetU.add(u);
+    if (hit(g)) e.stale = true;
+  }
+  const has = (...c) => !cols || c.some(x => cols.includes(x));
+  for (const u of forgetU) {
+    if (has('tips_config', 'goal_progress', 'plan')) _ttlCache.delete('goal:' + u);
+    if (has('spotify_config', 'spotify_token')) _ttlCache.delete('spotify:' + u);
+    if (has('youtube_config') && ytCfgCache) delete ytCfgCache[u];
+  }
+}
+function onDbWrite(url, opts) {
+  try {
+    const m = url.match(/\/rest\/v1\/(streamers|tips)(?:\?(.*))?$/);
+    if (!m) return;
+    const q = new URLSearchParams(m[2] || ''), eq = (k) => { const v = q.get(k); return v?.startsWith('eq.') ? v.slice(3) : null; };
+    const body = opts.body ? JSON.parse(opts.body) : null;
+    if (m[1] === 'tips') {
+      const u = String(eq('streamer') || body?.streamer || '').toLowerCase();
+      if (u) { _ttlCache.delete('goal:' + u); _ttlCache.delete('lasttip:' + u); }
+      return;
+    }
+    liveForget({ u: eq('twitch_username')?.toLowerCase(), id: eq('twitch_id') }, opts.method === 'PATCH' && body ? Object.keys(body) : null);
+  } catch (e) { liveForget({}, null); }
 }
 
 // ══════════════════════════════════════════
@@ -2204,8 +2278,7 @@ async function recordRedeem(channel, ev) {
 }
 async function redeemsOf(u) {
   if (recentMem.has(u)) return recentMem.get(u)._redeems || [];
-  const rows = await (await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${u}&select=alert_recent&limit=1`, { headers: sbHeaders })).json().catch(() => []);
-  return (Array.isArray(rows) && rows[0]?.alert_recent?._redeems) || [];
+  return (await liveRow(u, 'recent').catch(() => null))?.alert_recent?._redeems || [];
 }
 const _serverLocks = {};
 function withServerLock(k, fn) { const prev = _serverLocks[k] || Promise.resolve(); const next = prev.then(fn, fn); _serverLocks[k] = next.catch(() => {}); return next; }
@@ -2239,23 +2312,17 @@ app.get('/api/recent/:username', async (req, res) => {
     if (!/^[a-z0-9_]{3,25}$/.test(u)) return res.status(400).json({});
     const data = await ttlCache('recent:' + u, 3000, async () => {
       if (recentMem.has(u)) { const m = { ...recentMem.get(u) }; if (!m.follow) await backfillFollow(u, m); return m; }
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${u}&select=alert_recent&limit=1`, { headers: sbHeaders });
-      const rows = await r.json().catch(() => []);
-      const rec = { ...((Array.isArray(rows) && rows[0]?.alert_recent) || {}) };
+      const rec = { ...((await liveRow(u, 'recent'))?.alert_recent || {}) };
       // Las propinas sí tienen historial (tabla tips): si todavía no hay "última propina" anotada, se toma de ahí
       if (!rec.tip) {
-        const t = await fetch(`${SUPABASE_URL}/rest/v1/tips?streamer=eq.${u}&status=eq.completed&order=created_at.desc&limit=1&select=name,amount,currency,created_at`, { headers: sbHeaders }).then(x => x.json()).catch(() => []);
+        const t = await ttlCache('lasttip:' + u, 60000, () => fetch(`${SUPABASE_URL}/rest/v1/tips?streamer=eq.${u}&status=eq.completed&order=created_at.desc&limit=1&select=name,amount,currency,created_at`, { headers: sbHeaders }).then(x => x.json()).catch(() => []));
         if (Array.isArray(t) && t[0]) rec.tip = { user: String(t[0].name || 'Anónimo').slice(0, 30), amount: Number(t[0].amount) || 0, currency: t[0].currency || '', ts: t[0].created_at };
       }
       if (!rec.follow) await backfillFollow(u, rec);
       return rec;
     });
     // La configuración del ticker (estilo, qué mostrar, color) viaja aquí también: así el overlay se actualiza solo al cambiarla en el dashboard
-    const tcfg = await ttlCache('tickercfg:' + u, 5000, async () => {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${u}&select=alert_box&limit=1`, { headers: sbHeaders });
-      const rows = await r.json().catch(() => []);
-      return (Array.isArray(rows) && rows[0]?.alert_box?.ticker) || null;
-    }).catch(() => null);
+    const tcfg = (await liveRow(u, 'box').catch(() => null))?.alert_box?.ticker || null;
     res.set('Cache-Control', 'no-store');
     const { _history, _redeems, ...pub } = data || {};
     res.json(tcfg ? { ...pub, _cfg: tcfg } : pub);
@@ -2265,8 +2332,7 @@ app.get('/api/recent/:username', async (req, res) => {
 // Historial de alertas del canal y botón de repetir
 async function alertHistoryOf(u) {
   if (recentMem.has(u)) return recentMem.get(u)._history || [];
-  const rows = await (await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${u}&select=alert_recent&limit=1`, { headers: sbHeaders })).json().catch(() => []);
-  return (Array.isArray(rows) && rows[0]?.alert_recent?._history) || [];
+  return (await liveRow(u, 'recent').catch(() => null))?.alert_recent?._history || [];
 }
 app.get('/api/alert-history', requireAuth, async (req, res) => {
   try {
@@ -3142,19 +3208,16 @@ app.get('/api/scene/:username', async (req, res) => {
   try {
     const u = String(req.params.username || '').toLowerCase();
     if (!/^[a-z0-9_]{3,25}$/.test(u)) return res.status(404).json({ items: [] });
-    const all = await ttlCache('scenes:' + u, 5000, async () => {
-      const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${u}&select=overlay_scenes,plan,plan_expires_at,feature_flags&limit=1`, { headers: sbHeaders });
-      const row = (await r.json())?.[0];
-      return { scenes: Array.isArray(row?.overlay_scenes) ? row.overlay_scenes : [], max: limitsFor(effectivePlan(row)).scenes, active: row?.feature_flags?.scene_active || null };
-    });
+    const row = await liveRow(u);
+    const all = { scenes: Array.isArray(row?.overlay_scenes) ? row.overlay_scenes : [], max: limitsFor(effectivePlan(row)).scenes, active: row?.feature_flags?.scene_active || null };
     const usable = all.scenes.slice(0, all.max);
     const want = sceneId(req.query.s);
     // Con ?s= siempre la misma escena; el link sin ?s= muestra la escena activa (la que se cambia con !escena)
     const sc = (want && usable.find(x => x.id === want)) || (!want && all.active && usable.find(x => x.id === all.active)) || usable[0];
-    res.set('Cache-Control', 'no-store');
+    res.set('Cache-Control', 'no-cache'); // el navegador pregunta igual, pero si no cambió se contesta sin contenido (304)
     if (!sc) return res.json({ items: [], missing: true });
     res.json({ id: sc.id, name: sc.name, items: sc.items.filter(i => i.on), locked: !!want && !usable.some(x => x.id === want) });
-  } catch (e) { res.json({ items: [] }); }
+  } catch (e) { res.status(503).json({ error: 'temporal' }); } // nunca "sin elementos": eso borraría la escena en pleno directo
 });
 app.get('/overlay/escena/:username', (req, res) => res.sendFile(path.join(__dirname, 'escena.html')));
 // !followage: el bot pregunta desde cuándo alguien sigue el canal (con el permiso de seguidores que dio el streamer al entrar)
@@ -3177,6 +3240,14 @@ app.post('/api/internal/followage', async (req, res) => {
     const f = (await r.json().catch(() => ({})))?.data?.[0];
     res.json({ ok: true, display: u.display_name, followed_at: f?.followed_at || null });
   } catch (e) { res.json({ ok: false, error: 'err' }); }
+});
+// El bot cambió algo que los overlays tienen en memoria (contadores, metas, subatón, sorteo, cola de música…)
+app.post('/api/internal/changed', (req, res) => {
+  const d = req.body || {};
+  if (d.secret !== (process.env.BOT_SECRET || 'muffetbot-internal-2026')) return res.status(403).end();
+  const u = String(d.channel || '').toLowerCase();
+  if (/^[a-z0-9_]{1,30}$/.test(u)) liveForget({ u }, Array.isArray(d.cols) ? d.cols.map(String) : null);
+  res.json({ ok: true });
 });
 // !escena <nombre> desde el chat (lo llama el bot): cambia lo que muestra el link principal de la escena
 app.post('/api/internal/scene', async (req, res) => {
@@ -3834,13 +3905,13 @@ async function goalStateOne(u, tc, gp, g) {
 async function computeGoalsState(username) {
   const u = String(username || '').toLowerCase();
   if (!/^[a-z0-9_]{3,25}$/.test(u)) return null;
-  const s = await sbSelect('streamers', { twitch_username: u }, 'twitch_username,tips_config,goal_progress,plan');
+  const s = await liveRow(u);
   if (!s) return null;
   const tc = s.tips_config || {};
   const goals = goalsOf(tc).slice(0, limitsFor(s.plan).goals);
   return Promise.all(goals.map(g => goalStateOne(u, tc, s.goal_progress, g)));
 }
-const goalsStateCached = (u) => ttlCache('goal:' + String(u).toLowerCase(), 4000, () => computeGoalsState(u));
+const goalsStateCached = (u) => ttlCache('goal:' + String(u).toLowerCase(), 15000, () => computeGoalsState(u));
 function invalidateGoal(u) { _ttlCache.delete('goal:' + String(u).toLowerCase()); }
 // Una meta: por id, o la primera activa (lo que pedían los overlays y páginas de antes)
 async function goalStateCached(u, id) {
@@ -4920,7 +4991,7 @@ app.get('/api/overlay/spotify/:username', async (req, res) => {
     const username = req.params.username.toLowerCase();
     // Varios overlays/pestañas abiertos comparten una consulta cada 4 s (cuida a Supabase y los límites de Spotify)
     const { payload, ts } = await ttlCache('spotify:' + username, 4000, async () => {
-      const streamer = await sbSelect('streamers', { twitch_username: username }, 'spotify_token,spotify_refresh,spotify_client_id,spotify_client_secret,spotify_config');
+      const streamer = await liveRow(username);
       if (!streamer?.spotify_token) return { payload: { playing: false }, ts: Date.now() };
 
       let token = streamer.spotify_token;
@@ -5172,7 +5243,7 @@ app.post('/api/subathon/control', requireAuth, async (req, res) => {
 app.get('/api/subathon/state/:username', async (req, res) => {
   try {
     const u = req.params.username.toLowerCase();
-    const streamer = await ttlCache('subathon:' + u, 2000, () => sbSelect('streamers', { twitch_username: u }, 'subathon_config,twitch_username,feature_flags'));
+    const streamer = await liveRow(u);
     const cfg = streamer?.subathon_config || {};
     res.json({
       enabled: !!cfg.enabled,
@@ -5193,7 +5264,7 @@ app.get('/api/counters/state/:username', async (req, res) => {
     const name = (req.query.name || '').toLowerCase().trim();
     if (!name) return res.status(400).json({ error: 'Falta el nombre del contador' });
     const u = req.params.username.toLowerCase();
-    const streamer = await ttlCache('counters:' + u, 2000, () => sbSelect('streamers', { twitch_username: u }, 'counters,twitch_username,feature_flags'));
+    const streamer = await liveRow(u);
     const counters = streamer?.counters || {};
     const theme = subathonThemeAllowed(String(req.query.theme || ''), streamer) ? String(req.query.theme) : 'clasico'; // mismos estilos que el subatón; los exclusivos se validan aquí
     if (counters[name] === undefined) return res.json({ exists: false, value: null, name, theme });
@@ -5518,12 +5589,8 @@ app.get('/overlay/sorteo/:username', async (req, res) => {
 app.get('/api/raffle/overlay/:username', async (req, res) => {
   try {
     const username = req.params.username.toLowerCase();
-    const streamer = await ttlCache('raffle:' + username, 1000, async () => {
-      const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${username}&approved=eq.true&select=raffle_active,raffle_settings&limit=1`;
-      const result = await fetch(url, { headers: sbHeaders });
-      const data = await result.json();
-      return data?.[0] || null;
-    });
+    const row = await liveRow(username, 'raffle');
+    const streamer = row?.approved ? row : null;
     if (!streamer) return res.status(404).json({ error: 'Canal no encontrado' });
     const raffle = streamer.raffle_active || {};
     const join_cmd = streamer.raffle_settings?.join_cmd || '!entrar';
@@ -6004,7 +6071,7 @@ app.get('/api/youtube/queue', async (req, res) => {
   const channel = req.query.channel?.toLowerCase();
   if (!channel) return res.json({ queue: [], config: {} });
   try {
-    const cfg = await ytReadConfig(channel);
+    const cfg = (await liveRow(channel, 'yt'))?.youtube_config || {};
     // ?lite=1 (overlay): sin historial, límites ni lista negra, que el overlay no usa
     if (req.query.lite === '1') {
       const { history, song_limits, blacklist, mix_snapshot, ...lite } = cfg;
@@ -6107,7 +6174,7 @@ app.post('/api/youtube/control', async (req, res) => {
 
 // ── Spotify desde el dock: llamadas a la API del streamer (refresca el token si caducó) ──
 async function spotifyApi(username, method, urlPath, body) {
-  const st = await sbSelect('streamers', { twitch_username: username }, 'spotify_token,spotify_refresh,spotify_client_id,spotify_client_secret');
+  const st = await liveRow(username);
   if (!st?.spotify_token) return { notConnected: true };
   const call = (tok) => fetch('https://api.spotify.com/v1' + urlPath, { method, headers: body ? { 'Authorization': `Bearer ${tok}`, 'Content-Type': 'application/json' } : { 'Authorization': `Bearer ${tok}` }, body: body ? JSON.stringify(body) : undefined });
   let r = await call(st.spotify_token);
