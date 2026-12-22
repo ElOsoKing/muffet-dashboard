@@ -2528,11 +2528,19 @@ app.post('/api/panel/chat/send', panelAuth, async (req, res) => {
 app.post('/api/panel/mod', panelAuth, async (req, res) => {
   try {
     const me = req.dock.twitch_id, a = String(req.body?.action || '');
-    const uid = String(req.body?.user_id || ''), mid = String(req.body?.message_id || '');
+    let uid = String(req.body?.user_id || ''), mid = String(req.body?.message_id || '');
+    // Comandos escritos en el chat (/ban usuario...) mandan el nombre en vez del id
+    if (!uid && req.body?.login) {
+      const u = await accUserId(req, req.body.login);
+      if (!u) return res.status(400).json({ error: `No encontré a "${String(req.body.login).replace(/^@/, '').slice(0, 25)}" en Twitch` });
+      uid = u.id;
+    }
     if (uid && !/^\d{1,20}$/.test(uid)) return res.status(400).json({ error: 'Usuario inválido' });
     if (uid === me) return res.status(400).json({ error: 'No te puedes moderar a ti mismo' });
     let x;
-    if (a === 'delete') {
+    if (a === 'clear') {
+      x = await dockHelix(req, 'DELETE', `moderation/chat?broadcaster_id=${me}&moderator_id=${me}`);
+    } else if (a === 'delete') {
       if (!/^[a-f0-9-]{36}$/.test(mid)) return res.status(400).json({ error: 'Mensaje inválido' });
       x = await dockHelix(req, 'DELETE', `moderation/chat?broadcaster_id=${me}&moderator_id=${me}&message_id=${mid}`);
     } else if (a === 'timeout' || a === 'ban') {

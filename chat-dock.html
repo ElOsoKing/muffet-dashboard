@@ -235,7 +235,7 @@ button{font-family:inherit;cursor:pointer}
   <div class="bar2 hide" id="ann"><span>📣 Anuncio · color:</span>
     <button class="cdot on" data-c="primary" style="background:#9147ff" title="Morado (normal)"></button><button class="cdot" data-c="blue" style="background:#2b7bd6" title="Azul"></button><button class="cdot" data-c="green" style="background:#1fa865" title="Verde"></button><button class="cdot" data-c="orange" style="background:#e8862a" title="Naranja"></button><button class="cdot" data-c="purple" style="background:#c044d8" title="Rosa"></button>
     <button id="annX" title="Cancelar">✕</button></div>
-  <div class="in"><input id="txt" maxlength="500" autocomplete="off" placeholder="Escribe en el chat…"><button id="bAnn" class="emo-b" title="Mandar como anuncio de color">📣</button><button id="bEmo" class="emo-b" title="Emotes">😀</button><button id="bSend">➤</button></div>
+  <div class="in"><input id="txt" maxlength="500" autocomplete="off" placeholder="Escribe en el chat… (/ para comandos)"><button id="bAnn" class="emo-b" title="Mandar como anuncio de color">📣</button><button id="bEmo" class="emo-b" title="Emotes">😀</button><button id="bSend">➤</button></div>
 </div>
 <div id="emo" class="hide"><div class="es"><input id="emoQ" placeholder="Buscar emote…" autocomplete="off"></div><div class="eb" id="emoB"></div></div>
 <div id="sug" class="hide"></div>
@@ -316,7 +316,7 @@ async function boot() {
   $('vLogin').classList.add('hide');
   ['vHead', 'list', 'vFoot'].forEach(i => $(i).classList.remove('hide'));
   $('chName').textContent = '#' + me.login + (me.bot_active ? '' : ' · bot apagado');
-  $('txt').placeholder = `Escribe como ${me.display || me.login}…`;
+  $('txt').placeholder = `Escribe como ${me.display || me.login}… (/ para comandos)`;
   applyPrefs(); renderShortcuts();
   api('/api/panel/badges').then(b => { badges = b || {}; }).catch(() => {});
   loadEmotes();
@@ -575,6 +575,10 @@ async function send(text, opt = {}) {
   finally { $('bSend').disabled = false; }
 }
 $('bSend').onclick = async () => {
+  const raw = $('txt').value.trim();
+  // "/algo" es un comando del panel ("//algo" manda el texto tal cual empezando con /)
+  if (raw.startsWith('/') && !raw.startsWith('//')) { if (await runCommand(raw)) { $('txt').value = ''; hideSug(); } $('txt').focus(); return; }
+  if (raw.startsWith('//')) $('txt').value = raw.slice(1);
   const ann = !$('ann').classList.contains('hide');
   if (await send($('txt').value, { ann, reply: ann ? null : replyTo?.id })) { $('txt').value = ''; setReply(null); if (ann) setAnn(false); }
   $('txt').focus();
@@ -588,6 +592,82 @@ $('txt').addEventListener('keydown', e => {
 });
 $('txt').addEventListener('input', () => { tabState = null; updateSug(); });
 
+/* ───────── Comandos con / (Twitch no los procesa si vienen de una app, así que el panel hace la acción) ───────── */
+const CMDS = [
+  ['/raid', 'usuario', 'Mandar raid a ese canal'],
+  ['/unraid', '', 'Cancelar el raid'],
+  ['/shoutout', 'usuario', 'Shoutout de Twitch'],
+  ['/ban', 'usuario [motivo]', 'Banear'],
+  ['/unban', 'usuario', 'Quitar ban'],
+  ['/timeout', 'usuario [10m|1h|600] [motivo]', 'Timeout (10 min si no pones tiempo)'],
+  ['/untimeout', 'usuario', 'Quitar timeout'],
+  ['/clear', '', 'Limpiar el chat para todos'],
+  ['/announce', 'texto', 'Anuncio (también /announceblue, green, orange, purple)'],
+  ['/slow', '[segundos]', 'Modo lento (30 s si no pones)'],
+  ['/slowoff', '', 'Quitar modo lento'],
+  ['/followers', '[10m|1h|0]', 'Solo seguidores'],
+  ['/followersoff', '', 'Quitar solo seguidores'],
+  ['/subscribers', '', 'Solo subs'],
+  ['/subscribersoff', '', 'Quitar solo subs'],
+  ['/emoteonly', '', 'Solo emotes'],
+  ['/emoteonlyoff', '', 'Quitar solo emotes'],
+  ['/marker', '[descripción]', 'Marcador en el VOD'],
+  ['/clip', '', 'Crear clip'],
+  ['/help', '', 'Ver todos los comandos'],
+];
+// "10m", "1h", "2d", "600" → segundos
+function parseDur(t, def) {
+  const m = String(t || '').trim().match(/^(\d+)\s*([smhd]?)$/i); if (!m) return def;
+  return +m[1] * ({ s: 1, m: 60, h: 3600, d: 86400 }[(m[2] || 's').toLowerCase()]);
+}
+const isDur = t => /^\d+\s*[smhd]?$/i.test(String(t || ''));
+async function runCommand(line) {
+  const parts = line.trim().split(/\s+/), cmd = parts[0].toLowerCase(), args = parts.slice(1);
+  const user = (args[0] || '').replace(/^@/, '');
+  const need = () => { if (!user) throw new Error(`Falta el usuario: ${cmd} usuario`); };
+  const post = (p, b) => api(p, { method: 'POST', body: JSON.stringify(b || {}) });
+  const ann = cmd.match(/^\/announce(blue|green|orange|purple)?$/);
+  try {
+    if (cmd === '/help' || cmd === '/comandos') { sys('Comandos del panel:'); CMDS.forEach(([c, a, d]) => sys(`${c}${a ? ' ' + a : ''} — ${d}`)); return true; }
+    if (cmd === '/raid') { need(); const d = await post('/api/panel/acciones/raid', { login: user }); sys(`🚀 Raid a ${d.display} en camino: sale solo en unos 90 s (o toca "Raid Now" en Twitch). /unraid para cancelar.`); return true; }
+    if (cmd === '/unraid') { await post('/api/panel/acciones/raid', { cancel: true }); toast('Raid cancelado'); return true; }
+    if (cmd === '/shoutout' || cmd === '/so') { need(); const d = await post('/api/panel/acciones/shoutout', { login: user }); toast(`📣 Shoutout a ${d.display}`); return true; }
+    if (cmd === '/ban') { need(); await mod2('ban', { login: user, reason: args.slice(1).join(' ') || undefined }); toast(`⛔ ${user} fue baneado`); return true; }
+    if (cmd === '/unban' || cmd === '/untimeout') { need(); await mod2('unban', { login: user }); toast(cmd === '/unban' ? `Le quitaste el ban a ${user}` : `Le quitaste el timeout a ${user}`); return true; }
+    if (cmd === '/timeout') {
+      need(); const hasDur = isDur(args[1]); const secs = Math.min(1209600, parseDur(hasDur ? args[1] : '', 600));
+      await mod2('timeout', { login: user, duration: secs, reason: args.slice(hasDur ? 2 : 1).join(' ') || undefined }); toast(`⏱ ${user}: timeout de ${fmtDur(secs)}`); return true;
+    }
+    if (cmd === '/clear') { await mod2('clear', {}); toast('🧹 Chat limpiado'); return true; }
+    if (ann) {
+      const text = args.join(' '); if (!text) throw new Error('Escribe el anuncio: /announce texto');
+      await post('/api/panel/anuncio', { message: text, color: ann[1] || 'primary' }); return true;
+    }
+    const modes = { '/slow': ['slow', true], '/slowoff': ['slow', false], '/followers': ['followers', true], '/followersoff': ['followers', false], '/subscribers': ['subs', true], '/subscribersoff': ['subs', false], '/emoteonly': ['emotes', true], '/emoteonlyoff': ['emotes', false] };
+    if (modes[cmd]) {
+      const [k, on] = modes[cmd], b = { [k]: on };
+      if (cmd === '/slow') b.slow_wait = Math.min(120, Math.max(3, parseDur(args[0], 30)));
+      if (cmd === '/followers') b.followers_min = Math.round(parseDur(args[0] || '10m', 600) / 60);
+      await post('/api/panel/modos', b); toast(`${on ? 'Activado' : 'Desactivado'}: ${cmd.replace('/', '').replace(/off$/, '')}`); return true;
+    }
+    if (cmd === '/marker') { const d = await post('/api/panel/acciones/marcador', { description: args.join(' ') }); toast('🔖 Marcador puesto' + (d.at != null ? ` en ${fmtDur(d.at)}` : '')); return true; }
+    if (cmd === '/clip') { const d = await post('/api/panel/acciones/clip'); if (d.url) sys(`✂️ Clip: ${d.url}`); toast('✂️ Clip creado'); return true; }
+    if (cmd === '/me') throw new Error('Twitch no deja usar /me desde otras apps, solo desde su chat');
+    if (['/vip', '/unvip', '/mod', '/unmod', '/commercial', '/w', '/color', '/block', '/unblock'].includes(cmd)) throw new Error(`${cmd} todavía no está en el panel. Escribe /help para ver los que sí.`);
+    throw new Error(`No conozco ${cmd}. Escribe /help para ver los comandos.`);
+  } catch (e) { if (e.message !== 'login') toast(e.message, true); return false; }
+}
+async function mod2(action, data) { await api('/api/panel/mod', { method: 'POST', body: JSON.stringify({ action, ...data }) }); }
+function cmdSug(word) {
+  const w = word.toLowerCase();
+  sugList = CMDS.filter(([c]) => c.startsWith(w)).slice(0, 8).map(([c, a, d]) => ({ cmd: c, args: a, desc: d })); sugIdx = 0;
+  if (!sugList.length) return hideSug();
+  $('sug').innerHTML = sugList.map((c, i) => `<button class="${i === sugIdx ? 'on' : ''}" data-i="${i}"><b style="font-weight:700">${esc(c.cmd)}</b><span style="color:#8b869c;font-size:11px">${esc(c.args)} · ${esc(c.desc)}</span></button>`).join('');
+  $('sug').style.bottom = ($('vFoot').offsetHeight + 6) + 'px';
+  $('sug').classList.remove('hide');
+  $('sug').querySelectorAll('button').forEach(b => b.onclick = () => { sugIdx = +b.dataset.i; pickSug(); });
+}
+
 /* ───────── Responder y anuncios ───────── */
 let replyTo = null, annColor = 'primary';
 function setReply(r) {
@@ -598,7 +678,7 @@ function setReply(r) {
 $('repX').onclick = () => setReply(null);
 function setAnn(on) {
   $('ann').classList.toggle('hide', !on); $('bAnn').classList.toggle('on', on);
-  $('txt').placeholder = on ? 'Escribe el anuncio…' : `Escribe como ${me?.display || me?.login || ''}…`;
+  $('txt').placeholder = on ? 'Escribe el anuncio…' : `Escribe como ${me?.display || me?.login || ''}… (/ para comandos)`;
   if (on) { setReply(null); $('txt').focus(); }
 }
 $('bAnn').onclick = () => setAnn($('ann').classList.contains('hide'));
@@ -744,7 +824,8 @@ function nameCandidates(pref) {
   return out;
 }
 function updateSug() {
-  const { word } = curWord();
+  const { word, start } = curWord();
+  if (start === 0 && /^\/\w*$/.test(word)) return cmdSug(word);
   if (!/^@\w*$/.test(word)) return hideSug();
   sugList = nameCandidates(word.slice(1)).slice(0, 6); sugIdx = 0;
   if (!sugList.length) return hideSug();
@@ -756,12 +837,14 @@ function updateSug() {
 function pickSug() {
   const c = sugList[sugIdx]; if (!c) return hideSug();
   const { v, pos, start } = curWord();
-  const ins = '@' + c.name + ' ';
+  const ins = c.cmd ? c.cmd + ' ' : '@' + c.name + ' ';
   $('txt').value = (v.slice(0, start) + ins + v.slice(pos)).slice(0, 500);
   const p = start + ins.length; $('txt').focus(); $('txt').setSelectionRange(p, p); hideSug();
 }
 function sugKey(e) {
   e.preventDefault();
+  // Enter con el comando ya escrito completo: se ejecuta directo (no hace falta elegirlo de la lista)
+  if (e.key === 'Enter' && sugList[sugIdx]?.cmd && curWord().word.toLowerCase() === sugList[sugIdx].cmd) { hideSug(); return $('bSend').click(); }
   if (e.key === 'Escape') return hideSug();
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     sugIdx = (sugIdx + (e.key === 'ArrowDown' ? 1 : -1) + sugList.length) % sugList.length;
