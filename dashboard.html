@@ -1569,6 +1569,10 @@ function renderOverviewSubathon() {
   }
 }
 async function loadOverviewLive() {
+  // Al abrir se pedía dos veces (al dibujar la página y al mostrar Inicio)
+  const box = document.getElementById('planCard');
+  if (box && box === loadOverviewLive.box && Date.now() - loadOverviewLive.at < 1500) return;
+  loadOverviewLive.box = box; loadOverviewLive.at = Date.now();
   renderOverviewSubathon();
   loadPlanCard();
   loadRefCard();

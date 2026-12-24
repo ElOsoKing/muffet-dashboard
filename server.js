@@ -4,9 +4,12 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 
+// ── Avisos de fallas a Discord (ver avisos.js) ──
+const avisos = require('./avisos')({ webhook: process.env.DISCORD_ALERT_WEBHOOK, app: 'Página / dashboard' });
 // ── Red de seguridad: un error suelto en una petición no debe tumbar la página para todos ──
-process.on('unhandledRejection', (e) => console.error('🚨 [unhandledRejection]', e?.message || e, String(e?.stack || '').slice(0, 500)));
+process.on('unhandledRejection', (e) => { avisos.fallo('error:' + String(e?.message).slice(0, 60), 'Error inesperado en la página', e?.message); console.error('🚨 [unhandledRejection]', e?.message || e, String(e?.stack || '').slice(0, 500)); });
 process.on('uncaughtException', (e) => {
+  avisos.fallo('error:' + String(e?.message).slice(0, 60), 'Error inesperado en la página', e?.message);
   console.error('🚨 [uncaughtException]', e?.message || e, String(e?.stack || '').slice(0, 500));
   if (e?.code === 'EADDRINUSE') process.exit(1);
 });
@@ -14,6 +17,7 @@ process.on('uncaughtException', (e) => {
 const _rawFetch = globalThis.fetch;
 globalThis.fetch = (url, opts = {}) => {
   const p = _rawFetch(url, opts.signal ? opts : { ...opts, signal: AbortSignal.timeout(String(url).includes('/storage/v1/') ? 120000 : 20000) });
+  if (SUPABASE_URL && String(url).startsWith(SUPABASE_URL)) p.then(r => avisos.base(r.status), e => avisos.base(0, e.message));
   // Lo que se escribe en la base deja de valer en la memoria de los overlays (ver liveRow)
   return opts.method && opts.method !== 'GET' && String(url).includes('/rest/v1/') ? p.finally(() => onDbWrite(String(url), opts)) : p;
 };
@@ -85,18 +89,20 @@ app.post('/webhooks/lemonsqueezy', express.raw({ type: '*/*' }), async (req, res
 
     if (!streamer) {
       console.log(`[LS Webhook] Streamer no encontrado — twitch_id: ${twitchId}`);
+      if (eventName === 'subscription_created') avisos.fallo('pago:' + subscriptionId, 'Alguien pagó Pro y no se encontró su cuenta', `Suscripción ${subscriptionId}. Búscala en Lemon Squeezy y actívale Pro a mano desde Admin.`);
       return res.status(200).json({ received: true });
     }
 
     if (eventName === 'subscription_created' || eventName === 'subscription_updated') {
       const status = data?.status;
       if (status === 'active' || status === 'on_trial') {
-        await sbUpdate('streamers', {
+        const up = await sbUpdate('streamers', {
           plan: 'pro',
           plan_expires_at: expiresAt.toISOString(),
           lemon_customer_id: customerId,
           lemon_subscription_id: subscriptionId,
         }, { twitch_id: streamer.twitch_id });
+        if (up?.plan !== 'pro') throw new Error(`no se pudo activar Pro a ${streamer.twitch_username}`); // con el error 500, Lemon Squeezy lo vuelve a intentar
         console.log(`[LS] ✅ Plan Pro activado para ${streamer.twitch_username} hasta ${expiresAt.toISOString()}`);
       }
     }
@@ -122,6 +128,7 @@ app.post('/webhooks/lemonsqueezy', express.raw({ type: '*/*' }), async (req, res
     res.status(200).json({ received: true });
   } catch(err) {
     console.error('[LS Webhook Error]', err.message);
+    avisos.fallo('pago-error', 'Falló un aviso de pago de Pro', err.message);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1167,10 +1174,12 @@ app.post('/api/admin/role/:id', requireAdmin, async (req, res) => {
 //  RUTAS PROTEGIDAS
 // ══════════════════════════════════════════
 // Idiomas (español / inglés): diccionario + traductor que usan todas las páginas
-app.get('/i18n.js', (req, res) => { res.set('Cache-Control', 'public, max-age=300'); res.sendFile(path.join(__dirname, 'i18n.js')); });
+const pack = require('./pack')(__dirname); // dashboard e idiomas separados y comprimidos
+app.get('/i18n.js', pack.i18n);
+app.get('/assets/:file', pack.asset);
 app.get('/plans', (req, res) => res.sendFile(path.join(__dirname, 'plans.html')));
 app.get('/guia', (req, res) => res.sendFile(path.join(__dirname, 'guia.html'))); // guía rápida para streamers nuevos (pública)
-app.get('/dashboard', requireAuth, (req, res) => res.sendFile(path.join(__dirname, 'dashboard.html')));
+app.get('/dashboard', requireAuth, pack.dashboard);
 
 // API admin — activar plan pro
 app.post('/api/admin/plan/:id', requireAdmin, async (req, res) => {
@@ -1210,6 +1219,22 @@ app.post('/api/admin/flags/:id', requireAdmin, async (req, res) => {
 });
 
 // API admin — historial de acciones
+// Prueba de los avisos de fallas: uno desde la página y otro desde el bot
+app.post('/api/admin/avisos/probar', requireAdmin, async (req, res) => {
+  if (!avisos.on) return res.status(400).json({ error: 'Falta DISCORD_ALERT_WEBHOOK en Render' });
+  botEvent('aviso.prueba', {});
+  const ok = await avisos.probar();
+  res.status(ok ? 200 : 502).json(ok ? { success: true } : { error: 'Discord no aceptó el mensaje: revisa el link del webhook' });
+});
+// El bot manda por aquí sus avisos si no tiene su propio webhook
+app.post('/api/internal/aviso', async (req, res) => {
+  const d = req.body || {};
+  if (d.secret !== (process.env.BOT_SECRET || 'muffetbot-internal-2026')) return res.status(403).end();
+  if (!process.env.DISCORD_ALERT_WEBHOOK || !d.embed?.title) return res.json({ ok: false });
+  const e = d.embed, r = await fetch(process.env.DISCORD_ALERT_WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+    body: JSON.stringify({ username: 'SilklyBot · Avisos', allowed_mentions: { parse: [] }, embeds: [{ title: String(e.title).slice(0, 250), description: String(e.description || '').slice(0, 600) || undefined, color: Number(e.color) || undefined, footer: { text: 'Bot de Twitch' }, timestamp: new Date().toISOString() }] }) }).catch(() => null);
+  res.json({ ok: !!r?.ok });
+});
 app.get('/api/admin/log', requireAdmin, async (req, res) => {
   try {
     const r = await fetch(`${SUPABASE_URL}/rest/v1/admin_log?select=ts,admin,action,target,detail&order=ts.desc&limit=100`, { headers: sbHeaders });
@@ -1701,6 +1726,13 @@ app.post('/webhook/twitch', (req, res) => {
   const body = JSON.parse(req.body.toString());
   const type = req.headers['twitch-eventsub-message-type'];
   if (type === 'webhook_callback_verification') return res.status(200).send(body.challenge);
+  if (type === 'revocation') {
+    const s = body.subscription || {}, who = s.condition?.broadcaster_user_id || '?';
+    console.warn(`[eventsub] Twitch apagó ${s.type} de ${who}: ${s.status}`);
+    // 'user_removed' / 'authorization_revoked' son decisión del streamer (se fue o quitó el permiso): se avisa igual, una vez por canal
+    if (s.type !== 'user.authorization.revoke') avisos.fallo(`eventsub:${who}:${s.status}`, 'Twitch dejó de avisar cosas de un canal', `Canal con ID ${who} · ${s.type} · motivo: ${s.status}. Se arregla cuando el streamer vuelve a entrar al dashboard y toca Activar en Alertas.`);
+    return res.status(204).send();
+  }
   if (type === 'notification') {
     const eventType = body.subscription?.type;
     const event = body.event;
@@ -6555,6 +6587,7 @@ a{padding:11px 24px;border-radius:20px;font-size:13px;font-weight:600;text-decor
 </html>`);
 });
 
+if (process.env.BOT_URL) avisos.vigilar('bot', `${BOT_BASE}/health`, 'El bot no responde', 'Míralo en Railway. Mientras tanto no contesta en ningún chat.');
 const server = app.listen(PORT, () => console.log(`🐻🕷️ Dashboard en puerto ${PORT} | Producción: ${IS_PROD}`));
 
 // Al actualizar, Render avisa y espera: se terminan las peticiones en curso antes de cerrar
