@@ -3108,7 +3108,7 @@ app.post('/api/panel/acciones/raid', panelAuth, async (req, res) => {
     if (!u) return res.status(400).json({ error: 'No encontré ese canal en Twitch' });
     const x = await dockHelix(req, 'POST', `raids?from_broadcaster_id=${me}&to_broadcaster_id=${u.id}`);
     if (x.status >= 300) return accFail(res, x);
-    res.json({ success: true, display: u.display });
+    res.json({ success: true, display: u.display, from: req.dock.twitch_login });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

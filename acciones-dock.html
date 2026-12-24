@@ -148,7 +148,7 @@ select.in{appearance:none;cursor:pointer}
   <div class="s">
     <div class="lb">Shoutout y raid</div>
     <div class="row"><input class="in" id="uName" placeholder="@usuario" autocomplete="off"><button class="bt" id="bSo">📣 Shoutout</button><button class="bt" id="bRaid">🚀 Raid</button></div>
-    <div class="res hide" id="raidRes"><div class="row" style="margin:0"><span class="note" id="raidTxt" style="flex:1"></span><button class="bt red" id="raidCancel">Cancelar raid</button></div></div>
+    <div class="res hide" id="raidRes"><div class="row" style="margin:0"><span class="note" id="raidTxt" style="flex:1"></span><button class="bt" id="raidNow">⚡ Mandar ya</button><button class="bt red" id="raidCancel">Cancelar raid</button></div></div>
   </div>
 
   <div class="s" id="pollBox">
@@ -384,18 +384,21 @@ $('bRaid').onclick = () => {
   if (!uName()) return toast('Escribe el canal', true);
   confirm2($('bRaid'), '¿Raid? Toca otra vez', () => run($('bRaid'), async () => {
     const d = await post('/api/panel/acciones/raid', { login: uName() });
-    raidTo = d.display; raidEnd = Date.now() + 90e3; $('raidRes').classList.remove('hide'); tickRaid();
+    raidTo = d.display; raidFrom = d.from || ''; raidEnd = Date.now() + 90e3; $('raidRes').classList.remove('hide'); tickRaid();
   }));
 };
 $('raidCancel').onclick = () => run($('raidCancel'), async () => { await post('/api/panel/acciones/raid', { cancel: true }); raidEnd = 0; $('raidRes').classList.add('hide'); toast('Raid cancelado'); });
 // Twitch no deja dar "Raid ahora" desde una app: sale solo al terminar la cuenta, o tocando "Raid Now" en Twitch
-let raidTo = '', raidEnd = 0;
+let raidTo = '', raidFrom = '', raidEnd = 0;
+// Twitch pone el botón "Raid Now" en su chat a los 10 s: esto abre ese chat
+$('raidNow').onclick = () => window.open(`https://www.twitch.tv/popout/${encodeURIComponent(raidFrom)}/chat?popout=`, '_blank');
 function tickRaid() {
   if (!raidEnd) return;
   const left = Math.ceil((raidEnd - Date.now()) / 1000);
-  if (left <= 0) { $('raidTxt').innerHTML = `🚀 Raid a <b>${esc(raidTo)}</b> enviado`; $('raidCancel').classList.add('hide'); raidEnd = 0; setTimeout(() => $('raidRes').classList.add('hide'), 8000); return; }
-  $('raidCancel').classList.remove('hide');
-  $('raidTxt').innerHTML = `🚀 Raid a <b>${esc(raidTo)}</b> sale en <b>${left} s</b><br><span style="font-size:11px">Para mandarlo ya, toca <b>Raid Now</b> en Twitch (Twitch no deja hacerlo desde otra app)</span>`;
+  if (left <= 0) { $('raidTxt').innerHTML = `🚀 Raid a <b>${esc(raidTo)}</b> enviado`; $('raidCancel').classList.add('hide'); $('raidNow').classList.add('hide'); raidEnd = 0; setTimeout(() => $('raidRes').classList.add('hide'), 8000); return; }
+  $('raidCancel').classList.remove('hide'); $('raidNow').classList.toggle('hide', !raidFrom);
+  $('raidNow').disabled = left > 80; $('raidNow').textContent = left > 80 ? `⚡ Mandar ya (${left - 80})` : '⚡ Mandar ya';
+  $('raidTxt').innerHTML = `🚀 Raid a <b>${esc(raidTo)}</b> sale en <b>${left} s</b><br><span style="font-size:11px">Con ⚡ se abre el chat de Twitch: toca ahí <b>Raid Now</b></span>`;
   setTimeout(tickRaid, 1000);
 }
 

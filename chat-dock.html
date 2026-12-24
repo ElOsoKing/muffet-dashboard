@@ -60,6 +60,7 @@ button{font-family:inherit;cursor:pointer}
 .pop button.sure{background:#7a2335!important;color:#fff}
 .pop .nt{font-size:11px;color:#a8a3b8;padding:7px 9px;line-height:1.5}.pop .nt button{display:inline;width:auto;color:#c9a7ff;padding:0;text-decoration:underline}
 .raidb{margin:6px 10px 2px;padding:7px 10px;border-radius:8px;background:#3b3218;border:1px solid #6b5624;font-size:12px;display:flex;gap:8px;align-items:center}
+.raidb .now{background:#7c4ddb!important;border-color:#8b5cf6!important;color:#fff!important;font-weight:700}.raidb .now:disabled{opacity:.55;cursor:default}
 .raidb span{flex:1;min-width:0}.raidb button{background:#2c2840;border:1px solid #3a3450;color:#ece9f5;border-radius:6px;padding:3px 9px;font-size:11px}
 .act .tx{font-style:italic}
 .tools{display:none;position:absolute;right:6px;top:1px;background:#262233;border:1px solid #3a3450;border-radius:7px;padding:1px}
@@ -225,7 +226,7 @@ button{font-family:inherit;cursor:pointer}
     <button data-f="all" class="on">Todo</button><button data-f="chat">Solo chat</button><button data-f="ev">Eventos</button><button data-f="mods">Mods</button>
   </div>
   <div class="relog hide" id="relog">✨ Hay funciones nuevas en el panel (lista de viewers, anuncios, modos del chat). Para usarlas, vuelve a entrar con Twitch una vez. <button id="bRelog">Volver a entrar</button></div>
-  <div class="raidb hide" id="raidb"><span id="raidT"></span><button id="raidX">Cancelar</button></div>
+  <div class="raidb hide" id="raidb"><span id="raidT"></span><button id="raidN" class="now">⚡ Mandar ya</button><button id="raidX">Cancelar</button></div>
   <div class="pinc hide" id="pinc"></div>
   <div id="livec"></div>
 </div>
@@ -763,24 +764,27 @@ function drawLive() {
 }
 
 /* ───────── Raid ───────── */
-// Twitch no deja "salir ya" desde otra app: después de mandarlo hay una cuenta de 90 s y sale solo (o con "Raid Now" en Twitch)
+// Twitch no deja "salir ya" desde otra app (no existe en su API): hay una cuenta de 90 s y sale solo, o antes con el botón "Raid Now"
+// que Twitch pone en su chat a los 10 s. "Mandar ya" abre ese chat para tocarlo.
 let raid = null, raidTick = null; try { raid = JSON.parse(LS.get('silkly_panel_raid') || 'null'); } catch (e) {}
 function setRaid(r) { raid = r; LS.set('silkly_panel_raid', r ? JSON.stringify(r) : null); drawRaid(); }
 function drawRaid() {
   clearTimeout(raidTick);
   const left = raid ? Math.ceil((raid.end - Date.now()) / 1000) : -99;
   if (left < -8) { $('raidb').classList.add('hide'); if (raid) { raid = null; LS.set('silkly_panel_raid', null); } return; }
-  $('raidb').classList.remove('hide'); $('raidX').classList.toggle('hide', left <= 0);
-  $('raidT').innerHTML = left > 0 ? `🚀 Raid a <b>${esc(raid.to)}</b> sale en <b>${left} s</b>` : `🚀 Raid a <b>${esc(raid.to)}</b> enviado`;
+  $('raidb').classList.remove('hide'); $('raidX').classList.toggle('hide', left <= 0); $('raidN').classList.toggle('hide', left <= 0);
+  const wait = left - 80; $('raidN').disabled = wait > 0; $('raidN').textContent = wait > 0 ? `⚡ Mandar ya (${wait})` : '⚡ Mandar ya';
+  $('raidT').innerHTML = left > 0 ? `🚀 Raid a <b>${esc(raid.to)}</b> sale en <b>${left} s</b>${raid.now ? '<br>Toca <b>Raid Now</b> en la ventana de Twitch' : ''}` : `🚀 Raid a <b>${esc(raid.to)}</b> enviado`;
   raidTick = setTimeout(drawRaid, 1000);
 }
 async function startRaid(login) {
   const d = await api('/api/panel/acciones/raid', { method: 'POST', body: JSON.stringify({ login }) });
   $('raidp').classList.add('hide');
   setRaid({ to: d.display, end: Date.now() + 90e3 });
-  sys(`🚀 Raid a ${d.display} en camino: sale solo en unos 90 s, o antes si tocas "Raid Now" en Twitch.`);
+  sys(`🚀 Raid a ${d.display} en camino: sale solo en unos 90 s, o antes con ⚡ Mandar ya.`);
 }
 async function cancelRaid() { await api('/api/panel/acciones/raid', { method: 'POST', body: JSON.stringify({ cancel: true }) }); setRaid(null); toast('Raid cancelado'); }
+$('raidN').onclick = () => { window.open(`https://www.twitch.tv/popout/${encodeURIComponent(me.login)}/chat?popout=`, '_blank'); if (raid) setRaid({ ...raid, now: 1 }); };
 $('raidX').onclick = () => cancelRaid().catch(e => { if (e.message !== 'login') toast(e.message, true); });
 let raidChs = [], raidFollows = false;
 function drawRaidList() {
