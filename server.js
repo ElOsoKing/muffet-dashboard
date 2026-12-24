@@ -1131,6 +1131,7 @@ app.post('/api/admin/delete/:id', requireAdmin, async (req, res) => {
     if (!del.ok) return res.status(500).json({ error: 'No se pudo borrar la cuenta en la base de datos' });
 
     // 2) Ajustes sueltos y archivos: mejor esfuerzo (nunca rompen la respuesta)
+    for (const t of ['missions_config', 'viewer_missions']) await fetch(`${SUPABASE_URL}/rest/v1/${t}?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }).catch(() => {});
     try { await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }); } catch (e) {}
     const keys = ['channel_bot:' + login];
     if (row.custom_bot_username) keys.push('bot_auth:' + String(row.custom_bot_username).toLowerCase());
@@ -1174,6 +1175,7 @@ app.post('/api/admin/role/:id', requireAdmin, async (req, res) => {
 //  RUTAS PROTEGIDAS
 // ══════════════════════════════════════════
 // Idiomas (español / inglés): diccionario + traductor que usan todas las páginas
+const misionesBase = require('./misiones-base');
 const pack = require('./pack')(__dirname); // dashboard e idiomas separados y comprimidos
 app.get('/i18n.js', pack.i18n);
 app.get('/assets/:file', pack.asset);
@@ -4373,7 +4375,7 @@ function vozNotifyBot(canal, note) {
 // ── Login de viewers (para mandar notas o moderarlas). Usa el mismo regreso de Twitch: no hay que tocar la app ──
 app.get('/auth/viewer', (req, res) => {
   const next = String(req.query.next || '/');
-  const safeNext = /^\/voz\/[a-z0-9_]{3,25}(\/mods)?$/i.test(next) ? next : '/';
+  const safeNext = /^\/(voz\/[a-z0-9_]{3,25}(\/mods)?|misiones\/[a-z0-9_]{3,25})$/i.test(next) ? next : '/';
   const state = require('crypto').randomBytes(16).toString('hex');
   req.session.botAuthState = state;
   req.session.botAuthKind = 'viewer';
@@ -4384,7 +4386,7 @@ app.get('/auth/viewer', (req, res) => {
   req.session.save(() => res.redirect(url));
 });
 app.get('/auth/viewer/logout', (req, res) => {
-  const next = /^\/voz\/[a-z0-9_]{3,25}(\/mods)?$/i.test(String(req.query.next || '')) ? req.query.next : '/';
+  const next = /^\/(voz\/[a-z0-9_]{3,25}(\/mods)?|misiones\/[a-z0-9_]{3,25})$/i.test(String(req.query.next || '')) ? req.query.next : '/';
   delete req.session.viewer;
   req.session.save(() => res.redirect(next));
 });
@@ -4423,6 +4425,72 @@ function vozCanModerate(req, canal) {
   if (v && (v.login === canal || (v.mod_of || []).includes(canal))) return v.login;
   return null;
 }
+
+// ══════════════════════════════════════════
+//  MISIONES Y LOGROS. El bot lleva la cuenta (misiones.js); aquí están los ajustes del streamer y la página del viewer.
+//  Gratis: 3 misiones fijas. Pro: las suyas. Los logros son iguales para todos.
+// ══════════════════════════════════════════
+async function misionesDb(method, qs, body) {
+  return fetch(`${SUPABASE_URL}/rest/v1/missions_config?${qs}`, { method, headers: { ...sbHeaders, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: body ? JSON.stringify(body) : undefined });
+}
+app.get('/api/misiones', requireAuth, async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const ch = String(req.session.user.username || '').toLowerCase();
+    const r = await misionesDb('GET', `channel=eq.${encodeURIComponent(ch)}&select=config&limit=1`);
+    if (r.status !== 404 && !r.ok) throw new Error('No se pudieron leer las misiones');
+    const rows = r.ok ? await r.json() : [];
+    res.json({ config: misionesBase.cleanConfig(rows[0]?.config), pro: await channelIsPro(ch), types: misionesBase.TYPES, free: misionesBase.FREE_LIST, achievements: misionesBase.ACHIEVEMENTS.map(a => ({ ...a, text: misionesBase.ACH_DESC[a.type].replace('{n}', a.goal) })), max: misionesBase.MAX_LIST, pending: r.status === 404 });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/misiones', requireAuth, async (req, res) => {
+  try {
+    const ch = String(req.session.user.username || '').toLowerCase();
+    const config = misionesBase.cleanConfig(req.body?.config);
+    if (!(await channelIsPro(ch))) { // en gratis se guardan los interruptores, sin tocar las misiones que hizo cuando era Pro
+      const r = await misionesDb('GET', `channel=eq.${encodeURIComponent(ch)}&select=config&limit=1`);
+      if (r.status === 404) return res.status(503).json({ error: 'Las misiones todavía no están disponibles' });
+      if (!r.ok) throw new Error('No se pudo guardar');
+      const old = misionesBase.cleanConfig((await r.json())[0]?.config);
+      config.list = old.list; config.per_day = old.per_day;
+    }
+    const up = await misionesDb('POST', 'on_conflict=channel', { channel: ch, config });
+    if (up.status === 404) return res.status(503).json({ error: 'Las misiones todavía no están disponibles' });
+    if (!up.ok) throw new Error('No se pudo guardar');
+    botEvent('missions.changed', { channel: ch });
+    res.json({ success: true, config });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+// Un logro en pantalla: sale en el mismo overlay de las alertas (no hay que agregar nada a OBS)
+function pushLogro(ch, d, brand) {
+  const clip = (s, n) => String(s ?? '').replace(/[\r\n<>]+/g, ' ').slice(0, n);
+  return pushMediaAlert(ch, { type: 'logro', user: clip(d.user, 30), icon: clip(d.icon, 8), title: clip(d.title, 40), text: clip(d.text, 80), brand });
+}
+app.post('/api/misiones/probar', requireAuth, async (req, res) => {
+  const ch = String(req.session.user.username || '').toLowerCase();
+  const sent = pushLogro(ch, { user: 'Silkly_Fan', icon: '🛡️', title: 'Rey del duelo', text: 'Gana 50 duelos' }, !(await channelIsPro(ch)));
+  res.json({ success: true, sent });
+});
+app.post('/api/internal/logro', async (req, res) => {
+  const d = req.body || {};
+  if (d.secret !== (process.env.BOT_SECRET || 'muffetbot-internal-2026')) return res.status(403).end();
+  res.status(204).end();
+  const ch = String(d.channel || '').toLowerCase();
+  pushLogro(ch, d, !(await channelIsPro(ch)));
+});
+app.get('/api/misiones/ver/:canal', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const ch = vozCanal(req.params.canal);
+  if (!ch) return res.status(404).json({ error: 'Canal no encontrado' });
+  const v = req.session?.viewer;
+  try {
+    const r = await fetch(`${BOT_BASE}/missions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ secret: process.env.BOT_SECRET || 'muffetbot-internal-2026', channel: ch, user: v?.login }) });
+    if (!r.ok) throw new Error('bot');
+    res.json({ ...(await r.json()), viewer: v ? { name: v.name, avatar: v.avatar, owner: v.login === ch } : null });
+  } catch (e) { res.status(503).json({ error: 'El bot no responde ahora mismo. Prueba en un minuto.' }); }
+});
+app.get('/misiones/:canal', (req, res) => res.sendFile(path.join(__dirname, 'misiones.html')));
 
 // ── Páginas ──
 app.get('/voz/:canal', (req, res) => res.sendFile(path.join(__dirname, 'voz.html')));

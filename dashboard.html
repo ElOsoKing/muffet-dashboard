@@ -654,6 +654,7 @@ body.read-only-mode button:not([onclick*="showSection"]):not([onclick*="window.l
     <div class="nav-section collapsible active" onclick="toggleNav(this)">Juegos y comunidad <span class="nav-arrow">▾</span></div>
     <div class="nav-group">
       <div class="nav-item" onclick="showSection('points')"><span class="nav-icon">🏆</span> Puntos</div>
+      <div class="nav-item" onclick="showSection('misiones')"><span class="nav-icon">🎯</span> Misiones y logros <span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(62,207,142,.18);color:#5fe0a5;">NUEVO</span></div>
       <div class="nav-item" onclick="showSection('raffle')"><span class="nav-icon">🎉</span> Sorteos</div>
       <div class="nav-item" onclick="showSection('primerin')"><span class="nav-icon">🥇</span> Primerin <span class="pro-badge" id="badge-primerin" style="display:none;">PRO</span></div>
       <div class="nav-item" onclick="showSection('emojigame')"><span class="nav-icon">🎮</span> Mini juegos <span class="pro-badge" id="badge-emojigame" style="display:none;">PRO</span></div>
@@ -1649,6 +1650,7 @@ function showSection(name) {
   localStorage.setItem('muffet_section', name);
   if(name === 'stats') loadStats();
   if(name === 'resumen') loadResumenes();
+  if(name === 'misiones') loadMisiones();
   if(name === 'profile') setTimeout(() => switchProfileTab('socials'), 100);
   if(name === 'commands') renderCommandsList();
   if(name === 'automessages') renderAutoMsgList();
@@ -1701,6 +1703,105 @@ async function initMediaAlertsSection() {
   }
 }
 
+
+// ── Misiones y logros ──
+let miData = null, miDirty = false, miSaving = false;
+async function loadMisiones() {
+  const box = document.getElementById('miBody'); if (!box || miDirty) return;
+  try { const r = await fetch('/api/misiones'); const d = await r.json(); if (!r.ok) throw new Error(d.error); miData = d; }
+  catch (e) { box.innerHTML = `<div class="panel"><div class="panel-body" style="color:#ff6b8a;font-size:13px;">No se pudo cargar: ${esc(e.message || '')}</div></div>`; return; }
+  renderMisiones();
+}
+const miName = (m) => m.title || miData.types[m.type].name.replace('{n}', m.goal);
+function renderMisiones() {
+  const box = document.getElementById('miBody'), c = miData.config, pro = miData.pro, link = `${location.origin}/misiones/${(userData.username || '').toLowerCase()}`;
+  const tog = (k, name, sub) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;"><div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:var(--text);">${name}</div><div style="font-size:12px;color:var(--text-dim);margin-top:2px;line-height:1.5;">${sub}</div></div><label class="toggle" style="flex-shrink:0;"><input type="checkbox" aria-label="${name}" ${c[k] ? 'checked' : ''} onchange="miToggle('${k}',this.checked)"><span class="toggle-slider"></span></label></div>`;
+  const row = (m, i) => pro ? `
+    <div style="border:1px solid rgba(255,255,255,.07);border-radius:var(--radius);padding:12px;background:var(--bg3);">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+        <span style="font-size:18px;">${miData.types[m.type].icon}</span>
+        <input class="form-input" style="flex:1;min-width:0;" maxlength="60" value="${esc(m.title)}" placeholder="${esc(miData.types[m.type].name.replace('{n}', m.goal))}" aria-label="Nombre de la misión" oninput="miSet(${i},'title',this.value)">
+        <button onclick="miDel(${i})" title="Quitar" aria-label="Quitar" style="background:none;border:1px solid rgba(255,107,138,.3);color:#ff6b8a;border-radius:8px;width:36px;height:36px;cursor:pointer;">✕</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <label style="font-size:11px;color:var(--text-dim);flex:1 1 100%;">Qué hay que hacer<select class="form-input" style="margin-top:4px;" onchange="miSet(${i},'type',this.value);renderMisiones()">${Object.entries(miData.types).map(([k, t]) => `<option value="${k}" ${k === m.type ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label>
+        <label style="font-size:11px;color:var(--text-dim);flex:1 1 40%;">Cuántas veces<input class="form-input" style="margin-top:4px;" type="number" min="${m.type === 'streak' ? 2 : 1}" max="${miData.types[m.type].max}" value="${m.goal}" onchange="miSet(${i},'goal',this.value);renderMisiones()"></label>
+        <label style="font-size:11px;color:var(--text-dim);flex:1 1 40%;">Premio en puntos<input class="form-input" style="margin-top:4px;" type="number" min="0" max="100000" value="${m.reward}" onchange="miSet(${i},'reward',this.value)"></label>
+      </div>
+    </div>` : `
+    <div style="display:flex;gap:10px;align-items:center;padding:11px 12px;border:1px solid rgba(255,255,255,.07);border-radius:var(--radius);background:var(--bg3);">
+      <span style="font-size:18px;">${miData.types[m.type].icon}</span><span style="flex:1;font-size:13px;color:var(--text);">${esc(miName(m))}</span><span style="font-size:12px;font-weight:700;color:var(--yellow);white-space:nowrap;">+${m.reward}</span>
+    </div>`;
+  const list = pro ? c.list : miData.free, daily = list.filter(m => m.type !== 'streak').length;
+  const pointsOff = (streamerData?.points_config || {}).enabled !== true;
+  box.innerHTML = `
+    ${miData.pending ? '<div class="panel" style="margin-bottom:16px;"><div class="panel-body" style="font-size:13px;color:var(--yellow);">⏳ Las misiones todavía no están disponibles. Vuelve en un rato.</div></div>' : ''}
+    <div class="panel" style="margin-bottom:16px;"><div class="panel-body">
+      ${tog('on', 'Activar misiones', 'El bot lleva la cuenta solo. Los puntos se suman a los que ya tiene cada quien.')}
+      ${tog('say', 'Avisar en el chat', 'Cuando alguien completa una misión o gana un logro. Si son varios a la vez, sale un solo mensaje.')}
+      ${tog('screen', 'Mostrar los logros en pantalla', 'Salen en tu overlay de alertas. Si usas una escena, tiene que tener las alertas.')}
+      <button onclick="miTest()" class="btn" style="background:var(--bg3);border:1px solid rgba(255,255,255,.08);color:var(--text-dim);font-size:12px;padding:8px 14px;margin-top:4px;">▶ Probar en pantalla</button>
+      ${pointsOff ? '<div style="font-size:12px;color:var(--yellow);margin-top:12px;line-height:1.5;">⚠️ Revisa que los puntos estén encendidos en <a href="#" onclick="showSection(\'points\');return false;" style="color:var(--purple-light);">Puntos</a>: sin ellos no salen las misiones de slots, apuestas ni duelos.</div>' : ''}
+    </div></div>
+    <div class="panel" style="margin-bottom:16px;">
+      <div class="panel-header"><span class="panel-title-text">🎯 Misiones</span></div>
+      <div class="panel-body">
+        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;margin:0 0 12px;">Empiezan de cero cada día. La de streams seguidos es la única que sigue de un día a otro.</p>
+        <div style="display:flex;flex-direction:column;gap:10px;">${list.map(row).join('')}</div>
+        ${pro ? `
+          ${list.length ? '' : `<div style="font-size:13px;color:var(--text-dim);line-height:1.6;">Ahora salen las 3 misiones básicas: ${miData.free.map(m => esc(miName(m))).join(' · ')}.</div>`}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            ${list.length < miData.max ? `<button class="btn" onclick="miAdd()" style="background:rgba(var(--purple-rgb),.18);border:1px solid rgba(var(--purple-rgb),.4);color:var(--purple-light);padding:9px 16px;font-size:13px;">+ Agregar misión</button>` : ''}
+            ${list.length ? '' : `<button class="btn" onclick="miStart()" style="background:var(--bg3);border:1px solid rgba(255,255,255,.08);color:var(--text-dim);padding:9px 16px;font-size:13px;">Empezar con las básicas y cambiarlas</button>`}
+          </div>
+          ${daily > 1 ? `<label style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text);margin-top:14px;">Cuántas salen por día<input class="form-input" type="number" min="1" max="6" value="${c.per_day}" style="width:76px;" onchange="miData.config.per_day=Math.min(6,Math.max(1,parseInt(this.value)||3));miTouch();renderMisiones()"></label><div style="font-size:12px;color:var(--text-dim);margin-top:6px;line-height:1.5;">Si tienes más, cada día salen unas distintas.</div>` : ''}`
+        : `<div style="font-size:12px;color:var(--text-dim);margin-top:12px;line-height:1.6;">En el plan gratis son estas 3. Con <a href="/plans" style="color:var(--yellow);">Pro</a> haces las tuyas: hasta ${miData.max}, con duelos y mini juegos, y el premio que quieras.</div>`}
+      </div>
+    </div>
+    <div class="panel" style="margin-bottom:16px;">
+      <div class="panel-header"><span class="panel-title-text">🔗 Página para tus viewers</span></div>
+      <div class="panel-body">
+        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;margin:0 0 10px;">Aquí ven su avance y sus logros. En el chat también pueden usar <code translate="no">!misiones</code> y <code translate="no">!logros</code>.</p>
+        <div style="display:flex;gap:8px;"><input class="form-input" readonly value="${esc(link)}" style="flex:1;min-width:0;" aria-label="Link de la página"><button class="btn" onclick="navigator.clipboard.writeText('${esc(link)}').then(()=>showToast('Link copiado'))" style="background:var(--purple);color:#fff;border:none;padding:0 16px;font-size:13px;">Copiar</button></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title-text">🏆 Logros</span></div>
+      <div class="panel-body">
+        <p style="font-size:12px;color:var(--text-dim);line-height:1.6;margin:0 0 12px;">Son iguales en todos los canales, se ganan una vez y se quedan para siempre.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;">${miData.achievements.map(a => `<div style="display:flex;gap:10px;align-items:center;padding:9px 10px;background:var(--bg3);border-radius:var(--radius-sm);"><span style="font-size:20px;">${a.icon}</span><div style="min-width:0;"><div style="font-size:13px;font-weight:600;color:var(--text);">${a.name}</div><div style="font-size:11px;color:var(--text-dim);">${a.text}</div></div></div>`).join('')}</div>
+      </div>
+    </div>
+    <div id="miSaveBar" style="position:sticky;bottom:${innerWidth <= 768 ? 84 : 12}px;margin-top:16px;display:${miDirty ? 'flex' : 'none'};z-index:20;"><button class="btn" onclick="miSave()" style="flex:1;background:var(--purple);color:#fff;border:none;padding:13px;font-size:14px;font-weight:700;">Guardar cambios</button></div>`;
+}
+function miTouch() { miDirty = true; const b = document.getElementById('miSaveBar'); if (b) b.style.display = 'flex'; }
+function miSet(i, k, v) {
+  const m = miData.config.list[i]; if (!m) return;
+  if (k === 'title') m.title = v;
+  else if (k === 'type') { m.type = v; m.goal = Math.min(miData.types[v].max, Math.max(v === 'streak' ? 2 : 1, m.goal)); }
+  else m[k] = Math.min(k === 'goal' ? miData.types[m.type].max : 100000, Math.max(k === 'goal' ? (m.type === 'streak' ? 2 : 1) : 0, parseInt(v) || 0));
+  miTouch();
+}
+function miDel(i) { miData.config.list.splice(i, 1); miTouch(); renderMisiones(); }
+const miId = () => 'm' + Math.random().toString(36).slice(2, 10);
+function miAdd() { const used = miData.config.list.map(m => m.type), type = ['duel', 'msg', 'guess', 'win', 'streak', 'play'].find(t => !used.includes(t)) || 'msg'; miData.config.list.push({ id: miId(), type, goal: { msg: 30, streak: 5 }[type] || 3, reward: { duel: 150, streak: 500, msg: 50 }[type] || 100, title: '' }); miTouch(); renderMisiones(); }
+function miStart() { miData.config.list = miData.free.map(m => ({ ...m, id: miId(), title: '' })); miTouch(); renderMisiones(); }
+async function miToggle(k, on) {
+  miData.config[k] = on;
+  if (!(await miSave(true))) { miData.config[k] = !on; renderMisiones(); }
+}
+async function miSave(quiet) {
+  if (miSaving) return false; miSaving = true;
+  try {
+    const r = await fetch('/api/misiones', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: miData.config }) });
+    const d = await r.json(); if (!r.ok) throw new Error(d.error);
+    miData.config = d.config; miDirty = false; renderMisiones(); showToast(quiet ? 'Listo' : '✅ Misiones guardadas'); return true;
+  } catch (e) { showToast(e.message || 'Error de conexión', 'error'); return false; } finally { miSaving = false; }
+}
+async function miTest() {
+  try { const d = await (await fetch('/api/misiones/probar', { method: 'POST' })).json(); showToast(d.sent ? '▶ Prueba enviada: mírala en OBS' : 'No hay ningún overlay de alertas abierto', d.sent ? 'success' : 'error'); }
+  catch (e) { showToast('Error de conexión', 'error'); }
+}
 
 // ── Escena: todos los overlays en un solo link ──
 // ── Probar desde el editor ──
@@ -4094,6 +4195,7 @@ function renderMain() {
           { id:'clip',     icon:'✂️', name:'!clip',     desc:'Crea un clip del stream',                   who:'Todos' },
           { id:'redes',    icon:'🌐', name:'!redes',    desc:'Muestra tus redes sociales',                who:'Todos' },
           { id:'puntos',   icon:'🏆', name:'!puntos',   desc:'Ver puntos y nivel del usuario',            who:'Todos' },
+          { id:'misiones', icon:'🎯', name:'!misiones', desc:'Tus misiones de hoy (y !logros). Solo si activaste Misiones y logros', who:'Todos' },
           { id:'top',      icon:'📊', name:'!top',      desc:'Top 5 viewers con más puntos',              who:'Todos' },
           { id:'slots',    icon:'🎰', name:'!slots',    desc:'Tragamonedas — 3 símbolos, triple da premio grande. "!slots todo" apuesta todo',   who:'Todos' },
           { id:'pokedle',  icon:'🔴', name:'!pokedle',  desc:'Pokémon cada 12 horas — todo el chat compite, el primero en acertar gana',   who:'Todos' },
@@ -5636,6 +5738,15 @@ function renderMain() {
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- MISIONES Y LOGROS -->
+  <div id="sec-misiones" class="section">
+    <div class="page-header">
+      <div class="page-title">🎯 Misiones y logros</div>
+      <div class="page-subtitle">Metas para tu comunidad: las cumplen en el chat y ganan puntos</div>
+    </div>
+    <div id="miBody"></div>
   </div>
 
   <!-- PUNTOS Y NIVELES -->

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta charset="UTF-8">
+<script src="/i18n.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Misiones y logros — SilklyBot</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--purple:#9147ff;--purple-l:#c4a6ff;--green:#40d090;--yellow:#f0c060;--bg:#09090c;--line:rgba(255,255,255,.08);--text:#f1f0f7;--dim:#a3a2b5}
+html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif}
+body{display:flex;flex-direction:column;align-items:center;padding:28px 16px 30px}
+.wrap{width:100%;max-width:560px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+header h1{font-size:22px;font-weight:800}
+header a{color:var(--purple-l);font-size:13px;text-decoration:none}
+.box{background:#15131c;border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:14px}
+.box h2{font-size:16px;font-weight:800;margin-bottom:4px}
+.sub{font-size:13px;color:var(--dim);line-height:1.5}
+.m{padding:14px 0;border-bottom:1px solid var(--line)}.m:last-child{border:0;padding-bottom:0}
+.r{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.r b{font-size:15px;font-weight:600}
+.pts{font-size:13px;font-weight:700;color:var(--yellow);white-space:nowrap}
+.bar{height:8px;border-radius:4px;background:rgba(255,255,255,.09);margin:9px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;background:var(--purple)}
+.ok .bar i{background:var(--green)}.ok .pts{color:var(--green)}
+.num{font-size:12px;color:var(--dim)}
+.ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.a{border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(255,255,255,.02)}
+.a .e{font-size:26px;filter:grayscale(1);opacity:.45}
+.a b{display:block;font-size:13.5px;margin-top:6px;color:var(--dim)}
+.a small{display:block;font-size:12px;color:var(--dim);line-height:1.4;margin-top:2px}
+.a.got{border-color:rgba(240,192,96,.5);background:rgba(240,192,96,.07)}.a.got .e{filter:none;opacity:1}.a.got b{color:var(--text)}
+.user{display:flex;align-items:center;gap:10px;font-size:14px}
+.user img{width:34px;height:34px;border-radius:50%}.user .bal{color:var(--yellow);font-weight:700;font-size:13px}
+.user a{margin-left:auto;color:var(--dim);font-size:13px}
+.btn{display:block;text-align:center;border-radius:12px;padding:13px;font-weight:700;font-size:14px;color:#fff;background:var(--purple);text-decoration:none}
+.foot{font-size:12px;color:var(--dim);text-align:center;margin-top:18px}.foot a{color:var(--purple-l)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/logo-sm.png" alt="" width="44" height="44" style="border-radius:10px"><div><h1>Misiones y logros</h1><a id="chan" href="#" target="_blank" rel="noopener" translate="no"></a></div></header>
+  <div id="msg" class="box sub hidden" role="status"></div>
+  <div id="login" class="box hidden"><p class="sub" style="margin-bottom:12px">Entra con tu cuenta de Twitch para ver tu avance.</p><a class="btn" id="loginBtn" href="#">Iniciar sesión con Twitch</a></div>
+  <div id="who" class="box hidden" style="padding:12px 16px"><div class="user"><img id="av" alt=""><div><b id="nm" translate="no"></b><div class="bal" id="bal" translate="no"></div></div><a id="logout" href="#">Salir</a></div></div>
+  <div id="mis" class="box hidden"><h2>Misiones de hoy</h2><p class="sub">Cúmplelas en el chat de Twitch. Empiezan de cero cada día.</p><div id="mlist"></div></div>
+  <div id="ach" class="box hidden"><div class="r"><h2>Logros</h2><span class="num" id="acount"></span></div><p class="sub">Se ganan una vez y se quedan para siempre.</p><div class="ach" id="alist"></div></div>
+  <div class="foot">Hecho con <a href="/" target="_blank">SilklyBot</a></div>
+</div>
+<script>
+const canal = decodeURIComponent(location.pathname.split('/')[2] || '').toLowerCase(), $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const show = (id, on) => $(id).classList.toggle('hidden', !on), next = encodeURIComponent('/misiones/' + canal);
+$('chan').textContent = 'twitch.tv/' + canal; $('chan').href = 'https://www.twitch.tv/' + encodeURIComponent(canal);
+$('loginBtn').href = '/auth/viewer?next=' + next; $('logout').href = '/auth/viewer/logout?next=' + next;
+const say = t => { $('msg').textContent = t; show('msg', !!t); };
+let last = '';
+async function load() {
+  let d; try { const r = await fetch('/api/misiones/ver/' + encodeURIComponent(canal), { cache: 'no-store' }); d = await r.json(); } catch (e) { d = { error: 'Sin conexión' }; }
+  if (d.error || d.wait) { if (!last) say(d.error || 'Cargando tu avance…'); return; }
+  const now = JSON.stringify(d); if (now === last) return; last = now;
+  show('login', d.on && !d.viewer); show('who', !!d.viewer); show('mis', d.on); show('ach', d.on);
+  say(d.on ? (d.viewer?.owner ? 'Eres el streamer: las misiones son para tus viewers.' : '') : 'Este canal no tiene misiones ahora mismo.');
+  if (d.viewer) { $('nm').textContent = d.viewer.name; $('av').src = d.viewer.avatar || ''; $('av').style.display = d.viewer.avatar ? '' : 'none'; $('bal').textContent = d.on ? `${Number(d.balance || 0).toLocaleString()} ${d.points_emoji}` : ''; }
+  if (!d.on) return;
+  const mine = d.viewer && !d.viewer.owner;
+  $('mlist').innerHTML = d.missions.map(m => `<div class="m ${mine && m.done ? 'ok' : ''}"><div class="r"><b>${esc(m.name)}</b>${m.reward ? `<span class="pts" translate="no">+${m.reward} ${esc(d.points_emoji)}</span>` : ''}</div>${mine ? `<div class="bar"><i style="width:${Math.round(m.have / m.goal * 100)}%"></i></div><div class="num">${m.done ? '<span>✓ Completada</span>' : `<span>${m.have} de ${m.goal}</span>`}</div>` : ''}</div>`).join('') || '<p class="sub" style="margin-top:10px">Hoy no hay misiones.</p>';
+  const got = d.achievements.filter(a => a.got).length;
+  $('acount').textContent = mine ? `${got} de ${d.achievements.length}` : '';
+  $('alist').innerHTML = d.achievements.map(a => `<div class="a ${a.got || !mine ? 'got' : ''}"><div class="e">${a.icon}</div><b>${esc(a.name)}</b><small>${esc(a.text)}</small>${mine && !a.got ? `<small><span>${a.have} de ${a.goal}</span></small>` : ''}</div>`).join('');
+}
+load(); setInterval(() => { if (!document.hidden) load(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
