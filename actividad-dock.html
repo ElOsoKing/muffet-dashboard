@@ -148,7 +148,7 @@ async function act(id, what) {
 async function load() {
   if (document.hidden) return;
   try {
-    const r = await fetch(`${API}?k=${encodeURIComponent(key)}`, { cache: 'no-store' });
+    const r = await fetch(`${API}?k=${encodeURIComponent(key)}`, { cache: 'no-cache' });
     const d = await r.json().catch(() => ({}));
     if (r.status === 403) {
       $('list').innerHTML = `<div class="empty">🔒 ${esc(d.error || 'Link inválido')}<br><br>Cópialo desde el dashboard: Alertas → 📜 Historial → Panel de actividad para OBS.</div>`;

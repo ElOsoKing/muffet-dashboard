@@ -2363,7 +2363,7 @@ const ACT_THANKS_MAX = 80;
 async function actAuth(user, key) {
   const u = String(user || '').toLowerCase();
   if (!/^[a-z0-9_]{3,25}$/.test(u) || !/^[a-f0-9]{24}$/.test(String(key || ''))) return null;
-  const s = await sbSelect('streamers', { twitch_username: u }, 'twitch_id,twitch_username,feature_flags,plan,plan_expires_at');
+  const s = await liveRow(u);
   const real = s?.feature_flags?.act_key;
   if (!real || real.length !== key.length || !crypto.timingSafeEqual(Buffer.from(real), Buffer.from(key))) return null;
   return s;
@@ -2399,10 +2399,13 @@ async function ensureFollowSub(twitchId, login) {
   } catch (e) { console.error('[follows]', e.message); }
   return rec.status;
 }
+// Notas de voz del último día, en memoria: los paneles preguntan cada pocos segundos. vozRest las olvida cuando algo cambia.
+function voiceRows(u) {
+  return ttlCache('voz24:' + u, 60000, () => vozRest('GET', `streamer=eq.${u}&status=in.(pending,approved)&created_at=gte.${encodeURIComponent(new Date(Date.now() - 24 * 3600e3).toISOString())}&order=created_at.desc&limit=15`));
+}
 async function actVoiceItems(u) {
   try {
-    const since = new Date(Date.now() - 24 * 3600e3).toISOString();
-    const rows = await vozRest('GET', `streamer=eq.${u}&status=in.(pending,approved)&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=15`);
+    const rows = await voiceRows(u);
     return (rows || []).map(n => ({ id: 'v' + n.id, ts: n.decided_at || n.created_at, event: 'voice', status: n.status,
       data: { user: n.viewer_name || n.viewer_login, seconds: n.duration || null, message: n.text || null, can_replay: n.status === 'approved' && !!n.audio_path } }));
   } catch (e) { return []; }
@@ -2420,7 +2423,7 @@ app.get('/api/actividad/:username', async (req, res) => {
       .map(i => ({ ...i, thanked: thanks.has(i.id) }));
     const follows = followWatch.get(String(s.twitch_id))?.status || 'ok';
     ensureFollowSub(String(s.twitch_id), u).catch(() => {});
-    res.set('Cache-Control', 'no-store');
+    res.set('Cache-Control', 'no-cache'); // si no cambió nada se contesta sin contenido (304)
     res.json({ channel: u, items, follows });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -2491,7 +2494,7 @@ const DOCK_CLIENT_ID = process.env.TWITCH_DOCK_CLIENT_ID || TWITCH_CLIENT_ID;
 const DOCK_PUBLIC = !!process.env.TWITCH_DOCK_CLIENT_ID;
 const TW_ID = process.env.TWITCH_ID_BASE || 'https://id.twitch.tv';
 const TW_API = process.env.TWITCH_API_BASE || 'https://api.twitch.tv';
-const DOCK_SCOPES = 'user:write:chat moderator:manage:chat_messages moderator:manage:banned_users moderator:read:followers moderator:manage:shoutouts clips:edit channel:manage:broadcast channel:manage:raids channel:manage:polls channel:manage:predictions user:read:emotes moderator:read:chatters moderator:manage:announcements moderator:manage:chat_settings';
+const DOCK_SCOPES = 'user:write:chat moderator:manage:chat_messages moderator:manage:banned_users moderator:read:followers moderator:manage:shoutouts clips:edit channel:manage:broadcast channel:manage:raids channel:manage:polls channel:manage:predictions user:read:emotes moderator:read:chatters moderator:manage:announcements moderator:manage:chat_settings user:read:follows';
 // Si una sesión vieja no tiene alguno de estos, el panel le pide volver a entrar una vez
 const DOCK_NEEDED = ['user:read:emotes', 'moderator:read:chatters', 'moderator:manage:announcements', 'moderator:manage:chat_settings'];
 const DOCK_BOTS = ['muffetbot_', 'silklybot', 'silklybot_', 'nightbot', 'streamelements', 'moobot', 'fossabot', 'streamlabs', 'sery_bot', 'wizebot', 'soundalerts', 'kofistreambot'];
@@ -2575,6 +2578,7 @@ async function dockHelix(req, method, pathQs, body) {
     const r = await fetch(`${TW_API}/helix/${pathQs}`, { method, headers: { Authorization: `Bearer ${tok}`, 'Client-Id': DOCK_CLIENT_ID, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000) });
     if (r.status === 401 && i === 0) continue;
+    if (method !== 'GET' && /^(channels|polls|predictions)/.test(pathQs)) _ttlCache.delete('estado:' + req.dock.twitch_id);
     const t = await r.text();
     let data = null; try { data = t ? JSON.parse(t) : null; } catch (e) {}
     return { status: r.status, data };
@@ -2798,9 +2802,9 @@ app.get('/api/panel/eventos', panelAuth, async (req, res) => {
     const hist = (await alertHistoryOf(u).catch(() => [])).filter(h => ['follow', 'tip'].includes(h.event))
       .map(h => ({ id: h.id, ts: h.ts, event: h.event, data: { user: h.data?.user, amount: h.data?.amount, currency: h.data?.currency, message: h.data?.message } }));
     const voice = (await actVoiceItems(u)).map(v => ({ ...v, data: { ...v.data } }));
-    const notes = voice.length ? await vozRest('GET', `streamer=eq.${u}&id=in.(${voice.map(v => encodeURIComponent(v.id.slice(1))).join(',')})&select=id,audio_path,status`).catch(() => []) : [];
+    const notes = voice.length ? await voiceRows(u).catch(() => []) : [];
     for (const v of voice) { const n = (notes || []).find(x => 'v' + x.id === v.id); v.data.audio = n?.status === 'approved' ? vozPublicUrl(n.audio_path) : null; }
-    res.set('Cache-Control', 'no-store');
+    res.set('Cache-Control', 'no-cache');
     const reds = (await redeemsOf(u).catch(() => [])).map(r => ({ id: r.id, ts: r.ts, event: 'redeem', data: { user: r.user, reward: r.reward, cost: r.cost, message: r.input || null } }));
     res.json({ items: [...hist, ...voice, ...reds].sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 30) });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -2823,15 +2827,26 @@ const EMO_BTTV = process.env.EMOTES_BTTV_BASE || 'https://api.betterttv.net';
 const EMO_FFZ = process.env.EMOTES_FFZ_BASE || 'https://api.frankerfacez.com';
 const dockEmoteCache = new Map();
 const twEmoteUrl = (e) => `https://static-cdn.jtvnw.net/emoticons/v2/${e.id}/${(e.format || []).includes('animated') ? 'animated' : 'static'}/dark/1.0`;
-async function getJson(url) {
-  try { const r = await fetch(url, { signal: AbortSignal.timeout(8000) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+// Listas de emotes: si un servicio falla se usa la última que respondió. miss.n cuenta las que faltan de verdad (un 404 es "este canal no lo usa")
+const emoLastGood = new Map();
+async function getJson(url, miss) {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (r.ok) { const d = await r.json(); emoLastGood.set(url, d); if (emoLastGood.size > 300) emoLastGood.delete(emoLastGood.keys().next().value); return d; }
+      if (r.status === 404) return null;
+    } catch (e) {}
+  }
+  if (emoLastGood.has(url)) return emoLastGood.get(url);
+  if (miss) miss.n++;
+  return null;
 }
-async function thirdPartyEmotes(twitchId) {
+async function thirdPartyEmotes(twitchId, miss) {
   const out = [], add = (src, name, url) => { if (name && url && !out.some(x => x.name === name)) out.push({ src, name: String(name).slice(0, 60), url }); };
   const [s7, s7g, bt, btg, ff, ffg] = await Promise.all([
-    getJson(`${EMO_7TV}/v3/users/twitch/${twitchId}`), getJson(`${EMO_7TV}/v3/emote-sets/global`),
-    getJson(`${EMO_BTTV}/3/cached/users/twitch/${twitchId}`), getJson(`${EMO_BTTV}/3/cached/emotes/global`),
-    getJson(`${EMO_FFZ}/v1/room/id/${twitchId}`), getJson(`${EMO_FFZ}/v1/set/global`),
+    getJson(`${EMO_7TV}/v3/users/twitch/${twitchId}`, miss), getJson(`${EMO_7TV}/v3/emote-sets/global`, miss),
+    getJson(`${EMO_BTTV}/3/cached/users/twitch/${twitchId}`, miss), getJson(`${EMO_BTTV}/3/cached/emotes/global`, miss),
+    getJson(`${EMO_FFZ}/v1/room/id/${twitchId}`, miss), getJson(`${EMO_FFZ}/v1/set/global`, miss),
   ]);
   const s7add = (list, g) => (list || []).forEach(e => { const host = e?.data?.host?.url; if (host) add('7tv' + g, e.name, `https:${host}/1x.webp`); });
   s7add(s7?.emote_set?.emotes, ''); s7add(s7g?.emotes, 'g');
@@ -2862,8 +2877,9 @@ app.get('/api/panel/emotes', panelAuth, async (req, res) => {
       const [ch, gl] = await Promise.all([dockHelix(req, 'GET', `chat/emotes?broadcaster_id=${me}`), dockHelix(req, 'GET', 'chat/emotes/global')]);
       (ch.data?.data || []).forEach(e => push(e, 'canal')); (gl.data?.data || []).forEach(e => push(e, 'twitch'));
     }
-    const data = { twitch, third: await thirdPartyEmotes(me), need_relogin: !hasScope };
-    dockEmoteCache.set(key, { at: Date.now(), data });
+    const miss = { n: 0 }, third = await thirdPartyEmotes(me, miss);
+    const data = { twitch, third, need_relogin: !hasScope, partial: miss.n > 0 };
+    dockEmoteCache.set(key, { at: miss.n ? Date.now() - 585e3 : Date.now(), data }); // incompleta: vale solo 15 s
     res.set('Cache-Control', 'no-store');
     res.json(data);
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -2990,14 +3006,15 @@ async function accUserId(req, login) {
 app.get('/api/panel/acciones/estado', panelAuth, async (req, res) => {
   try {
     const me = req.dock.twitch_id;
-    const [st, ch, po, pr, row] = await Promise.all([
+    // El panel del chat y el de acciones preguntan lo mismo a la vez: se comparte la respuesta de Twitch unos segundos
+    const [st, ch, po, pr] = await ttlCache('estado:' + me, 5000, () => Promise.all([
       dockHelix(req, 'GET', `streams?user_id=${me}`),
       dockHelix(req, 'GET', `channels?broadcaster_id=${me}`),
       dockHelix(req, 'GET', `polls?broadcaster_id=${me}&first=1`),
       dockHelix(req, 'GET', `predictions?broadcaster_id=${me}&first=1`),
-      sbSelect('streamers', { twitch_id: me }, 'feature_flags'),
-    ]);
-    if (ch.relogin) return accFail(res, ch);
+    ]));
+    if (ch.relogin) { _ttlCache.delete('estado:' + me); return accFail(res, ch); }
+    const row = await liveRow(req.dock.twitch_login).catch(() => null);
     const s = st.data?.data?.[0], c = ch.data?.data?.[0];
     const poll = po.data?.data?.[0], pred = pr.data?.data?.[0];
     res.set('Cache-Control', 'no-store');
@@ -3093,6 +3110,37 @@ app.post('/api/panel/acciones/raid', panelAuth, async (req, res) => {
     if (x.status >= 300) return accFail(res, x);
     res.json({ success: true, display: u.display });
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// A quién mandarle raid: canales EN VIVO ahora entre los que te hicieron raid, los que sigues y los que usan SilklyBot
+app.get('/api/panel/raid/canales', panelAuth, async (req, res) => {
+  try {
+    const me = req.dock.twitch_id, u = String(req.dock.twitch_login).toLowerCase();
+    const hasFollows = String(req.dock.scopes || '').split(' ').includes('user:read:follows');
+    const data = await ttlCache(`raidlist:${me}:${hasFollows ? 1 : 0}`, 30000, async () => {
+      const ok = l => /^[a-z0-9_]{2,25}$/.test(l) && l !== u;
+      const raiders = [...new Set((await alertHistoryOf(u).catch(() => [])).filter(h => h.event === 'raid').map(h => String(h.data?.user || '').toLowerCase()).filter(ok))].slice(0, 40);
+      const community = (await ttlCache('raid:comunidad', 10 * 60000, async () => {
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?approved=eq.true&select=twitch_username&limit=500`, { headers: sbHeaders });
+        if (!r.ok) throw new Error('lista'); return (await r.json()).map(x => String(x.twitch_username || '').toLowerCase());
+      }).catch(() => [])).filter(ok);
+      const out = new Map(), add = (s, group) => { const l = String(s.user_login || '').toLowerCase(); if (ok(l) && !out.has(l)) out.set(l, { login: l, display: s.user_name || l, game: s.game_name || '', title: String(s.title || '').slice(0, 140), viewers: s.viewer_count || 0, group }); };
+      const names = [...new Set([...raiders, ...community])], byName = [];
+      for (let i = 0; i < names.length; i += 100) {
+        const x = await dockHelix(req, 'GET', 'streams?first=100&' + names.slice(i, i + 100).map(l => 'user_login=' + l).join('&'));
+        if (x.relogin) throw Object.assign(new Error(helixMsg(x)), { relogin: true });
+        byName.push(...(x.data?.data || []));
+      }
+      byName.filter(s => raiders.includes(String(s.user_login).toLowerCase())).forEach(s => add(s, 'raid'));
+      if (hasFollows) ((await dockHelix(req, 'GET', `streams/followed?user_id=${me}&first=100`)).data?.data || []).forEach(s => add(s, 'sigues'));
+      byName.forEach(s => add(s, 'silkly'));
+      const list = [...out.values()].slice(0, 80);
+      const pics = await dockUsers(req, list.map(x => x.login)).catch(() => ({}));
+      return list.map(x => ({ ...x, avatar: pics[x.login]?.avatar || null }));
+    });
+    res.set('Cache-Control', 'no-store');
+    res.json({ channels: data, need_follows: !hasFollows });
+  } catch (e) { res.status(e.relogin ? 401 : 500).json({ error: e.message, relogin: !!e.relogin }); }
 });
 
 app.post('/api/panel/acciones/encuesta', panelAuth, async (req, res) => {
@@ -4224,6 +4272,7 @@ async function vozRest(method, qs, body, prefer) {
     method, headers: { ...sbHeaders, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000),
   });
+  if (method !== 'GET') for (const k of _ttlCache.keys()) if (k.startsWith('voz24:')) _ttlCache.delete(k);
   const t = await r.text();
   if (!r.ok) throw new Error(`voice_notes ${r.status}: ${t.slice(0, 160)}`);
   try { return t ? JSON.parse(t) : null; } catch (e) { return null; }

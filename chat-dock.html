@@ -46,6 +46,21 @@ button{font-family:inherit;cursor:pointer}
 .ch .age.newacc{color:#ff8fa3;font-weight:700}
 .nm:hover{text-decoration:underline}
 .em{height:24px;vertical-align:middle;margin:-4px 0}
+#emBig{position:fixed;z-index:60;pointer-events:none;background:#221f2d;border:1px solid #5a4f75;border-radius:12px;padding:10px;text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.55);max-width:240px}
+#emBig img{height:96px;max-width:210px;object-fit:contain;display:block;margin:0 auto}
+#emBig b{display:block;font-size:12px;margin-top:6px;word-break:break-word}#emBig small{color:#8b869c;font-size:10px}
+#raidp{left:8px;right:8px;max-height:min(70%,460px);display:flex;flex-direction:column;padding:8px}
+#raidp .ri{display:flex;gap:6px;margin-bottom:4px}#raidp .ri input{flex:1;min-width:0;background:#15131c;border:1px solid #332e42;color:#ece9f5;border-radius:7px;padding:7px 9px;font:inherit}
+#raidp .ri button{width:auto;background:#7c4ddb;color:#fff;font-weight:700}
+#raidL{overflow-y:auto;min-height:40px}
+#raidL .rc{display:flex;gap:9px;align-items:center;padding:6px 7px}
+#raidL .rc img,#raidL .rc>i{width:34px;height:34px;border-radius:50%;flex:0 0 34px;background:#2c2840}
+#raidL .rc span{flex:1;min-width:0}#raidL .rc b,#raidL .rc small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#raidL .rc small{color:#8b869c;font-size:11px}
+#raidL .rc em{font-style:normal;font-size:11px;color:#ff8fa3;flex:0 0 auto}
+.pop button.sure{background:#7a2335!important;color:#fff}
+.pop .nt{font-size:11px;color:#a8a3b8;padding:7px 9px;line-height:1.5}.pop .nt button{display:inline;width:auto;color:#c9a7ff;padding:0;text-decoration:underline}
+.raidb{margin:6px 10px 2px;padding:7px 10px;border-radius:8px;background:#3b3218;border:1px solid #6b5624;font-size:12px;display:flex;gap:8px;align-items:center}
+.raidb span{flex:1;min-width:0}.raidb button{background:#2c2840;border:1px solid #3a3450;color:#ece9f5;border-radius:6px;padding:3px 9px;font-size:11px}
 .act .tx{font-style:italic}
 .tools{display:none;position:absolute;right:6px;top:1px;background:#262233;border:1px solid #3a3450;border-radius:7px;padding:1px}
 .msg:hover .tools{display:flex}
@@ -133,6 +148,7 @@ button{font-family:inherit;cursor:pointer}
 #emo .none{color:#7d7890;font-size:12px;padding:14px 4px;text-align:center}
 .relog{margin:6px 10px 2px;padding:7px 10px;border-radius:8px;background:#2f2a16;border:1px solid #5a4a1c;color:#ffe2a0;font-size:12px;line-height:1.45}
 .relog button{background:none;border:0;color:#c9b6ff;text-decoration:underline;font-size:12px;padding:0}
+.rpl .em{height:15px;margin:-2px 0}
 .rpl{font-size:11px;color:#8b869c;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lvc{margin:6px 10px 2px;padding:7px 10px;border-radius:8px;background:#1d2338;border:1px solid #33407a;font-size:12px}
 .lvc .q{font-weight:700;margin-bottom:3px;display:flex;gap:6px}.lvc .q span{margin-left:auto;font-weight:600;color:#9fb0e8;font-size:11px}
@@ -200,6 +216,7 @@ button{font-family:inherit;cursor:pointer}
   <div class="top"><span class="dot" id="dot"></span><b>Chat</b><small id="chName"></small>
     <span style="margin-left:auto;display:flex;gap:5px">
       <button class="ib" id="bUsers" title="Quién está en el chat">👥 <span id="uCnt"></span></button>
+      <button class="ib" id="bRaid" title="Mandar raid">🚀</button>
       <button class="ib" id="bModes" title="Modos del chat">🛡</button>
       <button class="ib" id="bBot" title="Ocultar los mensajes de bots">🤖</button>
       <button class="ib" id="bCfg" title="Ajustes">⚙</button>
@@ -208,6 +225,7 @@ button{font-family:inherit;cursor:pointer}
     <button data-f="all" class="on">Todo</button><button data-f="chat">Solo chat</button><button data-f="ev">Eventos</button><button data-f="mods">Mods</button>
   </div>
   <div class="relog hide" id="relog">✨ Hay funciones nuevas en el panel (lista de viewers, anuncios, modos del chat). Para usarlas, vuelve a entrar con Twitch una vez. <button id="bRelog">Volver a entrar</button></div>
+  <div class="raidb hide" id="raidb"><span id="raidT"></span><button id="raidX">Cancelar</button></div>
   <div class="pinc hide" id="pinc"></div>
   <div id="livec"></div>
 </div>
@@ -217,6 +235,11 @@ button{font-family:inherit;cursor:pointer}
   <label><input type="checkbox" data-m="followers"> 💜 Solo seguidores (10 min)</label>
   <label><input type="checkbox" data-m="subs"> ⭐ Solo subs</label>
   <label><input type="checkbox" data-m="emotes"> 😀 Solo emotes</label>
+</div>
+<div class="pop hide" id="raidp">
+  <div class="t">🚀 Mandar raid</div>
+  <div class="ri"><input id="raidQ" placeholder="Escribe un canal o elige uno" autocomplete="off"><button id="raidGo">Raid</button></div>
+  <div id="raidL"></div>
 </div>
 <div class="pop hide" id="pinpick">
   <div class="t">Fijar mensaje</div>
@@ -240,6 +263,7 @@ button{font-family:inherit;cursor:pointer}
 </div>
 <div id="emo" class="hide"><div class="es"><input id="emoQ" placeholder="Buscar emote…" autocomplete="off"></div><div class="eb" id="emoB"></div></div>
 <div id="sug" class="hide"></div>
+<div id="emBig" class="hide"><img alt=""><b></b><small></small></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -465,25 +489,36 @@ function readable(c, login) {
 function badgeHtml(tag) {
   return String(tag || '').split(',').filter(Boolean).map(b => badges[b] ? `<img class="bd" src="${esc(badges[b])}" alt="" title="${esc(b.split('/')[0])}" onerror="this.remove()">` : '').join('');
 }
-function bodyHtml(text, emotes) {
+// skip: letras que se le quitaron al principio del mensaje (Twitch cuenta la posición de los emotes desde el texto completo)
+function bodyHtml(text, emotes, skip = 0) {
   const chars = Array.from(text), rep = [];
-  String(emotes || '').split('/').filter(Boolean).forEach(e => { const [id, pos] = e.split(':'); (pos || '').split(',').forEach(p => { const [a, z] = p.split('-').map(Number); if (/^[\w-]+$/.test(id) && z >= a) rep.push([a, z, id]); }); });
+  String(emotes || '').split('/').filter(Boolean).forEach(e => { const [id, pos] = e.split(':'); (pos || '').split(',').forEach(p => { const [a, z] = p.split('-').map(Number); if (/^[\w-]+$/.test(id) && z >= a && a >= skip) rep.push([a - skip, z - skip, id]); }); });
   rep.sort((x, y) => x[0] - y[0]);
   let out = '', i = 0;
   for (const [a, z, id] of rep) {
     if (a < i) continue;
     out += thirdify(chars.slice(i, a).join(''));
     const name = chars.slice(a, z + 1).join('');
-    out += `<img class="em" src="https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/1.0" alt="${esc(name)}" title="${esc(name)}" onerror="this.replaceWith(this.alt)">`;
+    const url = `https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/1.0`;
+    if (twSeen.size < 2000) twSeen.set(name, url);
+    out += emImg(name, url);
     i = z + 1;
   }
   return out + thirdify(chars.slice(i).join(''));
 }
-// Emotes de 7TV, BTTV y FFZ: Twitch no los marca, así que se buscan palabra por palabra
-function thirdify(t) {
-  if (!thirdMap.size) return esc(t);
-  return t.split(/(\s+)/).map(w => { const u = thirdMap.get(w); return u ? `<img class="em" src="${esc(u)}" alt="${esc(w)}" title="${esc(w)}" onerror="this.replaceWith(this.alt)">` : esc(w); }).join('');
+const emImg = (name, url) => `<img class="em" src="${esc(url)}" alt="${esc(name)}" onerror="emFail(this)">`;
+// Si la imagen no carga se intenta una vez más antes de dejar el nombre escrito
+function emFail(img) {
+  if (img.dataset.r) return img.replaceWith(img.alt);
+  img.dataset.r = '1';
+  const src = img.src; setTimeout(() => { img.src = src + (src.includes('?') ? '&' : '?') + 'r=1'; }, 1500);
 }
+// Emotes de 7TV, BTTV y FFZ: Twitch no los marca, así que se buscan palabra por palabra
+const words = (t, find) => t.split(/(\s+)/).map(w => { const u = find(w); return u ? emImg(w, u) : esc(w); }).join('');
+function thirdify(t) { return thirdMap.size ? words(t, w => thirdMap.get(w)) : esc(t); }
+// Textos donde Twitch no dice cuáles son emotes (respuestas, canjes, mensaje fijado): se buscan también los de Twitch por nombre
+const twSeen = new Map(); // nombre -> imagen, de los que ya salieron en el chat
+function emoText(t) { return words(String(t || ''), w => thirdMap.get(w) || twSeen.get(w) || twMine.get(w)); }
 function remember(m, text, emotes) {
   const login = (m.tags.login || m.prefix.split('!')[0] || '').toLowerCase();
   const u = users[login] || (users[login] = { msgs: [] });
@@ -501,7 +536,7 @@ function onMsg(m) {
   const staff = /(^|,)(broadcaster|moderator|vip)\//.test(u.badges);
   const isMe = m.tags['user-id'] === me.id;
   if (m.tags.bits) {
-    const ev = evBox('bits', '💎', `<b>${esc(u.name)}</b> dio ${esc(m.tags.bits)} bits`, text);
+    const ev = evBox('bits', '💎', `<b>${esc(u.name)}</b> dio ${esc(m.tags.bits)} bits`, text, null, m.tags.emotes);
     return push(ev);
   }
   const d = document.createElement('div');
@@ -511,23 +546,25 @@ function onMsg(m) {
   const modT = isMe || /(^|,)broadcaster\//.test(u.badges) ? '' : `<button data-a="delete" title="Borrar mensaje">🗑</button><button data-a="timeout" title="Timeout 10 min">⏱</button><button data-a="ban" title="Banear">⛔</button>`;
   const tools = m.tags.id ? `<span class="tools"><button data-a="reply" title="Responder">↩</button><button data-a="pin" title="Fijar mensaje">📌</button>${modT}</span>` : '';
   const src = pfSrc(login);
-  const rp = m.tags['reply-parent-display-name'] ? `<div class="rpl">↩ a <b>${esc(m.tags['reply-parent-display-name'])}</b>: ${esc(String(m.tags['reply-parent-msg-body'] || '').slice(0, 80))}</div>` : '';
-  if (rp && text.startsWith('@')) text = text.replace(/^@\S+\s*/, ''); // Twitch le pone "@nombre" al inicio de las respuestas
-  d.innerHTML = `${rp}<span class="tm">${hhmm()}</span>${m.tags['first-msg'] === '1' ? '<span class="tag new">PRIMERA VEZ</span>' : ''}<img class="pf" data-pf="${esc(login)}" alt=""${src ? ` src="${esc(src)}"` : ''}>${badgeHtml(u.badges)}<span class="nm" style="color:${u.color}">${esc(u.name)}</span><span class="tx">${action ? ' ' : ': '}${bodyHtml(text, m.tags.emotes)}</span>${tools}`;
+  const rp = m.tags['reply-parent-display-name'] ? `<div class="rpl">↩ a <b>${esc(m.tags['reply-parent-display-name'])}</b>: ${emoText(Array.from(m.tags['reply-parent-msg-body'] || '').slice(0, 80).join(''))}</div>` : '';
+  let skip = 0;
+  if (rp && text.startsWith('@')) { const cut = text.match(/^@\S+\s*/)[0]; skip = Array.from(cut).length; text = text.slice(cut.length); } // Twitch le pone "@nombre" al inicio de las respuestas
+  d.innerHTML = `${rp}<span class="tm">${hhmm()}</span>${m.tags['first-msg'] === '1' ? '<span class="tag new">PRIMERA VEZ</span>' : ''}<img class="pf" data-pf="${esc(login)}" alt=""${src ? ` src="${esc(src)}"` : ''}>${badgeHtml(u.badges)}<span class="nm" style="color:${u.color}">${esc(u.name)}</span><span class="tx">${action ? ' ' : ': '}${bodyHtml(text, m.tags.emotes, skip)}</span>${tools}`;
   push(d);
 }
-function evBox(kind, icon, html, small, btn) {
+// emotes: la lista que manda Twitch; si no hay (canjes, propinas), se buscan por nombre
+function evBox(kind, icon, html, small, btn, emotes) {
   const d = document.createElement('div');
   d.className = `ev e-${kind} k-ev`;
-  d.innerHTML = `<span class="ic">${icon}</span><div class="bx"><div>${html}</div>${small ? `<div class="sm">${esc(small)}</div>` : ''}</div>${btn ? `<button>${esc(btn.label)}</button>` : ''}`;
+  d.innerHTML = `<span class="ic">${icon}</span><div class="bx"><div>${html}</div>${small ? `<div class="sm">${emotes == null ? emoText(small) : bodyHtml(small, emotes)}</div>` : ''}</div>${btn ? `<button>${esc(btn.label)}</button>` : ''}`;
   if (btn) d.querySelector('button').onclick = btn.fn;
   return d;
 }
 function onNotice(m) {
   const id = m.tags['msg-id'], name = m.tags['display-name'] || m.tags.login || '', sysMsg = m.tags['system-msg'] || '';
   remember(m, null);
-  const msg = m.text || '';
-  if (id === 'sub' || id === 'resub') return push(evBox('sub', '⭐', `<b>${esc(name)}</b> ${id === 'sub' ? 'se suscribió' : `se suscribió · ${esc(m.tags['msg-param-cumulative-months'] || '?')} meses`}${m.tags['msg-param-sub-plan'] === 'Prime' ? ' con Prime' : ''}`, msg));
+  const msg = m.text || '', emo = m.tags.emotes || '';
+  if (id === 'sub' || id === 'resub') return push(evBox('sub', '⭐', `<b>${esc(name)}</b> ${id === 'sub' ? 'se suscribió' : `se suscribió · ${esc(m.tags['msg-param-cumulative-months'] || '?')} meses`}${m.tags['msg-param-sub-plan'] === 'Prime' ? ' con Prime' : ''}`, msg, null, emo));
   if (id === 'subgift') return push(evBox('gift', '🎁', `<b>${esc(name)}</b> regaló una sub a <b>${esc(m.tags['msg-param-recipient-display-name'] || '')}</b>`));
   if (id === 'submysterygift') return push(evBox('gift', '🎁', `<b>${esc(name)}</b> regaló ${esc(m.tags['msg-param-mass-gift-count'] || '')} subs a la comunidad`));
   if (id === 'giftpaidupgrade' || id === 'primepaidupgrade') return push(evBox('sub', '⭐', `<b>${esc(name)}</b> siguió con su sub`));
@@ -535,8 +572,9 @@ function onNotice(m) {
     const login = m.tags['msg-param-login'] || m.tags.login, uid = m.tags['user-id'];
     return push(evBox('raid', '🚀', `<b>${esc(m.tags['msg-param-displayName'] || name)}</b> hizo raid con ${esc(m.tags['msg-param-viewerCount'] || '?')} personas`, null, { label: 'Shoutout', fn: () => shoutout(login, uid) }));
   }
-  if (id === 'announcement') { const b = evBox('ann', '📣', `<b>${esc(name)}</b>`, msg); const col = { BLUE: '#2b7bd6', GREEN: '#1fa865', ORANGE: '#e8862a', PURPLE: '#c044d8' }[m.tags['msg-param-color']]; if (col) b.style.boxShadow = `inset 3px 0 0 ${col}`; return push(b); }
-  if (sysMsg) push(evBox('ann', '✨', esc(sysMsg), msg));
+  if (id === 'announcement') { const b = evBox('ann', '📣', `<b>${esc(name)}</b>`, msg, null, emo); const col = { BLUE: '#2b7bd6', GREEN: '#1fa865', ORANGE: '#e8862a', PURPLE: '#c044d8' }[m.tags['msg-param-color']]; if (col) b.style.boxShadow = `inset 3px 0 0 ${col}`; return push(b); }
+  if (id === 'viewermilestone' && m.tags['msg-param-category'] === 'watch-streak') return push(evBox('ann', '🔥', `<b>${esc(name)}</b> lleva una racha de ${esc(m.tags['msg-param-value'] || '?')} directos seguidos`, msg, null, emo));
+  if (sysMsg) push(evBox('ann', '✨', esc(sysMsg), msg, null, emo));
 }
 
 /* ───────── Eventos que no pasan por el chat (follows, propinas, notas de voz) ───────── */
@@ -630,8 +668,8 @@ async function runCommand(line) {
   const ann = cmd.match(/^\/announce(blue|green|orange|purple)?$/);
   try {
     if (cmd === '/help' || cmd === '/comandos') { sys('Comandos del panel:'); CMDS.forEach(([c, a, d]) => sys(`${c}${a ? ' ' + a : ''} — ${d}`)); return true; }
-    if (cmd === '/raid') { need(); const d = await post('/api/panel/acciones/raid', { login: user }); sys(`🚀 Raid a ${d.display} en camino: sale solo en unos 90 s (o toca "Raid Now" en Twitch). /unraid para cancelar.`); return true; }
-    if (cmd === '/unraid') { await post('/api/panel/acciones/raid', { cancel: true }); toast('Raid cancelado'); return true; }
+    if (cmd === '/raid') { need(); await startRaid(user); return true; }
+    if (cmd === '/unraid') { await cancelRaid(); return true; }
     if (cmd === '/shoutout' || cmd === '/so') { need(); const d = await post('/api/panel/acciones/shoutout', { login: user }); toast(`📣 Shoutout a ${d.display}`); return true; }
     if (cmd === '/ban') { need(); await mod2('ban', { login: user, reason: args.slice(1).join(' ') || undefined }); toast(`⛔ ${user} fue baneado`); return true; }
     if (cmd === '/unban' || cmd === '/untimeout') { need(); await mod2('unban', { login: user }); toast(cmd === '/unban' ? `Le quitaste el ban a ${user}` : `Le quitaste el timeout a ${user}`); return true; }
@@ -724,6 +762,94 @@ function drawLive() {
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
 
+/* ───────── Raid ───────── */
+// Twitch no deja "salir ya" desde otra app: después de mandarlo hay una cuenta de 90 s y sale solo (o con "Raid Now" en Twitch)
+let raid = null, raidTick = null; try { raid = JSON.parse(LS.get('silkly_panel_raid') || 'null'); } catch (e) {}
+function setRaid(r) { raid = r; LS.set('silkly_panel_raid', r ? JSON.stringify(r) : null); drawRaid(); }
+function drawRaid() {
+  clearTimeout(raidTick);
+  const left = raid ? Math.ceil((raid.end - Date.now()) / 1000) : -99;
+  if (left < -8) { $('raidb').classList.add('hide'); if (raid) { raid = null; LS.set('silkly_panel_raid', null); } return; }
+  $('raidb').classList.remove('hide'); $('raidX').classList.toggle('hide', left <= 0);
+  $('raidT').innerHTML = left > 0 ? `🚀 Raid a <b>${esc(raid.to)}</b> sale en <b>${left} s</b>` : `🚀 Raid a <b>${esc(raid.to)}</b> enviado`;
+  raidTick = setTimeout(drawRaid, 1000);
+}
+async function startRaid(login) {
+  const d = await api('/api/panel/acciones/raid', { method: 'POST', body: JSON.stringify({ login }) });
+  $('raidp').classList.add('hide');
+  setRaid({ to: d.display, end: Date.now() + 90e3 });
+  sys(`🚀 Raid a ${d.display} en camino: sale solo en unos 90 s, o antes si tocas "Raid Now" en Twitch.`);
+}
+async function cancelRaid() { await api('/api/panel/acciones/raid', { method: 'POST', body: JSON.stringify({ cancel: true }) }); setRaid(null); toast('Raid cancelado'); }
+$('raidX').onclick = () => cancelRaid().catch(e => { if (e.message !== 'login') toast(e.message, true); });
+let raidChs = [], raidFollows = false;
+function drawRaidList() {
+  const q = $('raidQ').value.trim().replace(/^@/, '').toLowerCase();
+  const l = raidChs.filter(c => !q || c.login.includes(q) || c.display.toLowerCase().includes(q) || c.game.toLowerCase().includes(q));
+  const same = c => (live?.game_name && c.game === live.game_name ? 1 : 0);
+  $('raidL').innerHTML = [['raid', 'Te hicieron raid'], ['sigues', 'Los que sigues'], ['silkly', 'Usan SilklyBot']].map(([g, t]) => {
+    const r = l.filter(c => c.group === g).sort((a, b) => same(b) - same(a) || b.viewers - a.viewers); // primero los que juegan lo mismo que tú
+    return r.length ? `<div class="t">${t}</div>` + r.map(c => `<button class="rc" data-l="${esc(c.login)}" title="${esc(c.title)}">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" loading="lazy">` : '<i></i>'}<span><b>${esc(c.display)}</b><small>${esc(c.game || 'Sin categoría')}</small></span><em>🔴 ${c.viewers.toLocaleString('es')}</em></button>`).join('') : '';
+  }).join('') || `<div class="nt">${q ? 'Nadie en vivo con ese nombre. Igual puedes tocar <b>Raid</b> para intentarlo.' : 'Ahora mismo no hay canales conocidos en vivo. Escribe uno arriba.'}</div>`;
+  if (raidFollows) { $('raidL').insertAdjacentHTML('beforeend', '<div class="nt">Para ver también los canales que sigues, vuelve a entrar al panel una vez. <button id="raidRe">Volver a entrar</button></div>');
+    $('raidRe').onclick = async () => { try { await api('/api/panel/logout', { method: 'POST' }); } catch (e) {} logoutLocal('Entra otra vez con Twitch para ver los canales que sigues.'); }; }
+}
+$('bRaid').onclick = async (e) => {
+  e.stopPropagation();
+  const p = $('raidp'); if (!p.classList.contains('hide')) return p.classList.add('hide');
+  p.style.top = ($('bRaid').getBoundingClientRect().bottom + 4) + 'px'; p.classList.remove('hide');
+  $('raidQ').value = ''; $('raidQ').focus();
+  if (raidChs.length) drawRaidList(); else $('raidL').innerHTML = '<div class="nt">Buscando quién está en vivo…</div>';
+  try { const d = await api('/api/panel/raid/canales'); raidChs = d.channels || []; raidFollows = !!d.need_follows; drawRaidList(); }
+  catch (err) { if (err.message !== 'login') $('raidL').innerHTML = '<div class="nt">No se pudo cargar la lista. Escribe el canal arriba.</div>'; }
+};
+$('raidQ').addEventListener('input', drawRaidList);
+$('raidQ').addEventListener('keydown', e => { if (e.key === 'Enter') $('raidGo').click(); });
+// Dos toques para que no salga un raid por accidente
+async function raidBtn(b, login) {
+  if (!login) return toast('Escribe un canal', true);
+  if (b.dataset.sure !== login) {
+    b.dataset.sure = login; b.classList.add('sure');
+    const old = b.innerHTML; b.innerHTML = b.id === 'raidGo' ? '¿Seguro?' : `<span><b>¿Mandar raid a ${esc(login)}?</b><small>Toca otra vez para confirmar</small></span>`;
+    b._h = setTimeout(() => { if (b.isConnected) { b.innerHTML = old; b.classList.remove('sure'); delete b.dataset.sure; } }, 3500);
+    return;
+  }
+  clearTimeout(b._h); b.disabled = true;
+  try { await startRaid(login); } catch (e) { if (e.message !== 'login') toast(e.message, true); }
+  b.disabled = false; delete b.dataset.sure; b.classList.remove('sure'); if (b.id === 'raidGo') b.textContent = 'Raid'; else drawRaidList();
+}
+$('raidGo').onclick = () => raidBtn($('raidGo'), $('raidQ').value.trim().replace(/^@/, '').toLowerCase());
+$('raidL').addEventListener('click', e => { const b = e.target.closest('.rc'); if (b) raidBtn(b, b.dataset.l); });
+drawRaid();
+
+/* ───────── Emote en grande al pasar el mouse ───────── */
+function bigUrl(u) {
+  u = u.replace(/[?&]r=1$/, '');
+  if (u.includes('jtvnw.net/emoticons')) return u.replace(/\/1\.0$/, '/3.0');
+  if (/7tv/.test(u)) return u.replace(/\/1x\.webp$/, '/4x.webp');
+  if (u.includes('betterttv')) return u.replace(/\/1x$/, '/3x');
+  return u.replace(/\/1$/, '/4'); // FFZ
+}
+const emSrc = u => u.includes('jtvnw.net') ? 'Twitch' : u.includes('7tv') ? '7TV' : u.includes('betterttv') ? 'BTTV' : u.includes('frankerfacez') ? 'FFZ' : '';
+let bigFor = null;
+function hideBig() { if (!bigFor) return; bigFor = null; $('emBig').classList.add('hide'); $('emBig').firstChild.removeAttribute('src'); }
+document.addEventListener('mouseover', e => {
+  const img = e.target.closest?.('.em') || e.target.closest?.('#emoB button')?.querySelector('img');
+  if (!img) return hideBig();
+  if (img === bigFor) return;
+  bigFor = img;
+  const box = $('emBig'), im = box.firstChild, small = img.src;
+  im.onerror = () => { im.onerror = null; im.src = small; }; // no todos existen en grande
+  im.src = bigUrl(small);
+  box.children[1].textContent = img.alt; box.children[2].textContent = emSrc(small);
+  box.classList.remove('hide');
+  const r = img.getBoundingClientRect(), w = Math.max(box.offsetWidth, 120), h = 150;
+  box.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px';
+  if (r.top > h + 8) { box.style.top = 'auto'; box.style.bottom = (innerHeight - r.top + 6) + 'px'; } else { box.style.bottom = 'auto'; box.style.top = (r.bottom + 6) + 'px'; }
+});
+document.addEventListener('mouseleave', hideBig);
+$('list').addEventListener('scroll', hideBig, { passive: true });
+
 /* ───────── Mensaje fijado ───────── */
 let pinNow = null;
 async function loadPin() {
@@ -734,7 +860,7 @@ function renderPin() {
   const el = $('pinc');
   if (!pinNow) { el.classList.add('hide'); return; }
   const left = pinNow.ends_at ? Math.max(0, Math.round((new Date(pinNow.ends_at) - Date.now()) / 60000)) : null;
-  el.innerHTML = `<span>📌</span><div class="pb"><small>Fijado · ${esc(pinNow.user)}${left != null ? ` · quedan ${left < 1 ? 'menos de 1 min' : left + ' min'}` : ' · hasta el fin del stream'}</small>${esc(pinNow.text)}</div><button id="bUnpin">Quitar</button>`;
+  el.innerHTML = `<span>📌</span><div class="pb"><small>Fijado · ${esc(pinNow.user)}${left != null ? ` · quedan ${left < 1 ? 'menos de 1 min' : left + ' min'}` : ' · hasta el fin del stream'}</small>${emoText(pinNow.text)}</div><button id="bUnpin">Quitar</button>`;
   el.classList.remove('hide');
   $('bUnpin').onclick = async () => { try { await api('/api/panel/pin', { method: 'POST', body: JSON.stringify({ unpin: true, message_id: pinNow.message_id }) }); pinNow = null; renderPin(); toast('Mensaje desfijado'); } catch (e) { if (e.message !== 'login') toast(e.message, true); } };
 }
@@ -765,6 +891,7 @@ $('modes').querySelectorAll('[data-m]').forEach(c => c.onchange = async () => {
 });
 document.addEventListener('click', e => {
   if (!$('modes').contains(e.target) && e.target !== $('bModes')) $('modes').classList.add('hide');
+  if (e.target.isConnected && !$('raidp').contains(e.target) && e.target !== $('bRaid')) $('raidp').classList.add('hide');
   if (!$('pinpick').contains(e.target) && !e.target.closest('[data-a="pin"]')) $('pinpick').classList.add('hide');
   if (!$('sug').contains(e.target) && e.target !== $('txt')) hideSug();
 });
@@ -967,20 +1094,39 @@ async function openCard(login) {
 
 /* ───────── Emotes ───────── */
 let emoData = { twitch: [], third: [], need_relogin: false };
-const thirdMap = new Map();
+const thirdMap = new Map(), twMine = new Map();
+let emoTimer = null;
 async function loadEmotes() {
+  clearTimeout(emoTimer);
+  let next = 20000; // si falló, o faltó algún servicio (7TV, BTTV, FFZ), se prueba otra vez pronto
   try {
-    emoData = await api('/api/panel/emotes');
-    thirdMap.clear(); (emoData.third || []).forEach(e => { if (!thirdMap.has(e.name)) thirdMap.set(e.name, e.url); });
-    if (!$('emo').classList.contains('hide')) renderEmotes();
+    const d = await api('/api/panel/emotes');
+    const had = thirdMap.size;
+    if (!(d.partial && had > (d.third || []).length)) {
+      emoData = d;
+      thirdMap.clear(); (d.third || []).forEach(e => { if (!thirdMap.has(e.name)) thirdMap.set(e.name, e.url); });
+      twMine.clear(); (d.twitch || []).forEach(e => twMine.set(e.name, e.url));
+    }
+    if (!had && thirdMap.size) { fixOldEmotes(); renderPin(); }
+    if (!d.partial) next = 600000; // los que agregues en 7TV durante el directo aparecen solos
+    if (!$('emo').classList.contains('hide')) { const y = $('emo').querySelector('.eb').scrollTop; renderEmotes(); $('emo').querySelector('.eb').scrollTop = y; }
   } catch (e) {}
+  if (token) emoTimer = setTimeout(loadEmotes, next);
+}
+// Los mensajes que llegaron antes de tener la lista se quedaban con el nombre escrito
+function fixOldEmotes() {
+  list.querySelectorAll('.msg .tx, .ev .sm').forEach(el => [...el.childNodes].forEach(n => {
+    if (n.nodeType !== 3 || !n.data.split(/\s+/).some(w => thirdMap.has(w))) return;
+    const s = document.createElement('span'); s.innerHTML = thirdify(n.data); n.replaceWith(...s.childNodes);
+  }));
+  if (stick) scrollEnd();
 }
 const GROUPS = [['canal', 'Tu canal'], ['subs', 'De tus subs'], ['twitch', 'Twitch'], ['7tv', '7TV del canal'], ['bttv', 'BTTV del canal'], ['ffz', 'FFZ del canal'], ['7tvg', '7TV globales'], ['bttvg', 'BTTV globales'], ['ffzg', 'FFZ globales']];
 const recents = () => { try { return JSON.parse(LS.get('silkly_panel_recent') || '[]'); } catch (e) { return []; } };
 function renderEmotes() {
   const q = $('emoQ').value.trim().toLowerCase();
   const all = [...(emoData.twitch || []).map(e => ({ ...e, g: e.group })), ...(emoData.third || []).map(e => ({ ...e, g: e.src }))];
-  const btn = e => `<button data-n="${esc(e.name)}" data-u="${esc(e.url)}" title="${esc(e.name)}"><img loading="lazy" src="${esc(e.url)}" alt="${esc(e.name)}" onerror="emoGone(this)"></button>`;
+  const btn = e => `<button data-n="${esc(e.name)}" data-u="${esc(e.url)}"><img loading="lazy" src="${esc(e.url)}" alt="${esc(e.name)}" onerror="emoGone(this)"></button>`;
   let html = '';
   if (emoData.need_relogin && !q) html += `<div class="note">Para ver también los emotes de los canales donde eres sub, vuelve a entrar al panel una vez. <button id="emoRe">Volver a entrar</button></div>`;
   if (q) {
