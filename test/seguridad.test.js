@@ -1,0 +1,62 @@
+// Intenta contra una copia de mentira los trucos que ya se taparon, para que no vuelvan a abrirse.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const http = require('node:http'), path = require('node:path'), fs = require('node:fs'), crypto = require('node:crypto');
+const { fork } = require('node:child_process');
+const DIR = path.join(__dirname, '..'), PORT = 38000 + Math.floor(Math.random() * 1000), U = `http://127.0.0.1:${PORT}`, KEY = 'k';
+const cookie = (sid) => 'connect.sid=' + encodeURIComponent(`s:${sid}.` + crypto.createHmac('sha256', KEY).update(sid).digest('base64').replace(/=+$/, ''));
+const row = (id, name, role) => ({ id, twitch_id: String(id), twitch_username: name, role, approved: role !== 'blocked', plan: 'pro', feature_flags: {}, commands: {}, access_token: 'SECRETO' });
+let db, visto = [], sb, app, caida = false;
+const get = (p, sid, o = {}) => fetch(U + p, { redirect: 'manual', ...o, headers: { ...(sid ? { cookie: cookie(sid) } : {}), ...o.headers } });
+before(async () => {
+  db = { streamers: [row(1, 'nee', 'admin'), row(2, 'wolf', 'streamer')], web_sessions: [] };
+  for (const [sid, id, username, role] of [['admin', '1', 'nee', 'admin'], ['wolf', '2', 'wolf', 'streamer']]) db.web_sessions.push({ sid: crypto.createHash('sha256').update(sid).digest('hex'), expires_at: new Date(Date.now() + 3600e3).toISOString(),
+    data: { cookie: { expires: new Date(Date.now() + 3600e3).toISOString(), path: '/' }, user: { id, username, role, approved: true } } });
+  sb = http.createServer((q, r) => { let b = ''; q.on('data', c => b += c); q.on('end', () => {
+    const u = new URL(q.url, 'http://x'), t = u.pathname.split('/').pop(); visto.push(decodeURIComponent(q.url));
+    const send = (c, o) => { r.writeHead(c, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
+    if (caida && t === 'streamers') return send(503, {});
+    const T = db[t] || (db[t] = []), rows = T.filter(x => [...u.searchParams].every(([k, v]) => !v.startsWith('eq.') || String(x[k]) === v.slice(3)));
+    if (q.method === 'POST') { const d = JSON.parse(b || '{}'), old = d.sid && T.find(x => x.sid === d.sid); old ? Object.assign(old, d) : T.push(d); return send(201, [d]); }
+    if (q.method === 'PATCH') { rows.forEach(x => Object.assign(x, JSON.parse(b))); return send(200, rows); }
+    send(200, rows);
+  }); });
+  await new Promise(r => sb.listen(0, '127.0.0.1', r));
+  app = fork(path.join(DIR, 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, EVENTSUB_SECRET: 'e', BOT_SECRET: 'b', BOT_URL: 'http://127.0.0.1:9', SUPABASE_URL: `http://127.0.0.1:${sb.address().port}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'id' } });
+  for (let i = 0; i < 100; i++) { if (await get('/').then(r => r.ok).catch(() => false)) break; await new Promise(r => setTimeout(r, 80)); }
+});
+after(() => { app?.kill('SIGKILL'); sb.close(); });
+
+test('un nombre de canal no puede meter nada en la consulta a la base', async () => {
+  const malo = encodeURIComponent('nee&select=public_name:access_token');
+  for (const p of ['/canal/', '/api/canal/', '/api/clips/', '/overlay/sorteo/', '/api/raffle/overlay/', '/api/shoutout/', '/api/shoutout-config-public/', '/api/shoutout-clips/', '/api/recent/', '/api/scene/', '/api/misiones/ver/', '/api/voz/']) {
+    visto = []; const r = await get(p + malo + (p === '/api/voz/' ? '/info' : '')), t = await r.text();
+    assert.ok(r.status >= 400, `${p} contestó ${r.status}`); assert.ok(!t.includes('SECRETO')); assert.ok(!visto.some(x => x.includes('access_token') && x.includes('public_name:')), p);
+  }
+  visto = []; await get('/api/shoutout-clips/nee?channel=' + malo); assert.ok(!visto.some(x => /[?&]select=public_name:/.test(x) && !x.includes('eq.nee&select')), visto.join('\n'));
+  assert.equal((await get('/api/canal/Nee')).status, 200);
+});
+test('en el código, ninguna consulta usa un nombre sin codificar', () => {
+  const s = fs.readFileSync(path.join(DIR, 'server.js'), 'utf8');
+  assert.deepEqual(s.match(/twitch_username=eq\.\$\{(username|target|configChannel|channel|login)\}/g), null);
+});
+test('bloquear a alguien corta su sesión al momento, y si la base se cae nadie se queda fuera', async () => {
+  assert.equal((await get('/api/streamer', 'wolf')).status, 200);
+  caida = true; assert.equal((await get('/dashboard', 'wolf')).status, 200); caida = false;
+  assert.equal((await get('/api/admin/streamers', 'wolf')).status, 302);
+  const r = await get('/api/admin/role/2', 'admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"role":"blocked"}' });
+  assert.equal(r.status, 200);
+  assert.equal((await get('/api/streamer', 'wolf')).status, 403);
+  assert.equal((await get('/dashboard', 'wolf')).headers.get('location'), '/pending');
+});
+test('el inicio de sesión solo sirve en el navegador que lo empezó', async () => {
+  const r = await get('/auth/twitch'), state = new URL(r.headers.get('location')).searchParams.get('state');
+  assert.match(state, /^login\.[a-f0-9]{32}$/);
+  assert.equal((await get('/auth/twitch/callback?code=x')).headers.get('location'), '/?error=auth');
+  assert.equal((await get('/auth/twitch/callback?code=x&state=' + state)).headers.get('location'), '/?error=auth');
+  assert.match((await get('/auth/spotify/callback?code=x', 'admin')).headers.get('location'), /spotify=error/);
+});
+test('las claves del panel de admin: solo el admin, y nunca los valores', async () => {
+  assert.equal((await get('/api/admin/claves')).status, 302);
+  assert.deepEqual(await (await get('/api/admin/claves', 'admin')).json(), { missing: [], bot: 'sin-respuesta' });
+});

@@ -214,6 +214,29 @@ app.use(session({
   }
 }));
 
+// ── El nombre de canal de cualquier dirección solo puede tener letras, números y guion bajo (como en Twitch) ──
+for (const p of ['username', 'canal', 'channel']) app.param(p, (req, res, next, v) => /^[a-z0-9_]{1,25}$/i.test(v) ? next() : res.status(404).json({ error: 'Canal no encontrado' }));
+
+// ── Una sesión abierta no manda más que la cuenta: si te bloquean, te borran o te cambian el rol, se nota en menos de un minuto ──
+function accountNow(id) {
+  return ttlCache('cuenta:' + id, 60000, async () => {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_id=eq.${encodeURIComponent(id)}&select=role,approved&limit=1`, { headers: sbHeaders, signal: AbortSignal.timeout(6000) });
+    const d = r.ok ? await r.json() : null;
+    if (!Array.isArray(d)) throw new Error('sin respuesta');
+    return d[0] || { gone: true };
+  });
+}
+app.use(async (req, res, next) => {
+  const u = req.session?.user;
+  if (!u) return next();
+  let a; try { a = await accountNow(u.id); } catch (e) { return next(); } // si la base no contesta, nadie se queda fuera
+  if (a.gone) { delete req.session.user; return next(); }
+  const role = a.role || 'streamer', approved = a.approved !== false;
+  if (u.role !== role || u.approved !== approved) { u.role = role; u.approved = approved; }
+  if (role === 'blocked' && req.path.startsWith('/api/') && req.path !== '/api/check-approval') return res.status(403).json({ error: 'Esta cuenta no puede usar SilklyBot' });
+  next();
+});
+
 // ── Supabase helpers ──
 const sbHeaders = {
   'apikey': SUPABASE_KEY,
@@ -576,11 +599,26 @@ function loginRedirectUri(req) {
   return BASE_URL + '/auth/twitch/callback';
 }
 
+// Código de un solo uso que va y vuelve con Twitch/Spotify: confirma que el inicio de sesión lo empezó este mismo navegador
+function newOauthState(req, kind) {
+  const state = `${kind}.${crypto.randomBytes(16).toString('hex')}`;
+  req.session.oauthStates = [...(req.session.oauthStates || []), state].slice(-5); // hasta 5 pestañas a la vez
+  return state;
+}
+function takeOauthState(req, kind) {
+  const s = String(req.query.state || ''), list = req.session.oauthStates || [];
+  if (!s.startsWith(kind + '.') || !list.includes(s)) return false;
+  req.session.oauthStates = list.filter(x => x !== s);
+  return true;
+}
 app.get('/auth/twitch', (req, res) => {
   const redirectUri = loginRedirectUri(req);
+  // Si entró por otra dirección (www.), primero pasa a la principal: ahí es donde Twitch lo devuelve
+  const home = new URL(redirectUri);
+  if (IS_PROD && req.hostname !== home.hostname && !req.query.h) return res.redirect(`${home.origin}/auth/twitch?h=1`);
   const scopes = 'user:read:email channel:manage:broadcast clips:edit channel:read:redemptions channel:manage:redemptions moderator:read:followers channel:bot';
-    const url = `https://id.twitch.tv/oauth2/authorize?client_id=${TWITCH_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}`;
-  res.redirect(url);
+    const url = `https://id.twitch.tv/oauth2/authorize?client_id=${TWITCH_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${newOauthState(req, 'login')}`;
+  req.session.save(() => res.redirect(url));
 });
 
 // ── Autorizar la cuenta del bot (ej. MuffetBot_) con ESTA app de Twitch ──
@@ -753,9 +791,11 @@ app.get('/auth/twitch/callback', async (req, res) => {
   // Flujo con enlace firmado (ventana de incógnito, sin sesión)
   const signed = req.query.state ? verifyBotState(req.query.state) : null;
   if (signed) return signed.k === 'connect' ? handleBotConnectCallback(req, res, code, signed.o) : handleBotAuthCallback(req, res, code, 'custom', signed.o);
-  // El login normal nunca lleva "state". Si llega uno que no reconocemos (enlace caducado o alterado),
+  const okLogin = takeOauthState(req, 'login');
+  if (!okLogin && (!req.query.state || String(req.query.state).startsWith('login.'))) return res.redirect('/?error=auth'); // no lo empezó este navegador
+  // Si llega un "state" que no reconocemos (enlace caducado o alterado),
   // NO iniciamos sesión ni registramos la cuenta: así una cuenta de bot nunca se crea como streamer por error.
-  if (req.query.state) {
+  if (!okLogin) {
     return res.status(400).send('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enlace caducado</title><body style="font-family:system-ui,sans-serif;background:#0e0e12;color:#eee;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0"><div style="max-width:520px;padding:28px;background:#1a1a22;border-radius:14px;border:1px solid #e05a7a"><h2 style="margin-top:0">Enlace caducado</h2><p>Este enlace de autorización ya no es válido (dura 30 minutos). Vuelve a tu dashboard de SilklyBot, copia un enlace nuevo y ábrelo en una ventana de incógnito.</p><p><a style="color:#b794ff" href="/dashboard">← Volver al dashboard</a></p></div>');
   }
 
@@ -785,7 +825,14 @@ app.get('/auth/twitch/callback', async (req, res) => {
     let streamer = await sbSelect('streamers', { twitch_id: twitchUser.id });
 
     // Tu cuenta es siempre admin y aprobada
-    const isAdmin = twitchUser.login.toLowerCase() === 'elosoking1';
+    // Una cuenta nueva solo nace admin si tiene ese nombre Y todavía no existe ningún admin:
+    // así, si cambias de nombre en Twitch, quien tome el viejo entra como un streamer cualquiera
+    let isAdmin = false;
+    if (!streamer && twitchUser.login.toLowerCase() === 'elosoking1') {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?role=eq.admin&select=id&limit=1`, { headers: sbHeaders }).catch(() => null);
+      const rows = r?.ok ? await r.json() : null;
+      isAdmin = Array.isArray(rows) && rows.length === 0;
+    }
 
     if (!streamer) {
       streamer = await sbInsert('streamers', {
@@ -837,6 +884,11 @@ app.get('/auth/twitch/callback', async (req, res) => {
 
     if (!streamer?.id) { console.error('Streamer null'); return res.redirect('/?error=auth'); }
 
+    // Sesión nueva al entrar (el identificador de antes deja de servir)
+    const viewer = req.session.viewer;
+    await new Promise((ok, no) => req.session.regenerate(e => e ? no(e) : ok()));
+    if (viewer) req.session.viewer = viewer;
+    _ttlCache.delete('cuenta:' + twitchUser.id);
     req.session.user = {
       id: twitchUser.id,
       username: twitchUser.login,
@@ -865,7 +917,7 @@ function proOnlyPage(res) {
 app.get('/canal/:username', async (req, res) => {
   try {
     const username = req.params.username.toLowerCase();
-    const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${username}&approved=eq.true&limit=1`;
+    const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(username)}&approved=eq.true&limit=1`;
     const result = await fetch(url, { headers: sbHeaders });
     const data = await result.json();
     const streamer = data?.[0];
@@ -881,7 +933,7 @@ app.get('/canal/:username', async (req, res) => {
 app.get('/api/canal/:username', async (req, res) => {
   try {
     const username = req.params.username.toLowerCase();
-    const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${username}&approved=eq.true&select=twitch_username,public_name,commands,social_links,youtube_channel_id,points_config,viewer_points,stream_schedule,primerin_config,pokedle_config,dbdle_config&limit=1`;
+    const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(username)}&approved=eq.true&select=twitch_username,public_name,commands,social_links,youtube_channel_id,points_config,viewer_points,stream_schedule,primerin_config,pokedle_config,dbdle_config&limit=1`;
     const result = await fetch(url, { headers: sbHeaders });
     const data = await result.json();
     const streamer = data?.[0];
@@ -962,7 +1014,8 @@ async function adminLog(req, action, target, detail) {
     });
   } catch (e) { /* el historial nunca debe romper una acción */ }
 }
-async function patchStreamerReturning(id, body) { // PATCH que devuelve el nombre del streamer afectado (para el historial)
+async function patchStreamerReturning(id, body) {
+  for (const k of _ttlCache.keys()) if (k.startsWith('cuenta:')) _ttlCache.delete(k); // que un cambio de rol se note ya // PATCH que devuelve el nombre del streamer afectado (para el historial)
   const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?id=eq.${encodeURIComponent(id)}`, {
     method: 'PATCH', headers: { ...sbHeaders, 'Prefer': 'return=representation' }, body: JSON.stringify(body)
   });
@@ -1130,6 +1183,7 @@ app.post('/api/admin/delete/:id', requireAdmin, async (req, res) => {
     const del = await fetch(`${SUPABASE_URL}/rest/v1/streamers?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } });
     if (!del.ok) return res.status(500).json({ error: 'No se pudo borrar la cuenta en la base de datos' });
 
+    _ttlCache.delete('cuenta:' + row.twitch_id); // su sesión abierta se cierra ya
     // 2) Ajustes sueltos y archivos: mejor esfuerzo (nunca rompen la respuesta)
     for (const t of ['missions_config', 'viewer_missions']) await fetch(`${SUPABASE_URL}/rest/v1/${t}?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }).catch(() => {});
     try { await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }); } catch (e) {}
@@ -1221,6 +1275,14 @@ app.post('/api/admin/flags/:id', requireAdmin, async (req, res) => {
 });
 
 // API admin — historial de acciones
+// ¿Están puestas las claves? Solo dice si faltan, nunca su valor
+app.get('/api/admin/claves', requireAdmin, async (req, res) => {
+  const missing = ['BOT_SECRET', 'SESSION_SECRET', 'EVENTSUB_SECRET'].filter(k => !process.env[k]);
+  const ask = async (secret) => { try { return (await fetch(`${BOT_BASE}/missions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ secret, channel: '-' }) })).status; } catch (e) { return 0; } };
+  const [pub, mine] = await Promise.all([ask('muffetbot-internal-2026'), ask(process.env.BOT_SECRET || 'muffetbot-internal-2026')]);
+  res.set('Cache-Control', 'no-store');
+  res.json({ missing, bot: !mine ? 'sin-respuesta' : pub === 200 ? 'publica' : mine === 200 ? 'bien' : 'distinta' });
+});
 // Prueba de los avisos de fallas: uno desde la página y otro desde el bot
 app.post('/api/admin/avisos/probar', requireAdmin, async (req, res) => {
   if (!avisos.on) return res.status(400).json({ error: 'Falta DISCORD_ALERT_WEBHOOK en Render' });
@@ -1688,7 +1750,8 @@ app.post('/api/custom-bot', requireAuth, async (req, res) => {
     }
     const { custom_bot_username, custom_bot_token } = req.body;
     if (!custom_bot_username || !custom_bot_token) return res.status(400).json({ error: 'Faltan datos' });
-    if (!custom_bot_token.startsWith('oauth:')) return res.status(400).json({ error: 'Token inválido' });
+    if (!/^[a-z0-9_]{2,25}$/i.test(String(custom_bot_username))) return res.status(400).json({ error: 'El nombre del bot no es válido' });
+    if (!String(custom_bot_token).startsWith('oauth:')) return res.status(400).json({ error: 'Token inválido' });
     let up = await sbUpdate('streamers', { custom_bot_username, custom_bot_token, custom_bot_refresh: null, custom_bot_expires_at: null }, { twitch_id: req.session.user.id });
     if (up && (up.code || up.message)) up = await sbUpdate('streamers', { custom_bot_username, custom_bot_token }, { twitch_id: req.session.user.id }); // por si aún no se corrió conectar_bot.sql
     res.json({ success: true });
@@ -5101,7 +5164,7 @@ app.get('/api/resumenes/:id', requireAuth, async (req, res) => {
 app.get('/api/clips/:username', async (req, res) => {
   try {
     const username = req.params.username.toLowerCase();
-    const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${username}&approved=eq.true&select=twitch_id,access_token,refresh_token&limit=1`;
+    const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(username)}&approved=eq.true&select=twitch_id,access_token,refresh_token&limit=1`;
     const result = await fetch(url, { headers: sbHeaders });
     const data = await result.json();
     const streamer = data?.[0];
@@ -5569,14 +5632,14 @@ app.get('/auth/spotify', requireAuth, async (req, res) => {
     const streamer = await sbSelect('streamers', { twitch_id: req.session.user.id });
     const clientId = streamer?.spotify_client_id;
     if (!clientId) return res.redirect('/dashboard?spotify=nocreds');
-    const url = `https://accounts.spotify.com/authorize?client_id=${clientId}&response_type=code&redirect_uri=${encodeURIComponent(BASE_URL+'/auth/spotify/callback')}&scope=${encodeURIComponent(SPOTIFY_SCOPES)}`;
-    res.redirect(url);
+    const url = `https://accounts.spotify.com/authorize?client_id=${encodeURIComponent(clientId)}&response_type=code&redirect_uri=${encodeURIComponent(BASE_URL+'/auth/spotify/callback')}&scope=${encodeURIComponent(SPOTIFY_SCOPES)}&state=${newOauthState(req, 'spotify')}`;
+    req.session.save(() => res.redirect(url));
   } catch(err) { res.redirect('/dashboard?spotify=error'); }
 });
 
 app.get('/auth/spotify/callback', requireAuth, async (req, res) => {
   const { code, error } = req.query;
-  if (error || !code) return res.redirect('/dashboard?section=settings&spotify=error');
+  if (error || !code || !takeOauthState(req, 'spotify')) return res.redirect('/dashboard?section=settings&spotify=error');
   try {
     const streamer = await sbSelect('streamers', { twitch_id: req.session.user.id });
     const clientId = streamer?.spotify_client_id;
@@ -5701,7 +5764,7 @@ app.post('/api/spotify/disconnect', requireAuth, async (req, res) => {
 app.get('/api/youtube-videos/:channelId', async (req, res) => {
   try {
     const { channelId } = req.params;
-    const rssUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`;
+    const rssUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
     const response = await fetch(rssUrl);
     if (!response.ok) return res.json([]);
     const xml = await response.text();
@@ -5727,7 +5790,7 @@ app.get('/api/youtube-videos/:channelId', async (req, res) => {
 app.get('/overlay/sorteo/:username', async (req, res) => {
   try {
     const username = req.params.username.toLowerCase();
-    const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${username}&approved=eq.true&select=plan&limit=1`;
+    const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(username)}&approved=eq.true&select=plan&limit=1`;
     const result = await fetch(url, { headers: sbHeaders });
     const data = await result.json();
     if (!data?.[0] || (data[0].plan !== 'pro' && data[0].plan !== 'admin')) return proOnlyPage(res);
@@ -5824,8 +5887,8 @@ app.post('/api/socials', requireAuth, async (req, res) => {
     const { social_links, youtube_channel_id, public_name } = req.body;
     if (!isValidObject(social_links)) return res.status(400).json({ error: 'Links inválidos' });
     const update = { social_links };
-    if (youtube_channel_id !== undefined) update.youtube_channel_id = youtube_channel_id || null;
-    if (public_name !== undefined) update.public_name = public_name || null;
+    if (youtube_channel_id !== undefined) update.youtube_channel_id = String(youtube_channel_id || '').trim().slice(0, 100) || null;
+    if (public_name !== undefined) update.public_name = String(public_name || '').replace(/[<>]/g, '').trim().slice(0, 60) || null;
     await sbUpdate('streamers', update, { twitch_id: req.session.user.id });
     res.json({ success: true });
   } catch (err) {
@@ -5868,7 +5931,7 @@ app.get('/api/shoutout-clips/:username', async (req, res) => {
     const appToken = tokenData.access_token;
     if (!appToken) return res.status(500).json({ error: 'Sin token' });
 
-    const userRes = await fetch(`https://api.twitch.tv/helix/users?login=${target}`,
+    const userRes = await fetch(`https://api.twitch.tv/helix/users?login=${encodeURIComponent(target)}`,
       { headers: { 'Authorization': `Bearer ${appToken}`, 'Client-Id': process.env.TWITCH_CLIENT_ID } });
     const userData = await userRes.json();
     const user = userData?.data?.[0];
@@ -5876,7 +5939,7 @@ app.get('/api/shoutout-clips/:username', async (req, res) => {
 
     // Obtener config del canal que hace el shoutout (no del target)
     const configChannel = (req.query.channel || target).toLowerCase();
-    const configRes = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${configChannel}&select=shoutout_config&limit=1`, { headers: sbHeaders });
+    const configRes = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(configChannel)}&select=shoutout_config&limit=1`, { headers: sbHeaders });
     const configData = await configRes.json();
     const sConfig = configData?.[0]?.shoutout_config || {};
     const selectionMode = sConfig.selection_mode || 'random';
@@ -5918,7 +5981,7 @@ app.get('/api/shoutout-clips/:username', async (req, res) => {
     // Obtener URL autenticada del clip via GQL (método yt-dlp)
     let mp4Url = null;
     try {
-      const streamerRes = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${target}&select=access_token&limit=1`, { headers: sbHeaders });
+      const streamerRes = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(target)}&select=access_token&limit=1`, { headers: sbHeaders });
       const streamerData = await streamerRes.json();
       const userToken = streamerData?.[0]?.access_token;
 
@@ -5972,7 +6035,7 @@ app.post('/api/shoutout-config', requireAuth, async (req, res) => {
 app.get('/api/shoutout-config-public/:username', async (req, res) => {
   const username = req.params.username.toLowerCase();
   try {
-    const data = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${username}&select=shoutout_config&limit=1`, { headers: sbHeaders });
+    const data = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(username)}&select=shoutout_config&limit=1`, { headers: sbHeaders });
     const rows = await data.json();
     res.json({ config: rows?.[0]?.shoutout_config || {} });
   } catch(e) { res.json({ config: {} }); }
@@ -6604,7 +6667,7 @@ app.get('/overlay/shoutout/:username', async (req, res) => {
 app.get('/api/shoutout/:username', async (req, res) => {
   const username = req.params.username.toLowerCase();
   try {
-    const data = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${username}&select=last_shoutout&limit=1`, { headers: sbHeaders });
+    const data = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(username)}&select=last_shoutout&limit=1`, { headers: sbHeaders });
     const streamer = (await data.json())?.[0];
     res.json(streamer?.last_shoutout || null);
   } catch(e) { res.status(500).json(null); }

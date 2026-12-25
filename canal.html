@@ -229,7 +229,8 @@ nav{position:sticky;top:0;z-index:100;padding:0 24px;height:60px;display:flex;al
 <div class="toast" id="toast">✓ Copiado al portapapeles</div>
 
 <script>
-function escH(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// Todo lo que viene de la base se limpia antes de dibujarlo: un nombre o comando no puede traer código
+const safe = (v) => typeof v === 'string' ? v.replace(/[&<>"'`]/g, c => `&#${c.charCodeAt(0)};`) : Array.isArray(v) ? v.map(safe) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [safe(k), safe(x)])) : v;
 
 const socialIcons   = {twitch:'🎮',youtube:'📺',tiktok:'🎵',twitter:'🐦',instagram:'📸',discord:'💬',donaciones:'💸',fiverr:'💼'};
 const socialLabels  = {twitch:'Twitch',youtube:'YouTube',tiktok:'TikTok',twitter:'Twitter/X',instagram:'Instagram',discord:'Discord',donaciones:'Donaciones',fiverr:'Fiverr · Servicios'};
@@ -286,13 +287,13 @@ async function loadCanal() {
   try {
     const res = await fetch(`/api/canal/${username}`);
     if (!res.ok) { showError(`El canal "${username}" no existe o no está disponible`); return; }
-    const data = await res.json();
+    const raw = await res.json(), data = safe(raw);
 
-    const accent = data.social_links?.accent_color || '#9147ff';
+    const accent = /^#[0-9a-f]{6}$/i.test(data.social_links?.accent_color || '') ? data.social_links.accent_color : '#9147ff';
     setAccent(accent);
 
     const displayName = data.public_name || data.username;
-    document.title = `${displayName} — Canal`;
+    document.title = `${raw.public_name || raw.username} — Canal`;
 
     // Hero con banner de color
     document.getElementById('heroSection').innerHTML = `
@@ -497,9 +498,9 @@ async function loadCanal() {
             <div class="cmd-list">
               ${commands.map(([trigger, val]) => {
                 const resp = typeof val === 'object' ? val.response : val;
-                return `<div class="cmd-item" data-trigger="${trigger}" data-response="${escH(resp||'')}" onclick="copyCmd('${trigger}')">
+                return `<div class="cmd-item" data-trigger="${trigger}" data-response="${(resp||'')}" onclick="copyCmd(this.dataset.trigger)">
                   <span class="cmd-trigger">${trigger}</span>
-                  <span class="cmd-response">${escH(resp||'')}</span>
+                  <span class="cmd-response">${(resp||'')}</span>
                   <span class="cmd-copy">copiar</span>
                 </div>`;
               }).join('')}
@@ -545,7 +546,7 @@ async function loadCanal() {
     // Clips
     try {
       const clipsRes = await fetch(`/api/clips/${data.username}`);
-      const clips = await clipsRes.json();
+      const clips = safe(await clipsRes.json());
       if (clips?.length) {
         insertBefore(`
           <div class="panel">
@@ -574,7 +575,7 @@ async function loadCanal() {
     if (data.youtube_channel_id) {
       try {
         const rssRes = await fetch(`/api/youtube-videos/${data.youtube_channel_id}`);
-        const videos = await rssRes.json();
+        const videos = safe(await rssRes.json());
         if (videos?.length) {
           insertBefore(`
             <div class="panel">

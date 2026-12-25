@@ -266,6 +266,7 @@ td{padding:13px 16px;font-size:13px;vertical-align:middle;}
     </div>
   </div>
 
+  <div id="clavesInfo" translate="no" style="font-size:12px;margin:0 0 12px;line-height:1.5;"></div>
   <!-- Notificación pendientes -->
   <div id="newRegistrations" class="notif">
     <div class="notif-icon">🔔</div>
@@ -452,6 +453,8 @@ function getPlanBadge(plan, expiresAt){
 }
 
 let sortMode = 'new';
+// Todo lo que viene de la base se limpia antes de dibujarlo: un nombre o comando no puede traer código
+const safe = (v) => typeof v === 'string' ? v.replace(/[&<>"'`]/g, c => `&#${c.charCodeAt(0)};`) : Array.isArray(v) ? v.map(safe) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [safe(k), safe(x)])) : v;
 function ago(iso){
   if(!iso) return '—';
   const m=Math.floor((Date.now()-new Date(iso))/60000);
@@ -670,7 +673,7 @@ async function loadStreamers(){
   document.getElementById('tableContent').innerHTML='<div class="empty" style="padding:40px;">Cargando...</div>';
   try{
     const res=await fetch('/api/admin/streamers');
-    allStreamers=await res.json();
+    allStreamers=safe(await res.json());
     renderTable();
   }catch(err){
     document.getElementById('tableContent').innerHTML='<div class="empty">Error al cargar</div>';
@@ -889,6 +892,19 @@ async function publishChangelog() {
   btn.disabled = false;
 }
 
+async function revisarClaves() {
+  const el = document.getElementById('clavesInfo');
+  try {
+    const d = await (await fetch('/api/admin/claves')).json(), p = [];
+    if (d.missing.length) p.push(`Faltan en Render: ${d.missing.join(', ')}`);
+    if (d.bot === 'publica') p.push('El bot usa la clave que está escrita en el código: falta BOT_SECRET en Railway');
+    if (d.bot === 'distinta') p.push('BOT_SECRET no es igual en Render y en Railway');
+    if (d.bot === 'sin-respuesta') p.push('El bot no contestó, no se pudo revisar su clave');
+    el.textContent = p.length ? '🔑 ' + p.join(' · ') : '🔑 Claves de seguridad: todas puestas';
+    el.style.color = p.length ? 'var(--pink)' : 'var(--green)';
+  } catch (e) { el.textContent = ''; }
+}
+revisarClaves();
 setInterval(loadStreamers, 60000);
 loadStreamers();
 </script>

@@ -10421,7 +10421,7 @@ async function loadRaffleStatus() {
             <div style="width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite;"></div>
             <div class="raffle-title">Sorteo en curso</div>
           </div>
-          <div class="raffle-prize">🏆 ${data.prize}</div>
+          <div class="raffle-prize">🏆 ${esc(data.prize)}</div>
           <div class="raffle-cmd-hint" style="margin-top:4px;">${streamerData.raffle_settings?.entry_mode==='reward' ? `Canjea <code style="color:var(--purple-light);background:var(--purple-dim);padding:1px 5px;border-radius:3px;">${streamerData.raffle_settings?.reward_name||'la recompensa del sorteo'}</code> para participar` : `Escribe <code style="color:var(--purple-light);background:var(--purple-dim);padding:1px 5px;border-radius:3px;">${joinCmd}</code> para participar`}</div>
         </div>
         <div class="raffle-counter" style="text-align:center;background:var(--purple-dim);border:1px solid var(--purple-border);border-radius:var(--radius-sm);padding:10px 16px;">
@@ -10436,8 +10436,8 @@ async function loadRaffleStatus() {
         <div class="participants-grid" id="participantsList">
           ${unique.map(p => `
             <div class="participant-tag">
-              <span style="font-size:12px;">👤</span> ${p}
-              <button class="remove-btn" onclick="removeParticipant('${p}')" title="Eliminar">×</button>
+              <span style="font-size:12px;">👤</span> ${esc(p)}
+              <button class="remove-btn" data-p="${esc(p)}" onclick="removeParticipant(this.dataset.p)" title="Eliminar">×</button>
             </div>`).join('')}
         </div>
       </div>` : `
@@ -10521,8 +10521,8 @@ function showWinner(winner, prize) {
       <div class="confetti">${confettiHtml}</div>
       <span class="winner-emoji">🏆</span>
       <div class="winner-label">¡Ganador del sorteo!</div>
-      <div class="winner-name">${winner}</div>
-      <div class="winner-prize">🎁 ${prize}</div>
+      <div class="winner-name">${esc(winner)}</div>
+      <div class="winner-prize">🎁 ${esc(prize)}</div>
       <button class="btn btn-primary" onclick="this.closest('.winner-overlay').remove(); loadRaffleStatus();">Cerrar</button>
     </div>`;
   document.body.appendChild(overlay);

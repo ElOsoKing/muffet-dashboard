@@ -253,7 +253,7 @@ function animRuleta(participants, winner, onDone) {
     spinList.push(i === winnerIdx ? winner : pool[i % pool.length]);
   }
   reel.innerHTML = spinList.map((n,i) =>
-    `<div class="slot-item${i===winnerIdx?' highlight':''}">${n}</div>`
+    `<div class="slot-item${i===winnerIdx?' highlight':''}">${esc(n)}</div>`
   ).join('');
   const startPos = ITEM_H;
   const finalPos = -(winnerIdx * ITEM_H) + ITEM_H;
@@ -303,7 +303,7 @@ function animSlots3(participants, winner, onDone) {
       items.push(j === winIdx ? winner : pool[j % pool.length]);
     }
     reel.innerHTML = items.map((n,i) =>
-      `<div class="col-item${i===winIdx?' match':''}">${n.slice(0,6)}</div>`
+      `<div class="col-item${i===winIdx?' match':''}">${esc(n.slice(0,6))}</div>`
     ).join('');
     const startPos = ITEM_H;
     const finalPos = -(winIdx * ITEM_H) + ITEM_H;
@@ -664,6 +664,7 @@ function spawnConfetti() {
   setTimeout(() => { cancelAnimationFrame(fwRaf); ctx.clearRect(0,0,canvas.width,canvas.height); }, 8000);
 }
 
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 function showAnimation(winner, prize, participants) {
   if (slotAnimating) return;
   slotAnimating = true;
@@ -739,7 +740,7 @@ async function pollRaffle() {
     if (JSON.stringify(participants) !== JSON.stringify(lastParticipants)) {
       lastParticipants = participants;
       list.innerHTML = participants.length
-        ? participants.map(p => `<span class="p-tag">${p}</span>`).join('')
+        ? participants.map(p => `<span class="p-tag">${esc(p)}</span>`).join('')
         : '<span class="waiting">Esperando participantes...</span>';
     }
   } catch(e) {}
