@@ -28,15 +28,23 @@ const SUPABASE_URL     = process.env.SUPABASE_URL;
 const SUPABASE_KEY     = process.env.SUPABASE_KEY;
 const TWITCH_CLIENT_ID = process.env.TWITCH_CLIENT_ID;
 const TWITCH_SECRET    = process.env.TWITCH_SECRET;
-const EVENTSUB_SECRET  = process.env.EVENTSUB_SECRET || 'muffetbot-secret-2026';
-const SESSION_SECRET   = process.env.SESSION_SECRET || 'muffet-secreto';
 const BASE_URL         = process.env.BASE_URL || 'http://localhost:8080';
 const PORT             = process.env.PORT || 8080;
 const SPOTIFY_SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing';
 const IS_PROD          = process.env.NODE_ENV === 'production' || !!process.env.RENDER;
 
-// Aviso en el log si falta alguna clave en Render (sin mostrar valores): las de respaldo están escritas en el código
-if (IS_PROD) for (const k of ['EVENTSUB_SECRET', 'SESSION_SECRET', 'BOT_SECRET']) if (!process.env[k]) console.warn(`⚠️ [seguridad] Falta ${k} en las variables de Render: se está usando la clave de respaldo del código`);
+// Claves. En Render nunca se usa una escrita en el código: si falta alguna, se inventa una al arrancar (y se avisa en el log y en Admin).
+const clave = (k) => {
+  if (process.env[k]) return process.env[k];
+  if (!IS_PROD) return 'solo-para-pruebas-' + k;
+  console.warn(`⚠️ [seguridad] Falta ${k} en las variables de Render: se usa una temporal que cambia en cada reinicio`);
+  return crypto.randomBytes(32).toString('hex');
+};
+const SESSION_SECRET  = clave('SESSION_SECRET');
+const BOT_SECRET      = clave('BOT_SECRET'); // tiene que ser igual a la del bot en Railway
+// La de los avisos de Twitch sale de SESSION_SECRET: no hay que crearla. Si cambia, los permisos se renuevan solos (ver renewEventSubs)
+const EVENTSUB_SECRET = process.env.EVENTSUB_SECRET || crypto.createHmac('sha256', SESSION_SECRET).update('eventsub').digest('hex');
+const EVENTSUB_PATH   = '/webhook/twitch/' + crypto.createHash('sha256').update('huella:' + EVENTSUB_SECRET).digest('hex').slice(0, 12); // la dirección lleva la huella de la clave
 const sameText = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
 // ── Trust proxy para HTTPS en Render/Railway ──
@@ -256,7 +264,7 @@ async function sendToBot(msg, tries, since) {
   let why;
   try {
     const r = await fetch(`${BOT_BASE}/event`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000),
-      body: JSON.stringify({ secret: process.env.BOT_SECRET || 'muffetbot-internal-2026', ...msg }) });
+      body: JSON.stringify({ secret: BOT_SECRET, ...msg }) });
     if (r.ok) { if (tries) console.log(`[bot] ${msg.type} entregado en el intento ${tries + 1}`); return; }
     if (r.status === 400 || r.status === 403) { console.error(`[bot] ${msg.type} rechazado (${r.status})`); return; } // reintentar no lo arregla
     why = `HTTP ${r.status}`;
@@ -1278,11 +1286,11 @@ app.post('/api/admin/flags/:id', requireAdmin, async (req, res) => {
 // API admin — historial de acciones
 // ¿Están puestas las claves? Solo dice si faltan, nunca su valor
 app.get('/api/admin/claves', requireAdmin, async (req, res) => {
-  const missing = ['BOT_SECRET', 'SESSION_SECRET', 'EVENTSUB_SECRET'].filter(k => !process.env[k]);
+  const missing = ['BOT_SECRET', 'SESSION_SECRET'].filter(k => !process.env[k]);
   const ask = async (secret) => { try { return (await fetch(`${BOT_BASE}/missions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ secret, channel: '-' }) })).status; } catch (e) { return 0; } };
-  const [pub, mine] = await Promise.all([ask('muffetbot-internal-2026'), ask(process.env.BOT_SECRET || 'muffetbot-internal-2026')]);
+  const [pub, mine] = await Promise.all([ask('muffetbot-internal-2026'), ask(BOT_SECRET)]);
   res.set('Cache-Control', 'no-store');
-  res.json({ missing, bot: !mine ? 'sin-respuesta' : pub === 200 ? 'publica' : mine === 200 ? 'bien' : 'distinta' });
+  res.json({ missing, eventsub: { old: oldSubs ? oldSubs.size : null, failed: oldSubsFailed }, bot: !mine ? 'sin-respuesta' : pub === 200 ? 'publica' : mine === 200 ? 'bien' : 'distinta' });
 });
 // Prueba de los avisos de fallas: uno desde la página y otro desde el bot
 app.post('/api/admin/avisos/probar', requireAdmin, async (req, res) => {
@@ -1294,7 +1302,7 @@ app.post('/api/admin/avisos/probar', requireAdmin, async (req, res) => {
 // El bot manda por aquí sus avisos si no tiene su propio webhook
 app.post('/api/internal/aviso', async (req, res) => {
   const d = req.body || {};
-  if (d.secret !== (process.env.BOT_SECRET || 'muffetbot-internal-2026')) return res.status(403).end();
+  if (!sameText(d.secret, BOT_SECRET)) return res.status(403).end();
   if (!process.env.DISCORD_ALERT_WEBHOOK || !d.embed?.title) return res.json({ ok: false });
   const e = d.embed, r = await fetch(process.env.DISCORD_ALERT_WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
     body: JSON.stringify({ username: 'SilklyBot · Avisos', allowed_mentions: { parse: [] }, embeds: [{ title: String(e.title).slice(0, 250), description: String(e.description || '').slice(0, 600) || undefined, color: Number(e.color) || undefined, footer: { text: 'Bot de Twitch' }, timestamp: new Date().toISOString() }] }) }).catch(() => null);
@@ -1775,20 +1783,33 @@ app.delete('/api/custom-bot', requireAuth, async (req, res) => {
 // ── API Stream Manager ──
 // ── EventSub de Twitch ──
 
-function verifyTwitchSignature(req) {
+// Avisos registrados con la clave vieja (estaba en el código): solo valen si su id es uno de los que Twitch dice que tenemos,
+// y ese id no lo conoce nadie más. Se van renovando y borrando solos.
+const OLD_EVENTSUB_SECRET = 'muffetbot-secret-2026';
+let oldSubs = null, oldSubsFailed = 0, oldSubsReady = null; // ids · los que Twitch no dejó renovar · primera lectura
+function verifyTwitchSignature(req, secret = EVENTSUB_SECRET) {
   const msgId = req.headers['twitch-eventsub-message-id'];
   const timestamp = req.headers['twitch-eventsub-message-timestamp'];
   const signature = req.headers['twitch-eventsub-message-signature'];
   if (!msgId || !timestamp || !signature) return false;
-  const hmac = 'sha256=' + crypto.createHmac('sha256', EVENTSUB_SECRET)
+  const hmac = 'sha256=' + crypto.createHmac('sha256', secret)
     .update(msgId + timestamp + req.body)
     .digest('hex');
   if (!sameText(hmac, signature)) return false;
   return !(Math.abs(Date.now() - Date.parse(timestamp)) > 10 * 60 * 1000); // un aviso viejo no se acepta aunque la firma sea buena
 }
 
-app.post('/webhook/twitch', (req, res) => {
-  if (!verifyTwitchSignature(req)) return res.status(403).send('Forbidden');
+app.post('/webhook/twitch', async (req, res) => {
+  if (!verifyTwitchSignature(req, OLD_EVENTSUB_SECRET)) return res.status(403).send('Forbidden');
+  if (!oldSubs && oldSubsReady) await Promise.race([oldSubsReady, new Promise(r => setTimeout(r, 5000))]);
+  if (!oldSubs) return res.status(503).end(); // todavía no se sabe cuáles son nuestros: Twitch lo vuelve a mandar
+  let id; try { id = JSON.parse(req.body.toString()).subscription?.id; } catch (e) {}
+  if (!oldSubs.has(id)) return res.status(403).send('Forbidden');
+  onTwitchNotice(req, res);
+});
+app.post(EVENTSUB_PATH, (req, res) => verifyTwitchSignature(req) ? onTwitchNotice(req, res) : res.status(403).send('Forbidden'));
+const recentNotices = new Map();
+function onTwitchNotice(req, res) {
   const body = JSON.parse(req.body.toString());
   const type = req.headers['twitch-eventsub-message-type'];
   if (type === 'webhook_callback_verification') return res.status(200).send(body.challenge);
@@ -1804,6 +1825,9 @@ app.post('/webhook/twitch', (req, res) => {
     const event = body.event;
     // Twitch puede reenviar el mismo aviso: solo se atiende una vez
     if (seenRecently(recentWebhookIds, String(req.headers['twitch-eventsub-message-id']), 15 * 60 * 1000)) return res.status(204).send();
+    // Mientras se renueva un canal hay dos permisos a la vez y Twitch avisa por los dos: cuenta una vez
+    const same = event?.id || (event?.followed_at && `${event.user_id}:${event.followed_at}`);
+    if (same && seenRecently(recentNotices, `${eventType}:${event.broadcaster_user_id}:${same}`, 15 * 60 * 1000)) return res.status(204).send();
 
     // Alerta en pantalla de follow (sin repetir: Twitch puede reenviar el mismo aviso, y hay quien sigue/deja de seguir para spamear)
     if (eventType === 'channel.follow' && event?.broadcaster_user_login && event?.user_login
@@ -1822,7 +1846,7 @@ app.post('/webhook/twitch', (req, res) => {
     botEvent(eventType, event);
   }
   res.status(204).send();
-});
+}
 
 // ══════════════════════════════════════════
 //  MEDIA ALERTS — audio/video al canjear puntos del canal
@@ -2485,7 +2509,7 @@ async function ensureFollowSub(twitchId, login) {
         headers: { 'Authorization': `Bearer ${appToken}`, 'Client-Id': TWITCH_CLIENT_ID }, signal: AbortSignal.timeout(8000) });
       if (!r.ok) return rec.status;
       const j = await r.json();
-      ok = (j.data || []).some(x => x.type === 'channel.follow' && x.status === 'enabled' && String(x.transport?.callback || '').endsWith('/webhook/twitch'));
+      ok = (j.data || []).some(x => x.type === 'channel.follow' && x.status === 'enabled' && isOurHook(x));
       cursor = j.pagination?.cursor; if (!cursor) break;
     }
     if (ok) { rec.status = 'ok'; return rec.status; }
@@ -3370,7 +3394,7 @@ app.get('/overlay/escena/:username', (req, res) => res.sendFile(path.join(__dirn
 // !followage: el bot pregunta desde cuándo alguien sigue el canal (con el permiso de seguidores que dio el streamer al entrar)
 app.post('/api/internal/followage', async (req, res) => {
   const d = req.body || {};
-  if (d.secret !== (process.env.BOT_SECRET || 'muffetbot-internal-2026')) return res.status(403).end();
+  if (!sameText(d.secret, BOT_SECRET)) return res.status(403).end();
   try {
     const ch = String(d.channel || '').toLowerCase(), who = String(d.user || '').toLowerCase();
     if (!/^[a-z0-9_]{2,25}$/.test(ch) || !/^[a-z0-9_]{1,25}$/.test(who)) return res.json({ ok: false, error: 'nouser' });
@@ -3391,7 +3415,7 @@ app.post('/api/internal/followage', async (req, res) => {
 // El bot cambió algo que los overlays tienen en memoria (contadores, metas, subatón, sorteo, cola de música…)
 app.post('/api/internal/changed', (req, res) => {
   const d = req.body || {};
-  if (d.secret !== (process.env.BOT_SECRET || 'muffetbot-internal-2026')) return res.status(403).end();
+  if (!sameText(d.secret, BOT_SECRET)) return res.status(403).end();
   const u = String(d.channel || '').toLowerCase();
   if (/^[a-z0-9_]{1,30}$/.test(u)) liveForget({ u }, Array.isArray(d.cols) ? d.cols.map(String) : null);
   res.json({ ok: true });
@@ -3399,7 +3423,7 @@ app.post('/api/internal/changed', (req, res) => {
 // !escena <nombre> desde el chat (lo llama el bot): cambia lo que muestra el link principal de la escena
 app.post('/api/internal/scene', async (req, res) => {
   const d = req.body || {};
-  if (d.secret !== (process.env.BOT_SECRET || 'muffetbot-internal-2026')) return res.status(403).end();
+  if (!sameText(d.secret, BOT_SECRET)) return res.status(403).end();
   try {
     const u = String(d.channel || '').toLowerCase();
     const s = await sbSelect('streamers', { twitch_username: u }, 'overlay_scenes,plan,plan_expires_at,feature_flags');
@@ -3459,7 +3483,7 @@ app.get('/brand.js', (req, res) => { res.set('Cache-Control', 'public, max-age=3
 // El bot avisa aquí de subs, resubs, regalos, bits y raids (ya filtró el chat compartido)
 app.post('/api/internal/alert', (req, res) => {
   const d = req.body || {};
-  if (d.secret !== (process.env.BOT_SECRET || 'muffetbot-internal-2026')) return res.status(403).end();
+  if (!sameText(d.secret, BOT_SECRET)) return res.status(403).end();
   res.status(204).end();
   recordRecent(d.channel, d);
   sendBoxAlert(d.channel, d).catch(e => console.error('[alert-box]', e.message));
@@ -4355,7 +4379,7 @@ async function vozBotPoints(channel, user, delta, reason) {
   try {
     const url = `${BOT_BASE}/points`;
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(6000),
-      body: JSON.stringify({ secret: process.env.BOT_SECRET || 'muffetbot-internal-2026', channel, user, delta, reason }) });
+      body: JSON.stringify({ secret: BOT_SECRET, channel, user, delta, reason }) });
     return await r.json().catch(() => ({ ok: false, error: 'bot' }));
   } catch (e) { return { ok: false, error: 'bot' }; }
 }
@@ -4538,7 +4562,7 @@ app.post('/api/misiones/probar', requireAuth, async (req, res) => {
 });
 app.post('/api/internal/logro', async (req, res) => {
   const d = req.body || {};
-  if (d.secret !== (process.env.BOT_SECRET || 'muffetbot-internal-2026')) return res.status(403).end();
+  if (!sameText(d.secret, BOT_SECRET)) return res.status(403).end();
   res.status(204).end();
   const ch = String(d.channel || '').toLowerCase();
   pushLogro(ch, d, !(await channelIsPro(ch)));
@@ -4550,7 +4574,7 @@ app.get('/api/misiones/ver/:canal', async (req, res) => {
   const v = req.session?.viewer;
   try {
     const r = await fetch(`${BOT_BASE}/missions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({ secret: process.env.BOT_SECRET || 'muffetbot-internal-2026', channel: ch, user: v?.login }) });
+      body: JSON.stringify({ secret: BOT_SECRET, channel: ch, user: v?.login }) });
     if (!r.ok) throw new Error('bot');
     res.json({ ...(await r.json()), viewer: v ? { name: v.name, avatar: v.avatar, owner: v.login === ch } : null });
   } catch (e) { res.status(503).json({ error: 'El bot no responde ahora mismo. Prueba en un minuto.' }); }
@@ -4983,7 +5007,7 @@ async function handleRewardRedemption(event) {
 }
 
 async function getTwitchAppToken() {
-  const res = await fetch(`https://id.twitch.tv/oauth2/token?client_id=${TWITCH_CLIENT_ID}&client_secret=${TWITCH_SECRET}&grant_type=client_credentials`, { method: 'POST' });
+  const res = await fetch(`${TW_ID}/oauth2/token?client_id=${TWITCH_CLIENT_ID}&client_secret=${TWITCH_SECRET}&grant_type=client_credentials`, { method: 'POST' });
   const data = await res.json();
   return data.access_token;
 }
@@ -4998,7 +5022,7 @@ const EVENTSUB_LABELS = {
 
 // Registra las alertas en Twitch y devuelve qué pasó con cada una (ok / ya estaba activa / falló)
 async function registerEventSub(broadcasterId, appToken) {
-  const webhookUrl = `${BASE_URL}/webhook/twitch`;
+  const webhookUrl = BASE_URL + EVENTSUB_PATH;
   const subs = [
     { type: 'channel.follow', version: '2', condition: { broadcaster_user_id: broadcasterId, moderator_user_id: broadcasterId } },
     { type: 'channel.channel_points_custom_reward_redemption.add', version: '1', condition: { broadcaster_user_id: broadcasterId } },
@@ -5026,6 +5050,60 @@ async function registerEventSub(broadcasterId, appToken) {
   return results;
 }
 
+// Renueva los avisos que se registraron con otra clave: crea el nuevo y borra el viejo SOLO cuando el nuevo ya está activo.
+// Así nadie se queda sin alertas en el cambio. Corre al arrancar y cada 6 horas; si no hay viejos, no hace nada.
+const isOurHook = (s) => /\/webhook\/twitch(\/[a-f0-9]{12})?$/.test(String(s.transport?.callback || ''));
+const isCurrentHook = (s) => s.transport?.callback === BASE_URL + EVENTSUB_PATH;
+async function listEventSubs(token) {
+  const all = []; let cursor = '';
+  for (let page = 0; page < 50; page++) {
+    const r = await fetch(`${TW_API}/helix/eventsub/subscriptions${cursor ? '?after=' + encodeURIComponent(cursor) : ''}`, { headers: { Authorization: `Bearer ${token}`, 'Client-Id': TWITCH_CLIENT_ID }, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error('Twitch ' + r.status);
+    const j = await r.json(); all.push(...(j.data || []).filter(isOurHook));
+    cursor = j.pagination?.cursor; if (!cursor) return all;
+  }
+  throw new Error('demasiadas páginas');
+}
+const subKey = (s) => s.type + JSON.stringify(Object.entries(s.condition || {}).filter(([, v]) => v).sort());
+let renewing = false;
+async function renewEventSubs(tries = 0) {
+  if (renewing) return; renewing = true;
+  let again = 0;
+  try {
+    const token = await getTwitchAppToken(); if (!token) throw new Error('sin token de app');
+    const all = await listEventSubs(token), old = all.filter(s => !isCurrentHook(s));
+    oldSubs = new Set(old.map(s => s.id)); oldSubsFailed = 0;
+    if (!old.length) return;
+    const H = { Authorization: `Bearer ${token}`, 'Client-Id': TWITCH_CLIENT_ID, 'Content-Type': 'application/json' };
+    const now = new Map(all.filter(isCurrentHook).map(s => [subKey(s), s.status]));
+    let made = 0, gone = 0, waiting = 0;
+    for (const s of old) {
+      const st = now.get(subKey(s));
+      if (st === 'enabled' || s.status !== 'enabled') { // el nuevo ya funciona, o el viejo ya no servía
+        const d = await fetch(`${TW_API}/helix/eventsub/subscriptions?id=${encodeURIComponent(s.id)}`, { method: 'DELETE', headers: H, signal: AbortSignal.timeout(10000) });
+        if (d.ok || d.status === 404) { oldSubs.delete(s.id); gone++; }
+        continue;
+      }
+      if (st && String(st).includes('pending')) { waiting++; continue; }
+      const r = await fetch(`${TW_API}/helix/eventsub/subscriptions`, { method: 'POST', headers: H, signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({ type: s.type, version: s.version, condition: Object.fromEntries(Object.entries(s.condition || {}).filter(([, v]) => v)), transport: { method: 'webhook', callback: BASE_URL + EVENTSUB_PATH, secret: EVENTSUB_SECRET } }) });
+      if (r.ok) { made++; now.set(subKey(s), 'pending'); }
+      else { oldSubsFailed++; console.error(`[eventsub] no se pudo renovar ${s.type} de ${s.condition?.broadcaster_user_id}: ${r.status} ${(await r.text()).slice(0, 160)}`); }
+      await new Promise(ok => setTimeout(ok, 120)); // sin prisa, para no pasarse del límite de Twitch
+    }
+    console.log(`[eventsub] renovación: ${made} creados, ${waiting} esperando, ${gone} viejos borrados, ${oldSubsFailed} con error, quedan ${oldSubs.size}`);
+    if (made || waiting) again = 20000;
+  } catch (e) { console.error('[eventsub] renovación:', e.message); again = 60000; }
+  finally {
+    renewing = false;
+    if (again && tries < 15) setTimeout(() => renewEventSubs(tries + 1), process.env.EVENTSUB_RENEW_TEST ? 200 : again).unref();
+  }
+}
+if (/^https:/.test(BASE_URL) || process.env.EVENTSUB_RENEW_TEST) {
+  oldSubsReady = new Promise(ok => setTimeout(() => renewEventSubs().then(ok), process.env.EVENTSUB_RENEW_TEST ? 0 : 3000));
+  setInterval(() => renewEventSubs(), 6 * 60 * 60 * 1000).unref();
+}
+
 // ¿Twitch le avisa a Muffet de los follows y canjes de este canal? (para avisar en el dashboard si falta activarlo)
 // ok = activa · pending = Twitch la está verificando · missing = nunca se activó · broken = Twitch la cortó (permiso revocado, etc.)
 app.get('/api/eventsub/status', requireAuth, async (req, res) => {
@@ -5042,7 +5120,7 @@ app.get('/api/eventsub/status', requireAuth, async (req, res) => {
         if (!r.ok) throw new Error('Twitch ' + r.status);
         const j = await r.json();
         for (const sub of j.data || []) {
-          if (!EVENTSUB_LABELS[sub.type] || !String(sub.transport?.callback || '').endsWith('/webhook/twitch')) continue;
+          if (!EVENTSUB_LABELS[sub.type] || !isOurHook(sub)) continue;
           const st = sub.status === 'enabled' ? 'ok' : String(sub.status).includes('pending') ? 'pending' : 'broken';
           // Si hay varias (dominios viejos y nuevos), gana la mejor
           const rank = { ok: 3, pending: 2, broken: 1 };

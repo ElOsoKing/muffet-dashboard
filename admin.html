@@ -903,6 +903,8 @@ async function revisarClaves() {
     if (d.bot === 'publica') p.push('El bot usa la clave que está escrita en el código: falta BOT_SECRET en Railway');
     if (d.bot === 'distinta') p.push('BOT_SECRET no es igual en Render y en Railway');
     if (d.bot === 'sin-respuesta') p.push('El bot no contestó, no se pudo revisar su clave');
+    if (d.eventsub?.failed) p.push(`${d.eventsub.failed} avisos de Twitch no se pudieron renovar (sus alertas siguen funcionando)`);
+    else if (d.eventsub?.old) p.push(`Renovando avisos de Twitch: faltan ${d.eventsub.old}. Es normal, recarga en un minuto`);
     el.textContent = p.length ? '🔑 ' + p.join(' · ') : '🔑 Claves de seguridad: todas puestas';
     el.style.color = p.length ? 'var(--pink)' : 'var(--green)';
   } catch (e) { el.textContent = ''; }

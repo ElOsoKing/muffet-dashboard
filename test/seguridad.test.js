@@ -22,7 +22,7 @@ before(async () => {
     send(200, rows);
   }); });
   await new Promise(r => sb.listen(0, '127.0.0.1', r));
-  app = fork(path.join(DIR, 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, EVENTSUB_SECRET: 'e', BOT_SECRET: 'b', BOT_URL: 'http://127.0.0.1:9', SUPABASE_URL: `http://127.0.0.1:${sb.address().port}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'id' } });
+  app = fork(path.join(DIR, 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, BOT_SECRET: 'b', BOT_URL: 'http://127.0.0.1:9', SUPABASE_URL: `http://127.0.0.1:${sb.address().port}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'id' } });
   for (let i = 0; i < 100; i++) { if (await get('/').then(r => r.ok).catch(() => false)) break; await new Promise(r => setTimeout(r, 80)); }
 });
 after(() => { app?.kill('SIGKILL'); sb.close(); });
@@ -58,7 +58,7 @@ test('el inicio de sesión solo sirve en el navegador que lo empezó', async () 
 });
 test('las claves del panel de admin: solo el admin, y nunca los valores', async () => {
   assert.equal((await get('/api/admin/claves')).status, 302);
-  assert.deepEqual(await (await get('/api/admin/claves', 'admin')).json(), { missing: [], bot: 'sin-respuesta' });
+  assert.deepEqual(await (await get('/api/admin/claves', 'admin')).json(), { missing: [], eventsub: { old: null, failed: 0 }, bot: 'sin-respuesta' });
 });
 test('meter y sacar el bot del chat: se guarda sin tocar lo demás', async () => {
   db.streamers[0].feature_flags = { act_key: 'x', bot_off: true }; db.streamers[0].system_commands = { muffet: false, slots: false };

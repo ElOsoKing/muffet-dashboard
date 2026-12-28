@@ -22,7 +22,7 @@ async function start() {
 const stop = () => new Promise(r => { app.once('exit', r); app.kill('SIGTERM'); });
 const aviso = (id, { secret = EV, ts = new Date().toISOString() } = {}) => {
   const body = JSON.stringify({ subscription: { type: 'channel.raid' }, event: { to_broadcaster_user_login: 'nee', from_broadcaster_user_login: 'wolf', viewers: 3, n: id } });
-  return fetch(URL_ + '/webhook/twitch', { method: 'POST', body, headers: { 'Content-Type': 'application/json', 'twitch-eventsub-message-id': id, 'twitch-eventsub-message-timestamp': ts, 'twitch-eventsub-message-type': 'notification',
+  return fetch(URL_ + '/webhook/twitch/' + crypto.createHash('sha256').update('huella:' + EV).digest('hex').slice(0, 12), { method: 'POST', body, headers: { 'Content-Type': 'application/json', 'twitch-eventsub-message-id': id, 'twitch-eventsub-message-timestamp': ts, 'twitch-eventsub-message-type': 'notification',
     'twitch-eventsub-message-signature': 'sha256=' + crypto.createHmac('sha256', secret).update(id + ts + body).digest('hex') } });
 };
 const delBot = (id) => recibidos.filter(x => x.event?.n === id);
