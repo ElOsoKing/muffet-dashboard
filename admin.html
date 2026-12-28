@@ -190,7 +190,7 @@ td{padding:13px 16px;font-size:13px;vertical-align:middle;}
   .hamburger{display:flex;align-items:center;}
   .overlay-bg.show{display:block;}
   .filter-btn{display:none;}
-  .filter-btn.active{display:block;}
+  .filter-btn.active,#filter-all,#filter-sinbot{display:block;}
 }
 </style>
 </head>
@@ -290,6 +290,7 @@ td{padding:13px 16px;font-size:13px;vertical-align:middle;}
       </div>
       <button class="filter-btn active" id="filter-all" onclick="setFilter('all')">Todos</button>
       <button class="filter-btn" id="filter-streamer" onclick="setFilter('streamer')">Activos</button>
+      <button class="filter-btn" id="filter-sinbot" onclick="setFilter('sinbot')">Sin activar el bot</button>
       <button class="filter-btn" id="filter-pro" onclick="setFilter('pro')">Pro</button>
       <button class="filter-btn" id="filter-expiring" onclick="setFilter('expiring')">⚠️ Por vencer</button>
       <button class="filter-btn" id="filter-blocked" onclick="setFilter('blocked')">Bloqueados</button>
@@ -481,6 +482,7 @@ function sortFn(a,b){
 // Estado del canal: lo escribe el bot en Supabase (bot_status) cada pocos minutos
 function channelCell(s){
   if(s.role==='pending'||s.role==='blocked') return '<span class="chip chip-off">—</span>';
+  if(s.feature_flags?.bot_off===true) return `<span class="chip chip-warn">${s.feature_flags.bot_on_at?'👋 Sacó el bot de su chat':'🕓 No ha activado el bot'}</span>`;
   const b=s.bot_status;
   if(!b) return '<span class="chip chip-off">sin datos del bot</span>';
   const stale = !b.updated_at || (Date.now()-new Date(b.updated_at)) > 30*60000;
@@ -504,6 +506,7 @@ function renderTable(){
     const matchSearch=s.twitch_username.toLowerCase().includes(search);
     let matchFilter = false;
     if(currentFilter==='all') matchFilter=true;
+    else if(currentFilter==='sinbot') matchFilter=s.feature_flags?.bot_off===true;
     else if(currentFilter==='pro') matchFilter=s.plan==='pro';
     else if(currentFilter==='expiring') matchFilter=isExpiring(s);
     else matchFilter=s.role===currentFilter;

@@ -847,6 +847,7 @@ app.get('/auth/twitch/callback', async (req, res) => {
         refresh_token: tokenData.refresh_token,
         role: isAdmin ? 'admin' : 'streamer',
         approved: true,
+        feature_flags: isAdmin ? {} : { bot_off: true }, // el bot no entra a su chat hasta que toque "Meter el bot a mi chat"
       });
 
       // ¿Llegó con link de invitación? Los dos ganan días de Pro
@@ -877,8 +878,8 @@ app.get('/auth/twitch/callback', async (req, res) => {
     } else {
       const upd = { access_token: tokenData.access_token, refresh_token: tokenData.refresh_token };
       // Ya no hay aprobación manual: las cuentas viejas que quedaron "pendientes" entran directo (las bloqueadas no).
-      // Las que se crearon desde el panel de OBS ('dock') se activan aquí: desde ahora el bot entra a su chat.
-      if (streamer.role === 'pending' || streamer.role === 'dock') { upd.role = 'streamer'; upd.approved = true; streamer.role = 'streamer'; streamer.approved = true; }
+      // Las que se crearon desde el panel de OBS ('dock') se activan aquí. El bot espera fuera de su chat hasta que lo metan.
+      if (streamer.role === 'pending' || streamer.role === 'dock') { upd.role = 'streamer'; upd.approved = true; upd.feature_flags = { ...(streamer.feature_flags || {}), bot_off: true }; streamer.role = 'streamer'; streamer.approved = true; }
       await sbUpdate('streamers', upd, { twitch_id: twitchUser.id });
     }
 
@@ -2772,6 +2773,7 @@ app.post('/api/panel/logout', panelAuth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+const botIn = (st) => !!st?.approved && st.feature_flags?.bot_off !== true; // ¿tiene el bot en su chat?
 app.get('/api/panel/me', panelAuth, async (req, res) => {
   try {
     const st = await sbSelect('streamers', { twitch_id: req.dock.twitch_id }, 'twitch_username,approved,role,feature_flags,plan,plan_expires_at,custom_bot_username');
@@ -2781,7 +2783,7 @@ app.get('/api/panel/me', panelAuth, async (req, res) => {
     const have = String(req.dock.scopes || '').split(' ');
     res.json({ id: req.dock.twitch_id, login: req.dock.twitch_login, display: req.dock.display_name, avatar: req.dock.avatar,
       need_relogin: DOCK_NEEDED.some(x => !have.includes(x)),
-      bot_active: !!st?.approved, pro: isProPlan(effectivePlan(st)), bots: [...new Set(bots)],
+      bot_active: botIn(st), pro: isProPlan(effectivePlan(st)), bots: [...new Set(bots)],
       shortcuts: Array.isArray(st?.feature_flags?.dock_shortcuts) ? st.feature_flags.dock_shortcuts : ['!discord', '!redes'] });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -2865,10 +2867,10 @@ app.get('/api/panel/viewer', panelAuth, async (req, res) => {
     const login = String(req.query.login || '').toLowerCase(), uid = String(req.query.id || '');
     if (!/^[a-z0-9_]{1,25}$/.test(login)) return res.status(400).json({ error: 'Usuario inválido' });
     const ch = String(req.dock.twitch_login).toLowerCase();
-    const st = await sbSelect('streamers', { twitch_id: req.dock.twitch_id }, 'approved,viewer_points');
-    const out = { login, bot_active: !!st?.approved, points: null, follow_since: null, voice_notes: 0 };
+    const st = await sbSelect('streamers', { twitch_id: req.dock.twitch_id }, 'approved,feature_flags,viewer_points');
+    const out = { login, bot_active: botIn(st), points: null, follow_since: null, voice_notes: 0 };
     const jobs = [];
-    if (st?.approved) jobs.push(vozBotPoints(ch, login, 0, 'panel').then(r => { out.points = r?.ok ? r.balance : (Number(st?.viewer_points?.[login]) || 0); out.points_name = r?.name || 'puntos'; }));
+    if (botIn(st)) jobs.push(vozBotPoints(ch, login, 0, 'panel').then(r => { out.points = r?.ok ? r.balance : (Number(st?.viewer_points?.[login]) || 0); out.points_name = r?.name || 'puntos'; }));
     if (/^\d{1,20}$/.test(uid)) jobs.push(dockHelix(req, 'GET', `channels/followers?broadcaster_id=${req.dock.twitch_id}&user_id=${uid}`)
       .then(x => { out.follow_since = x.data?.data?.[0]?.followed_at || null; out.follows = x.status < 300 ? !!out.follow_since : null; }).catch(() => {}));
     jobs.push(vozRest('GET', `streamer=eq.${ch}&viewer_login=eq.${login}&status=in.(pending,approved)&select=id&limit=200`)
@@ -2884,8 +2886,8 @@ app.post('/api/panel/points', panelAuth, async (req, res) => {
   try {
     const login = String(req.body?.login || '').toLowerCase(), delta = parseInt(req.body?.delta, 10);
     if (!/^[a-z0-9_]{1,25}$/.test(login) || !Number.isFinite(delta) || !delta || Math.abs(delta) > 1e6) return res.status(400).json({ error: 'Cantidad inválida' });
-    const st = await sbSelect('streamers', { twitch_id: req.dock.twitch_id }, 'approved');
-    if (!st?.approved) return res.status(400).json({ error: 'Activa el bot en el dashboard para usar los puntos' });
+    const st = await sbSelect('streamers', { twitch_id: req.dock.twitch_id }, 'approved,feature_flags');
+    if (!botIn(st)) return res.status(400).json({ error: 'Activa el bot en el dashboard para usar los puntos' });
     const r = await vozBotPoints(String(req.dock.twitch_login).toLowerCase(), login, delta, 'panel');
     if (!r?.ok) return res.status(400).json({ error: r?.error === 'insufficient' ? `Solo tiene ${r.balance} puntos` : r?.error === 'disabled' ? 'Los puntos están apagados en tu dashboard' : 'El bot no respondió, intenta en un momento' });
     res.json({ success: true, balance: r.balance ?? null });
@@ -5557,6 +5559,31 @@ app.post('/api/counters-permission', requireAuth, async (req, res) => {
     await sbUpdate('streamers', { counters_permission }, { twitch_id: req.session.user.id });
     res.json({ success: true });
   } catch(err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── Meter o sacar el bot del chat (feature_flags.bot_off). Sin esa marca, el bot está dentro: así siguen los canales de siempre ──
+app.get('/api/bot/chat', requireAuth, async (req, res) => {
+  try {
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'feature_flags,bot_status');
+    if (!s) return res.status(404).json({ error: 'Canal no encontrado' });
+    const b = s.bot_status || {};
+    res.set('Cache-Control', 'no-store');
+    res.json({ on: s.feature_flags?.bot_off !== true, since: s.feature_flags?.bot_on_at || null, in_chat: b.in_chat === true, banned: b.banned === true, mod: b.mod ?? null, updated_at: b.updated_at || null });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/bot/chat', requireAuth, async (req, res) => {
+  try {
+    if (typeof req.body?.on !== 'boolean') return res.status(400).json({ error: 'Inválido' });
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'feature_flags,system_commands');
+    if (!s) return res.status(404).json({ error: 'Canal no encontrado' });
+    const on = req.body.on, flags = { ...(s.feature_flags || {}), bot_off: !on };
+    if (on) { flags.bot_on_at = new Date().toISOString(); flags.bot_hi = req.body.hi === true; }
+    const upd = { feature_flags: flags };
+    if (on && s.system_commands?.muffet === false) upd.system_commands = { ...s.system_commands, muffet: true }; // que no entre dormido
+    const r = await sbUpdate('streamers', upd, { twitch_id: req.session.user.id });
+    if (r?.feature_flags?.bot_off !== !on) throw new Error('No se pudo guardar');
+    res.json({ success: true, feature_flags: r.feature_flags, system_commands: r.system_commands });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.post('/api/system-commands', requireAuth, async (req, res) => {

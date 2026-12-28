@@ -60,3 +60,15 @@ test('las claves del panel de admin: solo el admin, y nunca los valores', async 
   assert.equal((await get('/api/admin/claves')).status, 302);
   assert.deepEqual(await (await get('/api/admin/claves', 'admin')).json(), { missing: [], bot: 'sin-respuesta' });
 });
+test('meter y sacar el bot del chat: se guarda sin tocar lo demás', async () => {
+  db.streamers[0].feature_flags = { act_key: 'x', bot_off: true }; db.streamers[0].system_commands = { muffet: false, slots: false };
+  const manda = (b) => get('/api/bot/chat', 'admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  assert.equal((await (await get('/api/bot/chat', 'admin')).json()).on, false);
+  assert.equal((await manda({ on: 'si' })).status, 400);
+  assert.equal((await manda({ on: true, hi: true })).status, 200);
+  const f = db.streamers[0].feature_flags;
+  assert.equal(f.bot_off, false); assert.equal(f.act_key, 'x'); assert.equal(f.bot_hi, true); assert.ok(Date.now() - Date.parse(f.bot_on_at) < 5000);
+  assert.deepEqual(db.streamers[0].system_commands, { muffet: true, slots: false });
+  assert.equal((await manda({ on: false })).status, 200); assert.equal(db.streamers[0].feature_flags.bot_off, true);
+  assert.equal((await fetch(U + '/api/bot/chat', { redirect: 'manual' })).status, 302);
+});

@@ -299,6 +299,7 @@ input:checked+.toggle-slider:before{transform:translateX(18px);background:white;
 .btn-sm{padding:6px 12px;font-size:12px;}
 .btn-secondary{background:rgba(255,255,255,0.05);color:var(--text);border:1px solid rgba(255,255,255,0.12);}
 .btn-secondary:hover{background:rgba(var(--purple-rgb),0.12);border-color:var(--purple-border);}
+@media (max-width:768px){.ov-hero{flex-wrap:wrap;gap:16px!important;}.ov-hero .ov-nums{flex:1 1 100%!important;justify-content:space-around;}.ov-hero button{white-space:nowrap;}}
 label.btn{display:inline-flex;align-items:center;gap:6px;}
 .toggle-sub{font-size:12px;color:var(--text-dim);margin-top:3px;}
 /* Barras deslizantes: morada llena hasta donde vas (--p lo pone el JS), riel oscuro, bolita con brillo */
@@ -1574,6 +1575,7 @@ async function loadOverviewLive() {
   const box = document.getElementById('planCard');
   if (box && box === loadOverviewLive.box && Date.now() - loadOverviewLive.at < 1500) return;
   loadOverviewLive.box = box; loadOverviewLive.at = Date.now();
+  renderBotCard(); checkBotChat();
   renderOverviewSubathon();
   loadPlanCard();
   loadRefCard();
@@ -1609,6 +1611,86 @@ async function loadOverviewLive() {
   } catch (e) {}
 }
 
+
+// ── Meter o sacar el bot del chat (feature_flags.bot_off). Es distinto de apagarlo: fuera del chat ni siquiera entra ──
+let botChat = null, botChatTimer = null, botWaitFrom = 0;
+const botIsOut = () => streamerData?.feature_flags?.bot_off === true;
+const botName = () => streamerData?.plan === 'pro' && streamerData?.custom_bot_username || 'MuffetBot_';
+async function checkBotChat() {
+  clearTimeout(botChatTimer);
+  try {
+    const r = await fetch('/api/bot/chat'); if (!r.ok) return;
+    botChat = await r.json();
+    streamerData.feature_flags = { ...(streamerData.feature_flags || {}), bot_off: !botChat.on, bot_on_at: botChat.since || undefined };
+  } catch (e) { return; }
+  if (botChat.in_chat || botChat.banned || !botChat.on) botWaitFrom = 0;
+  renderBotCard();
+  if (botWaitFrom && Date.now() - botWaitFrom < 90000) botChatTimer = setTimeout(checkBotChat, 2500); // esperando a que entre
+}
+function renderBotCard() {
+  const box = document.getElementById('botCard'); if (!box) return;
+  const out = botIsOut(), asleep = (streamerData.system_commands || {}).muffet === false;
+  const show = (id, on, d) => { const e = document.getElementById(id); if (e) e.style.display = on ? d : 'none'; };
+  show('muffetPowerBtn', !out, 'inline-flex'); show('botLeaveBtn', !out, 'inline-flex'); show('muffetOffBanner', !out && asleep, 'flex');
+  const lbl = document.getElementById('muffetStateLbl'), dot = document.getElementById('muffetDot'), col = out ? 'var(--yellow)' : asleep ? '#ff6b8a' : 'var(--green)';
+  if (lbl) { lbl.textContent = out ? '● Fuera de tu chat' : '● SilklyBot ' + (asleep ? 'apagado' : 'activo'); lbl.style.color = col; }
+  if (dot) dot.style.background = col;
+  const pill = (t, c, bg) => `<span style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:${bg};color:${c};white-space:nowrap;">${t}</span>`;
+  const card = (html) => `<div class="panel" style="margin-bottom:16px;"><div class="panel-body">${html}</div></div>`;
+  const head = (t, p) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"><div style="font-size:16px;font-weight:700;color:var(--text);">${t}</div>${p}</div>`;
+  const sub = (t) => `<div style="font-size:13px;color:var(--text-dim);line-height:1.6;margin-top:6px;">${t}</div>`;
+  if (out) {
+    const step = (ic, t, s) => `<button onclick="showSection('${s}')" style="display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 10px;background:none;border:none;border-radius:8px;color:var(--text);font:inherit;font-size:13px;text-align:left;cursor:pointer;"><span style="width:20px;text-align:center;">${ic}</span><span style="flex:1;">${t}</span><span style="color:var(--text-muted);">›</span></button>`;
+    box.innerHTML = card(`${head('Tu bot está fuera del chat', pill('Fuera del chat', 'var(--yellow)', 'rgba(240,192,96,.14)'))}
+      ${sub('Configura todo con calma. Nadie lo ve en tu chat hasta que tú quieras.')}
+      <button class="btn btn-primary" onclick="openBotJoin()" style="width:100%;min-height:46px;margin-top:14px;font-size:14px;font-weight:700;">💬 Meter el bot a mi chat</button>
+      <div style="font-size:12px;color:var(--text-dim);margin:16px 0 4px;">Antes de activarlo, si quieres</div>
+      <div style="margin:0 -10px;">${step('⚡', 'Revisar los comandos', 'commands')}${step('🕷️', 'Elegir su personalidad', 'personality')}${step('🔔', 'Poner las alertas en OBS', 'alertbox')}</div>`);
+    return;
+  }
+  if (botWaitFrom && Date.now() - botWaitFrom < 90000) { box.innerHTML = card(`${head('SilklyBot está entrando a tu chat…', pill('Entrando', 'var(--purple-light)', 'rgba(var(--purple-rgb),.18)'))}${sub('Tarda unos segundos.')}`); return; }
+  const recent = streamerData.feature_flags?.bot_on_at && Date.now() - Date.parse(streamerData.feature_flags.bot_on_at) < 24 * 3600e3;
+  if (botChat && botChat.banned && !botChat.in_chat) {
+    box.innerHTML = card(`${head('SilklyBot no puede entrar a tu chat', pill('Baneado', '#ff6b8a', 'rgba(255,107,138,.14)'))}${sub('El bot está baneado en tu canal. Escribe esto en tu chat y vuelve a intentarlo en unos minutos:')}${botCmd('/unban ' + botName())}`);
+  } else if (recent && botChat?.in_chat) {
+    box.innerHTML = card(`${head('SilklyBot está en tu chat', pill('En el chat', 'var(--green)', 'rgba(62,207,142,.14)'))}${botChat.mod === true ? sub('Ya es moderador. Pruébalo escribiendo !comandos en tu chat.') : sub('Para moderar necesita ser mod. Escribe esto en tu chat:') + botCmd('/mod ' + botName())}`);
+  } else if (recent && botChat) {
+    box.innerHTML = card(`${head('SilklyBot todavía no entra a tu chat', pill('Pendiente', 'var(--yellow)', 'rgba(240,192,96,.14)'))}${sub('Puede que se esté reiniciando. Entra solo en un par de minutos; si no, avísanos.')}<button class="btn" onclick="botWaitFrom=Date.now();checkBotChat()" style="margin-top:12px;background:var(--bg3);border:1px solid rgba(255,255,255,.1);color:var(--text);">Revisar otra vez</button>`);
+  } else box.innerHTML = '';
+}
+const botCmd = (c) => `<div style="display:flex;align-items:center;gap:8px;margin-top:10px;background:var(--bg3);border-radius:var(--radius-sm);padding:8px 8px 8px 12px;"><code translate="no" style="flex:1;font-size:13px;color:var(--purple-light);overflow-wrap:anywhere;">${esc(c)}</code><button class="btn" onclick="navigator.clipboard.writeText('${esc(c)}').then(()=>showToast('Copiado'))" style="background:rgba(var(--purple-rgb),.18);color:var(--purple-light);">Copiar</button></div>`;
+function openBotJoin() {
+  document.getElementById('botJoin')?.remove();
+  const m = document.createElement('div');
+  m.id = 'botJoin'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'botJoinT');
+  m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:20px;';
+  m.innerHTML = `<div style="width:100%;max-width:400px;background:var(--bg2);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:20px;">
+    <div id="botJoinT" style="font-size:17px;font-weight:700;color:var(--text);">¿Meter el bot a tu chat?</div>
+    <div style="font-size:13px;color:var(--text-dim);line-height:1.6;margin-top:6px;">Va a contestar comandos y a hablar en <span translate="no" style="color:var(--text);">twitch.tv/${esc(streamerData.twitch_username)}</span></div>
+    <label style="display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;font-size:14px;color:var(--text);cursor:pointer;"><input type="checkbox" id="botHi" checked style="width:18px;height:18px;accent-color:var(--purple);">Que salude al entrar</label>
+    <div style="display:flex;gap:10px;margin-top:10px;"><button class="btn" id="botNo" style="flex:1;min-height:44px;background:var(--bg3);border:1px solid rgba(255,255,255,.1);color:var(--text);">Todavía no</button><button class="btn btn-primary" id="botYes" style="flex:1;min-height:44px;font-weight:700;">Sí, que entre</button></div></div>`;
+  const close = () => { m.remove(); document.removeEventListener('keydown', key); }, key = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', key);
+  m.onclick = (e) => { if (e.target === m) close(); };
+  document.body.appendChild(m);
+  m.querySelector('#botNo').onclick = close;
+  m.querySelector('#botYes').onclick = async (e) => { e.target.disabled = true; if (await setBotChat(true, m.querySelector('#botHi').checked)) close(); else e.target.disabled = false; };
+  m.querySelector('#botYes').focus();
+}
+async function setBotChat(on, hi) {
+  try {
+    const r = await fetch('/api/bot/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on, hi }) }), d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    streamerData.feature_flags = d.feature_flags; if (d.system_commands) streamerData.system_commands = d.system_commands;
+    botChat = null; botWaitFrom = on ? Date.now() : 0;
+    renderBotCard();
+    if (on) { clearTimeout(botChatTimer); botChatTimer = setTimeout(checkBotChat, 2500); } else showToast('SilklyBot salió de tu chat. Todo quedó guardado');
+    return true;
+  } catch (e) { showToast(e.message || 'Error de conexión', 'error'); return false; }
+}
+function leaveBotChat() {
+  if (confirm('¿Sacar a SilklyBot de tu chat?\n\nSe va del chat y dejan de funcionar los comandos, los puntos y los juegos.\nNo se borra nada: cuando lo vuelvas a meter, todo sigue igual.')) setBotChat(false);
+}
 
 // ── Encender / apagar a SilklyBot en el canal (system_commands.muffet) ──
 async function toggleMuffetPower() {
@@ -3624,7 +3706,7 @@ function renderMain() {
         </g>
       </svg>
 
-      <div style="display:flex;align-items:center;gap:20px;position:relative;">
+      <div class="ov-hero" style="display:flex;align-items:center;gap:20px;position:relative;">
         <!-- Avatar -->
         <div style="position:relative;flex-shrink:0;">
           <img src="${userData.profile_image_url||''}" style="width:72px;height:72px;border-radius:50%;border:3px solid var(--gold-border);box-shadow:0 0 24px rgba(var(--purple-rgb),0.35);" onerror="this.style.display='none'">
@@ -3645,10 +3727,11 @@ function renderMain() {
             ${(s.system_commands||{}).muffet!==false?'background:rgba(255,107,138,0.10);border:1px solid rgba(255,107,138,0.35);color:#ff9db4;':'background:rgba(64,208,144,0.12);border:1px solid rgba(64,208,144,0.4);color:#40d090;'}">
             ⏻ ${(s.system_commands||{}).muffet!==false?'Apagar SilklyBot':'Encender SilklyBot'}
           </button>
+          <button id="botLeaveBtn" onclick="leaveBotChat()" style="margin-top:10px;display:inline-flex;align-items:center;padding:7px 12px;border-radius:999px;font-size:12px;font-family:inherit;cursor:pointer;background:none;border:1px solid rgba(255,255,255,.12);color:var(--text-dim);">Sacar del chat</button>
         </div>
 
         <!-- Métricas rápidas -->
-        <div style="display:flex;gap:24px;text-align:center;flex-shrink:0;">
+        <div class="ov-nums" style="display:flex;gap:24px;text-align:center;flex-shrink:0;">
           <div>
             <div style="font-size:28px;font-weight:800;color:var(--purple-light);letter-spacing:-1px;line-height:1;">${Object.keys(commands).length}</div>
             <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;">Comandos</div>
@@ -3665,6 +3748,7 @@ function renderMain() {
       </div>
     </div>
 
+    <div id="botCard"></div>
     <div id="muffetOffBanner" style="display:${(s.system_commands||{}).muffet===false?'flex':'none'};align-items:center;gap:12px;margin:-4px 0 16px;padding:12px 16px;background:rgba(255,107,138,0.08);border:1px solid rgba(255,107,138,0.3);border-radius:var(--radius-sm);font-size:13px;color:#ffb3c4;">
       <span style="font-size:20px;">😴</span>
       <div style="flex:1;"><b style="color:#fff;">SilklyBot está apagado en tu chat.</b> No responde comandos ni manda mensajes. El subatón y las metas siguen contando.</div>
