@@ -496,6 +496,7 @@ function advanceFromPlaylist() {
 async function loadConfig() {
   try {
     const res = await fetch(`${SERVER}/api/youtube/config?channel=${channel}`);
+    if (!res.ok) return;
     const data = await res.json();
     config = data.config || {};
     applyStyle();
@@ -749,6 +750,7 @@ function handlePlayerCommand() {
 async function pollQueue() {
   try {
     const res = await fetch(`${SERVER}/api/youtube/queue?channel=${channel}&lite=1`);
+    if (!res.ok) return; // falla temporal: la música sigue como estaba
     const data = await res.json();
     queue = data.queue || [];
     config = { ...config, ...(data.config || {}) };
@@ -825,6 +827,7 @@ async function markCurrentPlayed() {
     isPlaying = false;
     // Verificar si hay más canciones en cola
     const res = await fetch(`${SERVER}/api/youtube/queue?channel=${channel}&lite=1`);
+    if (!res.ok) return; // falla temporal: la música sigue como estaba
     const data = await res.json();
     const remaining = data.queue || [];
     if (remaining.length === 0 && listIdFromUrl(config.playlist_url)) {

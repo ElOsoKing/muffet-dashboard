@@ -122,7 +122,7 @@ async function poll() {
   try {
     const meta = params.get('meta') ? '?meta=' + encodeURIComponent(params.get('meta')) : ''; // varias metas: cada overlay muestra la suya
     const r = await fetch(`/api/goal/state/${encodeURIComponent(username)}${meta}`, { cache: 'no-store' });
-    if (r.status < 500) render(await r.json()); // con una falla temporal se queda la meta como estaba
+    if (r.status < 500 && r.status !== 429) render(await r.json()); // con una falla temporal se queda la meta como estaba
   } catch (e) {}
   timer = setTimeout(poll, 8000);
 }

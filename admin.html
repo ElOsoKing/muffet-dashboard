@@ -905,7 +905,8 @@ async function revisarClaves() {
     if (d.bot === 'sin-respuesta') p.push('El bot no contestó, no se pudo revisar su clave');
     if (d.eventsub?.failed) p.push(`${d.eventsub.failed} avisos de Twitch no se pudieron renovar (sus alertas siguen funcionando)`);
     else if (d.eventsub?.old) p.push(`Renovando avisos de Twitch: faltan ${d.eventsub.old}. Es normal, recarga en un minuto`);
-    el.textContent = p.length ? '🔑 ' + p.join(' · ') : '🔑 Claves de seguridad: todas puestas';
+    if (d.limites === false) p.push('El límite de visitas no está funcionando: Render no dice de dónde viene cada visita');
+    el.textContent = p.length ? '🔑 ' + p.join(' · ') : '🔑 Claves de seguridad: todas puestas · Límite de visitas: activo' + (d.frenos ? ` (${d.frenos} ${d.frenos === 1 ? 'conexión frenada' : 'conexiones frenadas'} hace poco)` : '');
     el.style.color = p.length ? 'var(--pink)' : 'var(--green)';
   } catch (e) { el.textContent = ''; }
 }

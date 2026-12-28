@@ -176,7 +176,9 @@ async function poll() {
   clearTimeout(pollT);
   if (document.hidden) { pollT = setTimeout(poll, 15000); return; }
   try {
-    const d = await (await fetch(`/api/recent/${encodeURIComponent(username)}`, { cache: 'no-store' })).json();
+    const r = await fetch(`/api/recent/${encodeURIComponent(username)}`, { cache: 'no-store' });
+    if (!r.ok) throw 0; // falla temporal: se queda lo que ya está en pantalla
+    const d = await r.json();
     if (applyCfg(d._cfg)) return; // cambió el estilo: la página se recarga con el nuevo
     render(d, first); first = false;
   } catch (e) {}

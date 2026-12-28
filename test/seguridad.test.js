@@ -58,7 +58,7 @@ test('el inicio de sesión solo sirve en el navegador que lo empezó', async () 
 });
 test('las claves del panel de admin: solo el admin, y nunca los valores', async () => {
   assert.equal((await get('/api/admin/claves')).status, 302);
-  assert.deepEqual(await (await get('/api/admin/claves', 'admin')).json(), { missing: [], eventsub: { old: null, failed: 0 }, bot: 'sin-respuesta' });
+  assert.deepEqual(await (await get('/api/admin/claves', 'admin')).json(), { missing: [], eventsub: { old: null, failed: 0 }, bot: 'sin-respuesta', limites: true, frenos: 0 });
 });
 test('meter y sacar el bot del chat: se guarda sin tocar lo demás', async () => {
   db.streamers[0].feature_flags = { act_key: 'x', bot_off: true }; db.streamers[0].system_commands = { muffet: false, slots: false };

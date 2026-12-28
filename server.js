@@ -49,6 +49,18 @@ const sameText = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.
 
 // ── Trust proxy para HTTPS en Render/Railway ──
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
+// ── Cabeceras de seguridad y límite de visitas (proteccion.js). Va antes de todo lo demás para que frenar sea gratis ──
+const frenos = new Map(); // dirección -> última vez que se anotó
+const proteccion = require('./proteccion')({ prod: IS_PROD, onFreno: (ruta, ip) => {
+  if (Date.now() - (frenos.get(ip) || 0) < 10 * 60000) return;
+  if (frenos.size > 500) frenos.clear();
+  frenos.set(ip, Date.now());
+  const quien = crypto.createHash('sha256').update(SESSION_SECRET + ip).digest('hex').slice(0, 6); // para distinguirlos sin guardar la dirección
+  console.warn(`[límites] frené a ${quien} en ${ruta}`);
+  avisos.fallo('limite', 'Alguien está pidiendo demasiado a la página', `Se frenó a una conexión (${quien}). Última dirección: ${ruta}`);
+} });
+app.use(proteccion.cabeceras, proteccion.limite);
 
 // Raw body para verificar firma de Twitch EventSub
 app.use('/webhook/twitch', express.raw({ type: 'application/json' }));
@@ -936,10 +948,8 @@ function proOnlyPage(res) {
 app.get('/canal/:username', async (req, res) => {
   try {
     const username = req.params.username.toLowerCase();
-    const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(username)}&approved=eq.true&limit=1`;
-    const result = await fetch(url, { headers: sbHeaders });
-    const data = await result.json();
-    const streamer = data?.[0];
+    const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(username)}&approved=eq.true&select=plan&limit=1`;
+    const streamer = await ttlCache('canalpag:' + username, 15000, async () => (await (await fetch(url, { headers: sbHeaders })).json())?.[0]);
     if (!streamer) return res.status(404).send('Canal no encontrado');
     if (streamer.plan !== 'pro') return proOnlyPage(res);
     res.sendFile(path.join(__dirname, 'canal.html'));
@@ -953,9 +963,7 @@ app.get('/api/canal/:username', async (req, res) => {
   try {
     const username = req.params.username.toLowerCase();
     const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(username)}&approved=eq.true&select=twitch_username,public_name,commands,social_links,youtube_channel_id,points_config,viewer_points,stream_schedule,primerin_config,pokedle_config,dbdle_config&limit=1`;
-    const result = await fetch(url, { headers: sbHeaders });
-    const data = await result.json();
-    const streamer = data?.[0];
+    const streamer = await ttlCache('canal:' + username, 15000, async () => (await (await fetch(url, { headers: sbHeaders })).json())?.[0]);
     if (!streamer) return res.status(404).json({ error: 'Canal no encontrado' });
     // Solo devolver comandos públicos (everyone)
     const publicCmds = {};
@@ -1301,7 +1309,7 @@ app.get('/api/admin/claves', requireAdmin, async (req, res) => {
   const ask = async (secret) => { try { return (await fetch(`${BOT_BASE}/missions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(6000), body: JSON.stringify({ secret, channel: '-' }) })).status; } catch (e) { return 0; } };
   const [pub, mine] = await Promise.all([ask('muffetbot-internal-2026'), ask(BOT_SECRET)]);
   res.set('Cache-Control', 'no-store');
-  res.json({ missing, eventsub: { old: oldSubs ? oldSubs.size : null, failed: oldSubsFailed }, bot: !mine ? 'sin-respuesta' : pub === 200 ? 'publica' : mine === 200 ? 'bien' : 'distinta' });
+  res.json({ missing, eventsub: { old: oldSubs ? oldSubs.size : null, failed: oldSubsFailed }, bot: !mine ? 'sin-respuesta' : pub === 200 ? 'publica' : mine === 200 ? 'bien' : 'distinta', limites: !IS_PROD || !!req.headers['cf-connecting-ip'], frenos: [...frenos.values()].filter(t => Date.now() - t < 864e5).length });
 });
 // Prueba de los avisos de fallas: uno desde la página y otro desde el bot
 app.post('/api/admin/avisos/probar', requireAdmin, async (req, res) => {
@@ -1875,7 +1883,7 @@ function pushMediaAlert(channelName, alert) {
 }
 
 // SSE — el overlay se conecta aquí y queda escuchando
-app.get('/api/media-alerts/events/:username', (req, res) => {
+app.get('/api/media-alerts/events/:username', proteccion.conexion, (req, res) => {
   const channelName = req.params.username?.toLowerCase();
   if (!channelName) return res.status(400).end();
   res.writeHead(200, {
@@ -2753,7 +2761,7 @@ app.get('/panel/chat', (req, res) => res.sendFile(path.join(__dirname, 'chat-doc
 
 app.post('/api/panel/login/start', async (req, res) => {
   try {
-    const ip = req.ip || 'x', now = Date.now();
+    const ip = proteccion.quien(req), now = Date.now();
     const hits = (dockStartHits.get(ip) || []).filter(t => now - t < 600e3);
     if (hits.length >= 10) return res.status(429).json({ error: 'Demasiados intentos. Espera unos minutos.' });
     hits.push(now); dockStartHits.set(ip, hits);
@@ -3975,7 +3983,7 @@ app.get('/api/tip/:username/info', async (req, res) => {
 app.post('/api/tip/:username/order', async (req, res) => {
   try {
     if (!paypalReady()) return res.status(503).json({ error: 'Las propinas no están disponibles ahora' });
-    if (!tipRateOk(req.ip)) return res.status(429).json({ error: 'Demasiados intentos. Espera unos minutos.' });
+    if (!tipRateOk(proteccion.quien(req))) return res.status(429).json({ error: 'Demasiados intentos. Espera unos minutos.' });
     const s = await getTipStreamer(req.params.username);
     if (!s || !s.enabled) return res.status(404).json({ error: 'Este canal no recibe propinas' });
     const amount = Math.round(Number(req.body?.amount) * 100) / 100;
@@ -5256,12 +5264,13 @@ app.get('/api/resumenes/:id', requireAuth, async (req, res) => {
 app.get('/api/clips/:username', async (req, res) => {
   try {
     const username = req.params.username.toLowerCase();
+    res.json(await ttlCache('clips:' + username, 60000, async () => {
     const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(username)}&approved=eq.true&select=twitch_id,access_token,refresh_token&limit=1`;
     const result = await fetch(url, { headers: sbHeaders });
     const data = await result.json();
     const streamer = data?.[0];
-    const token = await getFreshTwitchToken(streamer);
-    if (!token) return res.json([]);
+    const token = streamer && await getFreshTwitchToken(streamer);
+    if (!token) return [];
 
     const r = await fetch(`https://api.twitch.tv/helix/clips?broadcaster_id=${streamer.twitch_id}&first=4`, {
       headers: { 'Authorization': `Bearer ${token}`, 'Client-Id': TWITCH_CLIENT_ID }
@@ -5273,7 +5282,8 @@ app.get('/api/clips/:username', async (req, res) => {
       views: c.view_count, created: c.created_at,
       duration: Math.round(c.duration)
     }));
-    res.json(clips);
+    return clips;
+    }));
   } catch(err) { res.json([]); }
 });
 app.get('/overlay/spotify/:username', async (req, res) => {
@@ -5883,9 +5893,11 @@ app.post('/api/spotify/disconnect', requireAuth, async (req, res) => {
 app.get('/api/youtube-videos/:channelId', async (req, res) => {
   try {
     const { channelId } = req.params;
+    if (!/^[\w-]{1,64}$/.test(channelId)) return res.json([]);
+    res.json(await ttlCache('ytvideos:' + channelId, 5 * 60000, async () => {
     const rssUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
     const response = await fetch(rssUrl);
-    if (!response.ok) return res.json([]);
+    if (!response.ok) return [];
     const xml = await response.text();
     const videos = [];
     const entries = xml.split('<entry>').slice(1);
@@ -5902,7 +5914,8 @@ app.get('/api/youtube-videos/:channelId', async (req, res) => {
         });
       }
     }
-    res.json(videos);
+    return videos;
+    }));
   } catch(err) { res.json([]); }
 });
 
@@ -5910,8 +5923,7 @@ app.get('/overlay/sorteo/:username', async (req, res) => {
   try {
     const username = req.params.username.toLowerCase();
     const url = `${SUPABASE_URL}/rest/v1/streamers?twitch_username=eq.${encodeURIComponent(username)}&approved=eq.true&select=plan&limit=1`;
-    const result = await fetch(url, { headers: sbHeaders });
-    const data = await result.json();
+    const data = await ttlCache('sorteopag:' + username, 15000, async () => (await fetch(url, { headers: sbHeaders })).json());
     if (!data?.[0] || (data[0].plan !== 'pro' && data[0].plan !== 'admin')) return proOnlyPage(res);
     res.sendFile(path.join(__dirname, 'raffle-overlay.html'));
   } catch(err) { res.status(500).send('Error'); }
@@ -6045,9 +6057,7 @@ app.post('/api/moderation', requireAuth, async (req, res) => {
 app.get('/api/shoutout-clips/:username', async (req, res) => {
   const target = req.params.username.toLowerCase();
   try {
-    const tokenRes = await fetch(`https://id.twitch.tv/oauth2/token?client_id=${process.env.TWITCH_CLIENT_ID}&client_secret=${process.env.TWITCH_CLIENT_SECRET}&grant_type=client_credentials`, { method:'POST' });
-    const tokenData = await tokenRes.json();
-    const appToken = tokenData.access_token;
+    const appToken = await getCachedTwitchAppToken();
     if (!appToken) return res.status(500).json({ error: 'Sin token' });
 
     const userRes = await fetch(`https://api.twitch.tv/helix/users?login=${encodeURIComponent(target)}`,

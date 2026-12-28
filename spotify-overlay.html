@@ -787,6 +787,7 @@ async function fetchStatus() {
   let next = 15000; // si falla la red, se espera un poco más antes de reintentar
   try {
     const res = await fetch(`/api/overlay/spotify/${username}`, { cache: 'no-store' });
+    if (!res.ok) throw 0; // falla temporal: se queda la canción que ya se ve
     const data = await res.json();
     updateWidget(data);
     next = Math.min(Math.max(Number(data.next_ms) || 10000, 1500), 15000);
