@@ -454,7 +454,8 @@ app.get('/', (req, res) => {
 //  y quien invitó también (hasta REF_MAX_REWARDS veces). Se anota en feature_flags.referred_by / .referrals
 // ══════════════════════════════════════════
 const REF_DAYS = 14, REF_MAX_REWARDS = 12, REF_MIN_ACCOUNT_DAYS = 30;
-// Contra cuentas falsas: el invitado gana sus días al registrarse, pero quien invitó gana los suyos solo cuando
+// Los días del invitado quedan guardados (feature_flags.ref_gift) y empiezan cuando mete el bot a su chat (startRefGift).
+// Contra cuentas falsas: quien invitó gana los suyos solo cuando
 // el invitado hace su PRIMER STREAM con el bot dentro de su chat y encendido, y su cuenta de Twitch tiene al menos REF_MIN_ACCOUNT_DAYS días.
 // Estado en el invitado: feature_flags.ref_status = 'pending' (esperando stream) | 'young' (cuenta nueva: no cuenta)
 //                        | 'paid' (premio dado) | 'cap' (quien invitó ya llegó al tope)
@@ -476,17 +477,26 @@ async function applyReferral(newRow, refName, accountCreatedAt) {
   // ¿La cuenta de Twitch del invitado tiene la antigüedad mínima? (si Twitch no dijo la fecha, se deja pasar)
   const ageDays = accountCreatedAt && !isNaN(Date.parse(accountCreatedAt)) ? (now - Date.parse(accountCreatedAt)) / DAY : Infinity;
   const status = ageDays >= REF_MIN_ACCOUNT_DAYS ? 'pending' : 'young';
-  // El nuevo: Pro por REF_DAYS (cuenta como su prueba, así no la usa dos veces)
-  const ends = new Date(now + REF_DAYS * DAY).toISOString();
-  await sbUpdate('streamers', { plan: 'pro', plan_expires_at: ends, feature_flags: { ...(newRow.feature_flags || {}), referred_by: ref.twitch_username, ref_status: status, ref_ts: nowIso, trial: { started_at: nowIso, ends_at: ends, via: 'ref' } } }, { id: newRow.id });
+  // El nuevo: sus días de Pro quedan esperando a que meta el bot a su chat
+  await sbUpdate('streamers', { feature_flags: { ...(newRow.feature_flags || {}), referred_by: ref.twitch_username, ref_status: status, ref_ts: nowIso, ref_gift: { days: REF_DAYS } } }, { id: newRow.id });
   // Quien invitó: se anota; sus días llegan con el primer stream del invitado (payReferralRewards)
   const flags = { ...(ref.feature_flags || {}) };
   const list = Array.isArray(flags.referrals) ? flags.referrals : [];
   flags.referrals = [...list, { user: String(newRow.twitch_username).toLowerCase(), ts: nowIso, rewarded: false, status }].slice(-200);
   await sbUpdate('streamers', { feature_flags: flags }, { id: ref.id });
-  _ttlCache.delete('plan:' + String(newRow.twitch_username).toLowerCase());
   console.log(`[ref] 🤝 ${newRow.twitch_username} llegó invitado por ${ref.twitch_username} (${status === 'young' ? `cuenta de ${Math.floor(ageDays)} días: no cuenta para el premio` : 'esperando su primer stream'})`);
   return ref.twitch_username;
+}
+// Al meter el bot a su chat empiezan los días guardados del invitado (cuentan como su prueba, así no la usa dos veces).
+// Cambia flags y devuelve lo que hay que guardar. Quien ya paga o tiene Pro sin fecha los conserva para otra ocasión.
+function startRefGift(row, flags) {
+  const days = Number(flags.ref_gift?.days) || 0;
+  if (!days || row.plan === 'admin' || row.lemon_subscription_id || (row.plan === 'pro' && !row.plan_expires_at)) return {};
+  const now = Date.now(), from = effectivePlan(row) === 'pro' ? Math.max(now, Date.parse(row.plan_expires_at)) : now;
+  const ends = new Date(from + days * 86400000).toISOString();
+  delete flags.ref_gift;
+  flags.trial = { started_at: new Date(now).toISOString(), ends_at: ends, via: 'ref' };
+  return { plan: 'pro', plan_expires_at: ends };
 }
 // Revisa invitados pendientes: si ya hicieron stream después de registrarse, quien invitó gana sus días
 async function payReferralRewards() {
@@ -874,7 +884,7 @@ app.get('/auth/twitch/callback', async (req, res) => {
               color: 0x9147ff,
               fields: [
                 { name: 'Canal', value: `[twitch.tv/${twitchUser.login}](https://twitch.tv/${twitchUser.login})`, inline: true },
-                { name: 'Plan', value: refBy ? `🎁 Pro ${REF_DAYS} días (invitado por ${refBy})` : '🆓 Free', inline: true },
+                { name: 'Plan', value: refBy ? `🎁 Pro ${REF_DAYS} días al meter el bot (invitado por ${refBy})` : '🆓 Free', inline: true },
               ],
               thumbnail: { url: twitchUser.profile_image_url },
               timestamp: new Date().toISOString(),
@@ -1193,6 +1203,7 @@ app.post('/api/admin/delete/:id', requireAdmin, async (req, res) => {
     if (!del.ok) return res.status(500).json({ error: 'No se pudo borrar la cuenta en la base de datos' });
 
     _ttlCache.delete('cuenta:' + row.twitch_id); // su sesión abierta se cierra ya
+    notifyBotOf({ approved: false }); // y el bot sale de su chat
     // 2) Ajustes sueltos y archivos: mejor esfuerzo (nunca rompen la respuesta)
     for (const t of ['missions_config', 'viewer_missions']) await fetch(`${SUPABASE_URL}/rest/v1/${t}?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }).catch(() => {});
     try { await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }); } catch (e) {}
@@ -1925,14 +1936,15 @@ function trialInfo(row) {
     active,
     ends_at: active ? t.ends_at : null,
     // Puede probar: plan gratis, nunca la usó y nunca pagó
-    eligible: !t && plan === 'free' && row?.plan !== 'admin' && !row?.lemon_customer_id,
+    gift_days: !t && plan === 'free' && Number(row?.feature_flags?.ref_gift?.days) || 0, // días por invitación que esperan a que meta el bot
+    eligible: !t && !row?.feature_flags?.ref_gift && plan === 'free' && row?.plan !== 'admin' && !row?.lemon_customer_id,
   };
 }
 app.post('/api/trial/start', requireAuth, async (req, res) => {
   try {
     const row = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'twitch_username,plan,plan_expires_at,feature_flags,lemon_customer_id,lemon_subscription_id,approved');
     if (!row) return res.status(404).json({ error: 'Canal no encontrado' });
-    if (!trialInfo(row).eligible) return res.status(400).json({ error: row?.feature_flags?.trial ? 'Ya usaste tu prueba gratis de Pro' : 'Tu canal ya tiene Pro' });
+    if (!trialInfo(row).eligible) return res.status(400).json({ error: row?.feature_flags?.ref_gift ? 'Tus días de Pro por invitación empiezan cuando metas el bot a tu chat' : row?.feature_flags?.trial ? 'Ya usaste tu prueba gratis de Pro' : 'Tu canal ya tiene Pro' });
     const now = new Date(), ends = new Date(now.getTime() + TRIAL_DAYS * 86400000);
     const flags = { ...(row.feature_flags || {}), trial: { started_at: now.toISOString(), ends_at: ends.toISOString() } };
     const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?twitch_id=eq.${req.session.user.id}`, {
@@ -5652,15 +5664,17 @@ app.get('/api/bot/chat', requireAuth, async (req, res) => {
 app.post('/api/bot/chat', requireAuth, async (req, res) => {
   try {
     if (typeof req.body?.on !== 'boolean') return res.status(400).json({ error: 'Inválido' });
-    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'feature_flags,system_commands');
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'twitch_username,feature_flags,system_commands,plan,plan_expires_at,lemon_subscription_id');
     if (!s) return res.status(404).json({ error: 'Canal no encontrado' });
     const on = req.body.on, flags = { ...(s.feature_flags || {}), bot_off: !on };
     if (on) { flags.bot_on_at = new Date().toISOString(); flags.bot_hi = req.body.hi === true; }
-    const upd = { feature_flags: flags };
+    const gift = on ? startRefGift(s, flags) : {};
+    const upd = { feature_flags: flags, ...gift };
     if (on && s.system_commands?.muffet === false) upd.system_commands = { ...s.system_commands, muffet: true }; // que no entre dormido
     const r = await sbUpdate('streamers', upd, { twitch_id: req.session.user.id });
     if (r?.feature_flags?.bot_off !== !on) throw new Error('No se pudo guardar');
-    res.json({ success: true, feature_flags: r.feature_flags, system_commands: r.system_commands });
+    if (gift.plan) { _ttlCache.delete('plan:' + String(s.twitch_username).toLowerCase()); console.log(`[ref] 🎁 ${s.twitch_username} metió el bot: Pro hasta ${gift.plan_expires_at}`); }
+    res.json({ success: true, feature_flags: r.feature_flags, system_commands: r.system_commands, gift: !!gift.plan, plan: r.plan, plan_expires_at: r.plan_expires_at });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

@@ -72,3 +72,17 @@ test('meter y sacar el bot del chat: se guarda sin tocar lo demás', async () =>
   assert.equal((await manda({ on: false })).status, 200); assert.equal(db.streamers[0].feature_flags.bot_off, true);
   assert.equal((await fetch(U + '/api/bot/chat', { redirect: 'manual' })).status, 302);
 });
+test('los días de Pro del invitado empiezan al meter el bot, una sola vez', async () => {
+  const yo = db.streamers[0], manda = (on) => get('/api/bot/chat', 'admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) }).then(r => r.json());
+  const pon = (o) => Object.assign(yo, { plan: 'free', plan_expires_at: null, lemon_subscription_id: null, feature_flags: { bot_off: true, referred_by: 'wolf', ref_gift: { days: 14 } } }, o);
+  const dias = () => Math.round((Date.parse(yo.plan_expires_at) - Date.now()) / 864e5);
+  pon();
+  const u = await (await get('/api/plan/usage', 'admin')).json(); assert.equal(u.plan, 'free'); assert.equal(u.trial.gift_days, 14); assert.equal(u.trial.eligible, false);
+  assert.equal((await get('/api/trial/start', 'admin', { method: 'POST' })).status, 400); assert.equal(yo.plan, 'free');
+  assert.equal((await manda(true)).gift, true);
+  assert.equal(yo.plan, 'pro'); assert.equal(dias(), 14); assert.equal(yo.feature_flags.ref_gift, undefined); assert.equal(yo.feature_flags.trial.ends_at, yo.plan_expires_at); assert.equal(yo.feature_flags.referred_by, 'wolf');
+  const fin = yo.plan_expires_at; await manda(false); assert.equal((await manda(true)).gift, false); assert.equal(yo.plan_expires_at, fin);
+  pon({ plan: 'pro', plan_expires_at: new Date(Date.now() + 5 * 864e5).toISOString() }); await manda(true); assert.equal(dias(), 19); // los suma a lo que ya tenía
+  for (const o of [{ plan: 'pro' }, { plan: 'pro', plan_expires_at: fin, lemon_subscription_id: 'x' }]) { pon(o); assert.equal((await manda(true)).gift, false); assert.equal(yo.feature_flags.ref_gift.days, 14); assert.equal(yo.plan_expires_at, o.plan_expires_at || null); }
+  pon({ feature_flags: { bot_off: true } }); assert.equal((await manda(true)).gift, false); assert.equal(yo.plan, 'free'); // sin invitación no hay regalo
+});

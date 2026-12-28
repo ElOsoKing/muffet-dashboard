@@ -1640,9 +1640,11 @@ function renderBotCard() {
   const head = (t, p) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"><div style="font-size:16px;font-weight:700;color:var(--text);">${t}</div>${p}</div>`;
   const sub = (t) => `<div style="font-size:13px;color:var(--text-dim);line-height:1.6;margin-top:6px;">${t}</div>`;
   if (out) {
+    const gift = !userIsPro() && +streamerData.feature_flags?.ref_gift?.days || 0; // días por invitación, esperando
     const step = (ic, t, s) => `<button onclick="showSection('${s}')" style="display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 10px;background:none;border:none;border-radius:8px;color:var(--text);font:inherit;font-size:13px;text-align:left;cursor:pointer;"><span style="width:20px;text-align:center;">${ic}</span><span style="flex:1;">${t}</span><span style="color:var(--text-muted);">›</span></button>`;
     box.innerHTML = card(`${head('Tu bot está fuera del chat', pill('Fuera del chat', 'var(--yellow)', 'rgba(240,192,96,.14)'))}
       ${sub('Configura todo con calma. Nadie lo ve en tu chat hasta que tú quieras.')}
+      ${gift ? `<div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(240,192,96,.10);border:1px solid rgba(240,192,96,.3);font-size:13px;color:var(--text);line-height:1.5;">🎁 Tienes ${gift} días de Pro gratis. Empiezan cuando metas el bot.</div>` : ''}
       <button class="btn btn-primary" onclick="openBotJoin()" style="width:100%;min-height:46px;margin-top:14px;font-size:14px;font-weight:700;">💬 Meter el bot a mi chat</button>
       <div style="font-size:12px;color:var(--text-dim);margin:16px 0 4px;">Antes de activarlo, si quieres</div>
       <div style="margin:0 -10px;">${step('⚡', 'Revisar los comandos', 'commands')}${step('🕷️', 'Elegir su personalidad', 'personality')}${step('🔔', 'Poner las alertas en OBS', 'alertbox')}</div>`);
@@ -1683,6 +1685,7 @@ async function setBotChat(on, hi) {
     if (!r.ok) throw new Error(d.error);
     streamerData.feature_flags = d.feature_flags; if (d.system_commands) streamerData.system_commands = d.system_commands;
     botChat = null; botWaitFrom = on ? Date.now() : 0;
+    if (d.gift) { streamerData.plan = d.plan; streamerData.plan_expires_at = d.plan_expires_at; showToast('🎁 ¡Listo! Ya empezaron tus días de Pro'); setTimeout(() => location.reload(), 1500); } // recargar para que todo se vea como Pro
     renderBotCard();
     if (on) { clearTimeout(botChatTimer); botChatTimer = setTimeout(checkBotChat, 2500); } else showToast('SilklyBot salió de tu chat. Todo quedó guardado');
     return true;
@@ -2362,7 +2365,8 @@ async function loadPlanCard() {
   }).join('');
   const title = t.active ? `🎁 Prueba Pro · te ${daysLeft === 1 ? 'queda 1 día' : `quedan ${daysLeft} días`}` : d.pro ? '⭐ Tu plan: Pro' : '🆓 Tu plan: Gratis';
   let cta = '';
-  if (t.eligible) cta = `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(240,192,96,0.14),rgba(var(--purple-rgb),0.10));border:1px solid rgba(240,192,96,0.35);border-radius:12px;padding:14px 16px;margin-bottom:14px;">
+  if (t.gift_days) cta = `<div style="font-size:12px;color:var(--text-dim);margin-bottom:12px;">🎁 Tienes ${t.gift_days} días de Pro gratis. Empiezan cuando metas el bot.</div>`;
+  else if (t.eligible) cta = `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,rgba(240,192,96,0.14),rgba(var(--purple-rgb),0.10));border:1px solid rgba(240,192,96,0.35);border-radius:12px;padding:14px 16px;margin-bottom:14px;">
       <span style="font-size:26px;">🎁</span>
       <div style="flex:1;min-width:220px;"><div style="font-size:14px;font-weight:800;color:var(--text);">Prueba Pro gratis por ${t.days} días</div>
       <div style="font-size:12px;color:var(--text-dim);margin-top:3px;line-height:1.5;">Sin tarjeta y sin compromiso. Todos los estilos, sin marca, música completa y más. Al terminar vuelves a gratis y no pierdes nada de lo que armaste.</div></div>
@@ -2401,7 +2405,7 @@ async function loadRefCard() {
         <b style="color:var(--text);">📋 Requisitos para que tú ganes tus días:</b><br>
         • Tu invitado tiene que <b>hacer su primer stream con el bot activo en su chat</b>. Ahí te llegan.<br>
         • Su cuenta de Twitch tiene que tener <b>al menos ${d.min_account_days || 30} días</b>.<br>
-        • Puedes ganar hasta <b>${d.max} veces</b>. Tu invitado gana sus ${d.days} días apenas se registra.</div>
+        • Puedes ganar hasta <b>${d.max} veces</b>. Tu invitado gana sus ${d.days} días cuando mete el bot a su chat.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <input class="form-input" id="refLink" readonly value="${goalEsc(d.link)}" style="flex:1;min-width:220px;font-size:12px;font-family:var(--mono,monospace);color:var(--purple-light);">
         <button class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('refLink').value);showToast('Link copiado ✓')">📋 Copiar link</button>
