@@ -75,9 +75,8 @@ html,body{width:1920px;height:1080px;background:transparent;overflow:hidden;}
 #avatarRing{
   position:absolute;inset:-3px;border-radius:50%;
   border:2px solid var(--overlay-accent,#9147ff);
-  opacity:0.4;animation:spin 3s linear infinite;display:none;
+  opacity:0.4;display:none;
 }
-@keyframes spin{to{transform:rotate(360deg);}}
 #badgeInfo{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;}
 #badgeName{
   font-size:22px;font-weight:900;letter-spacing:-0.5px;
@@ -92,7 +91,7 @@ html,body{width:1920px;height:1080px;background:transparent;overflow:hidden;}
 
 /* Barra progreso */
 #progressBar{position:absolute;bottom:0;left:0;right:0;height:4px;background:rgba(0,0,0,0.3);z-index:10;}
-#progressFill{height:100%;width:0%;transition:width linear;}
+#progressFill{height:100%;width:100%;transform:scaleX(0);transform-origin:left;will-change:transform;} /* con transform no hay que volver a dibujar la tarjeta en cada cuadro */
 
 /* Confetti */
 .confetti-wrap{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:8;}
@@ -159,21 +158,15 @@ html,body{width:1920px;height:1080px;background:transparent;overflow:hidden;}
 </div>
 </div>
 
-<!-- Iframe dummy para warm-up -->
-<iframe id="dummyIframe" src="" style="position:fixed;width:1px;height:1px;opacity:0.001;pointer-events:none;z-index:-1;" frameborder="0" allow="autoplay"></iframe>
-
 <script>
 const DOMAIN = window.location.hostname;
 const channelName = window.location.pathname.split('/').pop().toLowerCase();
 let hideTimeout = null;
 let timerInterval = null;
+let watch = null; // vigila el video que se está mostrando
 let currentConfig = {};
 let soQueue = []; // Cola de shoutouts pendientes
 let soActive = false; // Si hay un shoutout en curso
-
-// Warm-up dummy iframe
-document.getElementById('dummyIframe').src =
-  `https://clips.twitch.tv/embed?clip=AwkwardHelplessSalamanderSwiftRage&parent=${DOMAIN}&autoplay=false&muted=true`;
 
 // Dentro de una escena (/overlay/escena/...) el clip llena su caja: el tamaño y la posición los decide la caja
 const SO_IN_SCENE = (() => { try { return window.parent !== window && /^\/overlay\/escena\//.test(window.parent.location.pathname); } catch (e) { return false; } })();
@@ -485,19 +478,45 @@ async function fetchFollowers(username, appToken) {
   } catch(e) { return null; }
 }
 
-function startTimer(duration) {
+// Segundos que faltan y barra. Con video siguen al video de verdad (si se traba, esperan); sin video, al reloj
+function startTimer(duration, video, max) {
   if (timerInterval) clearInterval(timerInterval);
-  let remaining = Math.floor(duration / 1000);
-  const timerEl = document.getElementById('badgeTimer');
-  timerEl.textContent = `${remaining}s`;
-  timerInterval = setInterval(() => {
-    remaining--;
-    if (remaining <= 0) { clearInterval(timerInterval); timerEl.textContent = '0s'; }
-    else timerEl.textContent = `${remaining}s`;
-  }, 1000);
+  const timerEl = document.getElementById('badgeTimer'), fill = document.getElementById('progressFill'), from = Date.now();
+  fill.style.transition = 'none'; fill.style.transform = 'scaleX(0)'; void fill.offsetWidth;
+  fill.style.transition = 'transform 0.5s linear';
+  const tick = () => {
+    const done = video ? video.currentTime / max : (Date.now() - from) / duration, total = video ? max : duration / 1000;
+    const txt = `${Math.max(0, Math.ceil(total * (1 - done)))}s`;
+    if (timerEl.textContent !== txt) timerEl.textContent = txt;
+    fill.style.transform = `scaleX(${Math.min(1, done + 0.5 / total)})`;
+  };
+  tick(); timerInterval = setInterval(tick, 500);
 }
 
-async function showShoutout(user, clip, mp4Url, config) {
+// ── El clip se descarga ANTES de mostrarlo: así no se queda pensando a la vista de todos ──
+const PRELOAD_MAX = 12000; // si la conexión está muy lenta, a los 12 s sale con lo que haya
+function prepareClip(clip, mp4Url, config) {
+  if (!mp4Url) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const video = document.createElement('video'), max = Math.min(clip?.duration || 60, config?.max_duration || 60);
+    let over = false, poll = null; const t0 = Date.now();
+    const end = (ok) => { if (over) return; over = true; clearInterval(poll); clearTimeout(cap); video.onerror = null; if (!ok) { video.removeAttribute('src'); video.load(); } resolve(ok ? video : null); };
+    const ahead = () => { let t = 0; for (let i = 0; i < video.buffered.length; i++) if (video.buffered.start(i) <= 0.3) t = Math.max(t, video.buffered.end(i)); return t; };
+    const cap = setTimeout(() => end(video.readyState >= 3), PRELOAD_MAX);
+    video.preload = 'auto'; video.id = 'clipVideo'; video.setAttribute('playsinline', '');
+    video.onerror = () => end(false);
+    poll = setInterval(() => { // completo, o el navegador ya no quiere guardar más por adelantado
+      const got = ahead(), all = Math.min(max, video.duration || max), secs = (Date.now() - t0) / 1000;
+      if (video.readyState < 3) return;
+      if (got >= all - 0.5) end(true);
+      else if (secs > 3 && got + 0.7 * (got / secs) * all >= all) end(true); // a esta velocidad, lo que falta llega de sobra mientras se ve
+      else if (video.readyState === 4 && video.networkState === 1 && got > 5) end(true);
+    }, 100);
+    video.src = mp4Url; video.load();
+  });
+}
+
+function showShoutout(user, clip, video, config) {
   currentConfig = config || {};
   const style = currentConfig.style || {};
   const maxDurSec = currentConfig.max_duration || 60;
@@ -547,42 +566,28 @@ async function showShoutout(user, clip, mp4Url, config) {
 
   // Timer
   const timerEl = document.getElementById('badgeTimer');
-  if (style.show_timer !== false) {
-    timerEl.style.display = 'inline';
-    startTimer(duration);
-  } else { timerEl.style.display = 'none'; }
+  timerEl.style.display = style.show_timer !== false ? 'inline' : 'none';
+  const maxPlay = video ? Math.min(video.duration || clipDur, maxDurSec) : 0;
+  startTimer(duration, video, maxPlay);
 
   // Clip dentro del clipZone
   const clipZone = document.getElementById('clipZone');
   clipZone.innerHTML = '';
-  if (mp4Url) {
-    const video = document.createElement('video');
-    video.id = 'clipVideo';
-    video.autoplay = true;
-    video.setAttribute('playsinline','');
-    video.src = mp4Url;
+  if (video) {
+    const bye = (ms) => { if (watch) { clearInterval(watch); watch = null; } if (hideTimeout) clearTimeout(hideTimeout); hideTimeout = setTimeout(hideOverlay, ms); };
     video.volume = (currentConfig.volume ?? 100) / 100;
-    // Respetar duración máxima
-    if (currentConfig.max_duration) {
-      video.addEventListener('timeupdate', function() {
-        if (video.currentTime >= currentConfig.max_duration) {
-          video.pause();
-          setTimeout(hideOverlay, 1500);
-        }
-      }, { once: false });
-    }
     video.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';
+    video.onended = () => bye(1500);
+    video.onerror = () => { console.log('[so] Video error — forzando hideOverlay'); bye(1000); };
     clipZone.appendChild(video);
     video.play().catch(e => console.log('video error:', e));
-    video.onended = () => {
-      if (hideTimeout) { clearTimeout(hideTimeout); hideTimeout = null; }
-      setTimeout(hideOverlay, 1500);
-    };
-    video.onerror = () => {
-      console.log('[so] Video error — forzando hideOverlay');
-      if (hideTimeout) { clearTimeout(hideTimeout); hideTimeout = null; }
-      setTimeout(hideOverlay, 1000);
-    };
+    // Respetar la duración máxima, y no quedarse pegado si el video se traba de verdad (10 s sin avanzar)
+    let last = -1, since = Date.now();
+    if (watch) clearInterval(watch);
+    watch = setInterval(() => {
+      if (video.currentTime !== last) { last = video.currentTime; since = Date.now(); }
+      if (last >= maxDurSec) { video.pause(); bye(1500); } else if (Date.now() - since > 10000) bye(0);
+    }, 250);
   } else if (clip) {
     const iframe = document.createElement('iframe');
     iframe.id = 'clipIframe';
@@ -607,18 +612,8 @@ async function showShoutout(user, clip, mp4Url, config) {
   applyAnimation(style.animation || 'fade');
 
   spawnConfetti();
-
-  // Barra progreso
-  const fill = document.getElementById('progressFill');
-  fill.style.transition = 'none';
-  fill.style.width = '0%';
-  setTimeout(() => {
-    fill.style.transition = `width ${duration}ms linear`;
-    fill.style.width = '100%';
-  }, 100);
-
   if (hideTimeout) clearTimeout(hideTimeout);
-  hideTimeout = setTimeout(hideOverlay, duration);
+  hideTimeout = video ? null : setTimeout(hideOverlay, duration); // con video se va cuando termina el video
 }
 
 function hideOverlay() {
@@ -632,22 +627,28 @@ function hideOverlay() {
   const overlay2 = document.getElementById('overlay');
   if (overlay2) { overlay2.style.outline = ''; overlay2.style.outlineOffset = ''; overlay2.style.filter = ''; overlay2.classList.remove('has-frame'); }
   const clipZone = document.getElementById('clipZone');
+  const vid = document.getElementById('clipVideo');
+  if (vid) { vid.onended = vid.onerror = null; vid.pause(); vid.removeAttribute('src'); vid.load(); } // suelta la memoria del video
   clipZone.innerHTML = '';
+  document.getElementById('confetti').innerHTML = '';
+  if (watch) { clearInterval(watch); watch = null; }
   if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
   const fill = document.getElementById('progressFill');
   fill.style.transition = 'none';
-  fill.style.width = '0%';
+  fill.style.transform = 'scaleX(0)';
   if (hideTimeout) { clearTimeout(hideTimeout); hideTimeout = null; }
   soActive = false;
   // Procesar siguiente en la cola
   setTimeout(processQueue, 800);
 }
 
-function processQueue() {
+async function processQueue() {
   if (soActive || soQueue.length === 0) return;
-  const next = soQueue.shift();
   soActive = true;
-  showShoutout(next.user, next.clip, next.mp4Url, next.config);
+  const next = soQueue.shift();
+  if (soQueue[0]) soQueue[0].ready ||= prepareClip(soQueue[0].clip, soQueue[0].mp4Url, soQueue[0].config); // el que sigue se va descargando
+  const video = await (next.ready || prepareClip(next.clip, next.mp4Url, next.config));
+  showShoutout(next.user, next.clip, video, next.config);
 }
 
 async function handleSo(targetUser) {
@@ -656,15 +657,10 @@ async function handleSo(targetUser) {
     const data = await res.json();
     if (!data?.user) return;
     const config = { ...(data.config || {}), overlay_opacity: data.overlay_opacity ?? 100 };
-    if (!soActive) {
-      // No hay nada activo — mostrar directo
-      soActive = true;
-      showShoutout(data.user, data.clip, data.mp4Url, config);
-    } else {
-      // Hay uno activo — agregar a la cola
-      soQueue.push({ user: data.user, clip: data.clip, mp4Url: data.mp4Url, config });
-      console.log(`[so] En cola: ${data.user.display_name || data.user.login} (posición ${soQueue.length})`);
-    }
+    soQueue.push({ user: data.user, clip: data.clip, mp4Url: data.mp4Url, config });
+    if (soActive && soQueue.length === 1) soQueue[0].ready = prepareClip(data.clip, data.mp4Url, config);
+    if (soActive) console.log(`[so] En cola: ${data.user.display_name || data.user.login} (posición ${soQueue.length})`);
+    processQueue();
   } catch(e) { console.error('[!so]', e); }
 }
 
