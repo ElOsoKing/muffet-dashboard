@@ -668,6 +668,7 @@ body.read-only-mode button:not([onclick*="showSection"]):not([onclick*="window.l
       <div class="nav-item" onclick="showSection('mediaalerts')"><span class="nav-icon">🔊</span> Alertas multimedia <span class="pro-badge" id="badge-mediaalerts" style="display:none;">PRO</span></div>
       <div class="nav-item" onclick="showSection('voz')"><span class="nav-icon">🎙️</span> Notas de voz <span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(64,208,144,0.15);color:#40d090;margin-left:4px;">NUEVO</span></div>
       <div class="nav-item" onclick="showSection('live')"><span class="nav-icon">🔴</span> Anuncios y agradecimientos</div>
+      <div class="nav-item" onclick="showSection('clips')"><span class="nav-icon">✂️</span> Clips automáticos <span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(62,207,142,.18);color:#5fe0a5;">NUEVO</span></div>
       <div class="nav-item" onclick="showSection('shoutout')"><span class="nav-icon">📣</span> Shoutout</div>
       <div class="nav-item" onclick="showSection('subathon')"><span class="nav-icon">⏱️</span> Subatón <span class="pro-badge" id="badge-subathon" style="display:none;">PRO</span></div>
     </div>
@@ -1736,6 +1737,7 @@ function showSection(name) {
   if(name === 'stats') loadStats();
   if(name === 'resumen') loadResumenes();
   if(name === 'misiones') loadMisiones();
+  if(name === 'clips') loadClips();
   if(name === 'profile') setTimeout(() => switchProfileTab('socials'), 100);
   if(name === 'commands') renderCommandsList();
   if(name === 'automessages') renderAutoMsgList();
@@ -1790,6 +1792,59 @@ async function initMediaAlertsSection() {
 
 
 // ── Misiones y logros ──
+// ── CLIPS AUTOMÁTICOS: cada cambio se guarda solo ──
+let clData = null, clQueue = Promise.resolve();
+async function loadClips() {
+  const box = document.getElementById('clBody'); if (!box) return;
+  try { const r = await fetch('/api/clips-auto'), d = await r.json(); if (!r.ok) throw new Error(d.error); clData = d; }
+  catch (e) { box.innerHTML = '<div class="panel"><div class="panel-body rs-empty"><span>No se pudieron cargar los clips.</span> <button class="btn btn-secondary btn-sm" onclick="loadClips()">Reintentar</button></div></div>'; return; }
+  renderClips();
+}
+function renderClips() {
+  const c = clData.config, pro = clData.pro, box = document.getElementById('clBody');
+  const row = (name, sub, right) => `<div class="toggle-row" style="gap:12px;"><div style="flex:1;min-width:0;"><div class="toggle-label">${name}</div>${sub ? `<div class="toggle-sub">${sub}</div>` : ''}</div>${right}</div>`;
+  const tog = (k, name, sub = '') => row(name, sub, `<label class="toggle"><input type="checkbox" ${c[k] ? 'checked' : ''} aria-label="${name}" onchange="clSet('${k}',this.checked)"><span class="toggle-slider"></span></label>`);
+  const pick = (k, name, opts, sub = '') => row(name, sub, `<select class="form-input" style="width:auto;min-width:118px;" aria-label="${name}" onchange="clSet('${k}',+this.value)">${opts.map(([v, t]) => `<option value="${v}" ${c[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`);
+  const LV = [['poco', 'Poco', 'Solo en los momentos más grandes.'], ['normal', 'Normal', 'Cuando el chat se dispara de verdad.'], ['mucho', 'Mucho', 'Salta con poco. Bueno si tu chat es tranquilo.']];
+  box.innerHTML = `
+    <div class="panel" style="margin-bottom:16px;"><div class="panel-body">
+      ${tog('on', 'Activar clips automáticos', 'Salen en tu canal de Twitch, igual que si los hicieras tú.')}
+      ${pro ? '' : `<div class="plan-note" style="margin:10px 0 0;"><span>🎁</span><span>En el plan gratis sale 1 clip automático por stream. Con Pro, hasta ${clData.top}.</span><a href="/plans">⭐ Ver Pro</a></div>`}
+    </div></div>
+    <div class="panel" style="margin-bottom:16px;${c.on ? '' : 'opacity:.55;'}">
+      <div class="panel-header"><span class="panel-title-text">Cuándo hacer un clip</span></div>
+      <div class="panel-body">
+        ${tog('chat', 'Cuando el chat se vuelve loco', 'Compara con lo normal de tu chat. No cuentan los comandos, los mini juegos ni una sola persona escribiendo mucho.')}
+        ${c.chat ? `<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.04);"><div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">¿Qué tan fácil salta?</div>
+          <div style="display:flex;gap:8px;">${LV.map(([v, t]) => `<button class="btn" aria-pressed="${c.level === v}" onclick="clSet('level','${v}')" style="flex:1;min-height:42px;justify-content:center;font-size:13px;${c.level === v ? 'background:var(--purple);color:#fff;border:1px solid var(--purple);' : 'background:var(--bg3);color:var(--text-dim);border:1px solid rgba(255,255,255,.08);'}">${t}</button>`).join('')}</div>
+          <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">${LV.find(x => x[0] === c.level)[2]}</div></div>` : ''}
+        ${tog('gift', 'Cuando regalan subs')}
+        ${c.gift ? pick('gift_min', 'Desde cuántas subs', [1, 5, 10, 20, 50].map(n => [n, `${n}`])) : ''}
+        ${tog('raid', 'Cuando llega una raid')}
+      </div>
+    </div>
+    <div class="panel" style="${c.on ? '' : 'opacity:.55;'}">
+      <div class="panel-header"><span class="panel-title-text">Cómo sale</span></div>
+      <div class="panel-body">
+        ${pick('dur', 'Duración', clData.durs.map(n => [n, `${n} segundos`]))}
+        ${pro ? pick('max', 'Máximo por stream', [...new Set([1, 3, 5, 8, 12, clData.top, c.max])].sort((a, b) => a - b).map(n => [n, `${n}`]), 'El bot no puede borrar clips: los que no te gusten se quitan en Twitch.') : ''}
+        ${tog('say', 'Poner el link en el chat')}
+        <div style="font-size:12px;color:var(--text-dim);margin-top:14px;line-height:1.6;">Al terminar el directo los ves todos juntos en <a href="#" onclick="showSection('resumen');return false;" style="color:var(--purple-light);">Resumen del stream</a>. Empieza a mirar tu chat a los pocos minutos de estar en vivo.</div>
+      </div>
+    </div>`;
+}
+function clSet(k, v) {
+  clData.config = { ...clData.config, [k]: v }; renderClips();
+  clQueue = clQueue.then(async () => { // de uno en uno, siempre con lo último que se eligió
+    try {
+      const r = await fetch('/api/clips-auto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: clData.config }) }), d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      if (streamerData) streamerData.feature_flags = { ...(streamerData.feature_flags || {}), clips: d.config };
+      showToast('Guardado ✓');
+    } catch (e) { showToast(e.message || 'Error de conexión', 'error'); loadClips(); }
+  });
+}
+
 let miData = null, miDirty = false, miSaving = false;
 async function loadMisiones() {
   const box = document.getElementById('miBody'); if (!box || miDirty) return;
@@ -5829,6 +5884,14 @@ function renderMain() {
   </div>
 
   <!-- MISIONES Y LOGROS -->
+  <div id="sec-clips" class="section">
+    <div class="page-header">
+      <div class="page-title">✂️ Clips automáticos</div>
+      <div class="page-subtitle">El bot hace el clip solo cuando pasa algo bueno en tu directo</div>
+    </div>
+    <div id="clBody"></div>
+  </div>
+
   <div id="sec-misiones" class="section">
     <div class="page-header">
       <div class="page-title">🎯 Misiones y logros</div>
@@ -9588,6 +9651,7 @@ async function openResumen(id) {
   const subs = (d.subs || 0) + (d.resubs || 0) + (d.gifts || 0);
   const apoyos = [...(ex.top_tips || []).map(t => row(esc(t.user), `💸 ${Number(t.amount).toFixed(2)} ${esc(t.currency)}`)),
     ...(d.supporters || []).map(p => row(esc(p.user), [p.subs && `⭐ ${p.subs}`, p.gifts && `🎁 ${p.gifts}`, p.bits && `💎 ${rsNum(p.bits)}`].filter(Boolean).join(' · ')))].slice(0, 12);
+  const more = (ex.clips || []).filter(c => /^https:\/\//.test(c.url) && !(d.clips || []).some(x => x.url === c.url)); // los automáticos ya salen arriba
   box.innerHTML = `
     <div class="panel"><div class="panel-body rs-head">
       <div style="min-width:0;flex:1 1 260px;"><div class="rs-title" translate="no">${esc(d.title || '—')}</div>
@@ -9613,7 +9677,18 @@ async function openResumen(id) {
       ${panel('🚀 Raids recibidos', (d.raids || []).map(x => row(esc(x.user), `👁 ${rsNum(x.viewers)}`)))}
       ${d.follow_names?.length ? panel('🌱 Seguidores nuevos', [`<div class="rs-empty" translate="no">${d.follow_names.map(esc).join(', ')}</div>`]) : ''}
     </div>
-    ${ex.clips?.length ? `<div class="panel" style="margin-top:14px;"><div class="panel-header"><span class="panel-title-text">✂️ Clips del directo</span></div><div class="panel-body rs-clips">${ex.clips.filter(c => /^https:\/\//.test(c.url)).map(c => `<a href="${esc(c.url)}" target="_blank" rel="noopener" translate="no"><img src="${esc(c.thumb)}" alt="" loading="lazy">${esc(c.title)}<br><span style="color:var(--text-dim);">👁 ${rsNum(c.views)} · ${esc(c.by)}</span></a>`).join('')}</div></div>` : ''}`;
+    ${rsMoments(d)}
+    ${more.length ? `<div class="panel" style="margin-top:14px;"><div class="panel-header"><span class="panel-title-text">✂️ Clips del directo</span></div><div class="panel-body rs-clips">${more.map(c => `<a href="${esc(c.url)}" target="_blank" rel="noopener" translate="no"><img src="${esc(c.thumb)}" alt="" loading="lazy">${esc(c.title)}<br><span style="color:var(--text-dim);">👁 ${rsNum(c.views)} · ${esc(c.by)}</span></a>`).join('')}</div></div>` : ''}`;
+}
+// Los clips que hizo el bot solo, con el momento y el motivo
+function rsMoments(d) {
+  const list = (d.clips || []).filter(c => /^https:\/\//.test(c.url)), err = { permiso: 'El bot no pudo hacer clips: cierra sesión y vuelve a entrar con Twitch para renovar el permiso.', apagados: 'El bot no pudo hacer clips: tu canal de Twitch los tiene apagados o limitados.' }[d.clip_error];
+  if (!list.length && !err) return '';
+  const why = (c) => c.why === 'gift' ? `<span translate="no">${esc(c.user || 'Anónimo')}</span> <span>regaló subs</span>` : c.why === 'raid' ? `<span>Raid de</span> <span translate="no">${esc(c.user || '')}</span>` : '<span>El chat se volvió loco</span>';
+  const how = (c) => c.why === 'gift' ? `🎁 ${rsNum(c.n)}` : c.why === 'raid' ? `👁 ${rsNum(c.n)}` : `💬 ${rsNum(c.n)}`;
+  return `<div class="panel" style="margin-top:14px;"><div class="panel-header"><span class="panel-title-text">🔥 Mejores momentos</span></div><div class="panel-body">
+    ${err ? `<div style="font-size:13px;color:var(--yellow);line-height:1.5;${list.length ? 'margin-bottom:12px;' : ''}">⚠️ <span>${err}</span></div>` : ''}
+    <div class="rs-clips">${list.map(c => `<a href="${esc(c.url)}" target="_blank" rel="noopener"><img src="${/^https:\/\//.test(c.thumb) ? esc(c.thumb) : 'data:,'}" alt="" loading="lazy" onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 9%22%3E%3Cpath d=%22M6.8 3v3l2.6-1.5z%22 fill=%22%23b794ff%22/%3E%3C/svg%3E'">${why(c)}<br><span translate="no" style="color:var(--text-dim);">${rsDur(c.at)} · ${how(c)}</span></a>`).join('')}</div></div></div>`;
 }
 async function copyResumen() {
   const d = rsNow.data, ex = rsNow.extra || {}, subs = (d.subs || 0) + (d.resubs || 0) + (d.gifts || 0), clean = v => String(v).replace(/([*_~`|>\\])/g, '\\$1').replace(/@/g, '@\u200b');
@@ -9625,7 +9700,7 @@ async function copyResumen() {
     d.follows ? `🌱 ${rsNum(d.follows)} ${L('seguidores nuevos', 'new followers')}` : '',
     subs ? `⭐ ${rsNum(subs)} subs` : '', d.bits ? `💎 ${rsNum(d.bits)} bits` : '',
     d.top_chat?.length ? `🏆 ${L('Más activos', 'Most active')}: ${d.top_chat.slice(0, 3).map(c => clean(c.user)).join(', ')}` : '',
-    ex.clips?.[0] ? `✂️ ${ex.clips[0].url}` : ''].filter(Boolean).join('\n');
+    d.clips?.length ? d.clips.slice(0, 3).map(c => `✂️ ${c.url}`).join('\n') : ex.clips?.[0] ? `✂️ ${ex.clips[0].url}` : ''].filter(Boolean).join('\n');
   try { await navigator.clipboard.writeText(t); showToast('Resumen copiado ✓'); } catch (e) { showToast('No se pudo copiar', 'error'); }
 }
 

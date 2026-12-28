@@ -1257,7 +1257,7 @@ app.post('/api/admin/role/:id', requireAdmin, async (req, res) => {
 //  RUTAS PROTEGIDAS
 // ══════════════════════════════════════════
 // Idiomas (español / inglés): diccionario + traductor que usan todas las páginas
-const misionesBase = require('./misiones-base');
+const misionesBase = require('./misiones-base'), clipsBase = require('./clips-base');
 const pack = require('./pack')(__dirname); // dashboard e idiomas separados y comprimidos
 app.get('/i18n.js', pack.i18n);
 app.get('/assets/:file', pack.asset);
@@ -5659,6 +5659,26 @@ app.post('/api/counters-permission', requireAuth, async (req, res) => {
     await sbUpdate('streamers', { counters_permission }, { twitch_id: req.session.user.id });
     res.json({ success: true });
   } catch(err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── Clips automáticos: los ajustes viven en feature_flags.clips y los usa el bot (clips.js). En gratis sale 1 por stream ──
+app.get('/api/clips-auto', requireAuth, async (req, res) => {
+  try {
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'feature_flags,plan,plan_expires_at');
+    if (!s) return res.status(404).json({ error: 'Canal no encontrado' });
+    res.set('Cache-Control', 'no-store');
+    res.json({ config: clipsBase.cleanConfig(s.feature_flags?.clips), pro: isProPlan(effectivePlan(s)), free: clipsBase.GRATIS, top: clipsBase.TOPE, durs: clipsBase.DURACIONES });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/clips-auto', requireAuth, async (req, res) => {
+  try {
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'feature_flags');
+    if (!s) return res.status(404).json({ error: 'Canal no encontrado' });
+    const config = clipsBase.cleanConfig(req.body?.config);
+    const r = await sbUpdate('streamers', { feature_flags: { ...(s.feature_flags || {}), clips: config } }, { twitch_id: req.session.user.id });
+    if (!r?.feature_flags?.clips) throw new Error('No se pudo guardar');
+    res.json({ success: true, config });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ── Meter o sacar el bot del chat (feature_flags.bot_off). Sin esa marca, el bot está dentro: así siguen los canales de siempre ──

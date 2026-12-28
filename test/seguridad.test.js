@@ -86,3 +86,11 @@ test('los días de Pro del invitado empiezan al meter el bot, una sola vez', asy
   for (const o of [{ plan: 'pro' }, { plan: 'pro', plan_expires_at: fin, lemon_subscription_id: 'x' }]) { pon(o); assert.equal((await manda(true)).gift, false); assert.equal(yo.feature_flags.ref_gift.days, 14); assert.equal(yo.plan_expires_at, o.plan_expires_at || null); }
   pon({ feature_flags: { bot_off: true } }); assert.equal((await manda(true)).gift, false); assert.equal(yo.plan, 'free'); // sin invitación no hay regalo
 });
+test('clips automáticos: se guardan limpios y sin tocar lo demás', async () => {
+  const yo = db.streamers[0]; Object.assign(yo, { plan: 'free', plan_expires_at: null, feature_flags: { act_key: 'x', bot_off: false } });
+  const a = await (await get('/api/clips-auto', 'admin')).json(); assert.equal(a.config.on, false); assert.equal(a.pro, false); assert.equal(a.free, 1);
+  const r = await (await get('/api/clips-auto', 'admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: { on: true, level: '<b>', max: 9999, bot_off: true } }) })).json();
+  assert.deepEqual([r.config.on, r.config.level, r.config.max, r.config.bot_off], [true, 'normal', 20, undefined]);
+  assert.deepEqual(yo.feature_flags, { act_key: 'x', bot_off: false, clips: r.config });
+  assert.equal((await fetch(U + '/api/clips-auto', { redirect: 'manual' })).status, 302);
+});
