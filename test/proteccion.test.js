@@ -42,7 +42,7 @@ test('sabe quién es cada uno: Cloudflare en producción, casas con IPv6, y sin 
 let app, sb, U;
 before(async () => {
   sb = http.createServer((q, r) => { r.setHeader('Content-Type', 'application/json'); r.end('[]'); }); await new Promise(r => sb.listen(0, '127.0.0.1', r));
-  const PORT = 39000 + Math.floor(Math.random() * 900); U = `http://127.0.0.1:${PORT}`;
+  const PORT = 22000 + Math.floor(Math.random() * 1000); U = `http://127.0.0.1:${PORT}`;
   app = fork(path.join(__dirname, '..', 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: 'k', BOT_SECRET: 'b', BOT_URL: 'http://127.0.0.1:9', SUPABASE_URL: `http://127.0.0.1:${sb.address().port}`, SUPABASE_KEY: 'k' } });
   for (let i = 0; i < 100; i++) { if (await fetch(U + '/').then(r => r.ok).catch(() => false)) break; await new Promise(r => setTimeout(r, 80)); }
 });
@@ -53,7 +53,7 @@ test('las páginas llevan sus cabeceras, y los overlays se pueden seguir poniend
   const o = await h('/overlay/escena/nee'); assert.equal(o.get('x-frame-options'), null); assert.equal(o.get('content-security-policy'), null); assert.equal(o.get('x-content-type-options'), 'nosniff');
 });
 test('conexiones de alertas: hay un tope por persona y al cerrarlas se libera', async () => {
-  const abre = () => { const c = new AbortController(); return fetch(U + '/api/media-alerts/events/nee', { signal: c.signal }).then(r => ({ s: r.status, c })); };
+  const abre = () => { const c = new AbortController(); return fetch(U + '/api/media-alerts/events/nee', { signal: c.signal }).then(r => ({ s: r.status, c, r })); }; // se guarda r: si no, Node puede cerrar la conexión solo al limpiar memoria
   const l = await Promise.all(Array.from({ length: 100 }, abre)); assert.ok(l.every(x => x.s === 200));
   assert.equal((await abre()).s, 429);
   l.forEach(x => x.c.abort()); await new Promise(r => setTimeout(r, 400));

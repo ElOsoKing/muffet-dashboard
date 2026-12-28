@@ -5,7 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { fork } = require('node:child_process');
 
-const KEY = 'sesion', EV = 'eventos', PORT = 36000 + Math.floor(Math.random() * 2000), URL_ = `http://127.0.0.1:${PORT}`;
+const KEY = 'sesion', EV = 'eventos', PORT = 24000 + Math.floor(Math.random() * 2000), URL_ = `http://127.0.0.1:${PORT}`;
 const db = { streamers: [{ id: 1, twitch_id: '1', twitch_username: 'nee', approved: true, role: 'streamer', plan: 'free', feature_flags: {}, alert_recent: {}, viewer_points: { nee: 5, zark: 40 } }], web_sessions: [] };
 let sb, bot, app, botDown = false, sinTabla = false, caida = false, lecturas = 0; const recibidos = [];
 const wait = (ms) => new Promise(r => setTimeout(r, ms));

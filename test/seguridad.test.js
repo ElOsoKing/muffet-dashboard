@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http'), path = require('node:path'), fs = require('node:fs'), crypto = require('node:crypto');
 const { fork } = require('node:child_process');
-const DIR = path.join(__dirname, '..'), PORT = 38000 + Math.floor(Math.random() * 1000), U = `http://127.0.0.1:${PORT}`, KEY = 'k';
+const DIR = path.join(__dirname, '..'), PORT = 23000 + Math.floor(Math.random() * 1000), U = `http://127.0.0.1:${PORT}`, KEY = 'k';
 const cookie = (sid) => 'connect.sid=' + encodeURIComponent(`s:${sid}.` + crypto.createHmac('sha256', KEY).update(sid).digest('base64').replace(/=+$/, ''));
 const row = (id, name, role) => ({ id, twitch_id: String(id), twitch_username: name, role, approved: role !== 'blocked', plan: 'pro', feature_flags: {}, commands: {}, access_token: 'SECRETO' });
 let db, visto = [], sb, app, caida = false;

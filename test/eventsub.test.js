@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http'), path = require('node:path'), crypto = require('node:crypto');
 const { fork } = require('node:child_process');
-const PORT = 37000 + Math.floor(Math.random() * 1000), U = `http://127.0.0.1:${PORT}`, OLD = 'muffetbot-secret-2026';
+const PORT = 21000 + Math.floor(Math.random() * 1000), U = `http://127.0.0.1:${PORT}`, OLD = 'muffetbot-secret-2026';
 const NEW = crypto.createHmac('sha256', 'sesion').update('eventsub').digest('hex'), CB = '/webhook/twitch/' + crypto.createHash('sha256').update('huella:' + NEW).digest('hex').slice(0, 12);
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 async function until(fn, ms = 8000) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await wait(40); } return false; }
