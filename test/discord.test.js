@@ -22,8 +22,9 @@ before(async () => {
   });
   ext = await server((q, b, manda) => { // Discord y el bot de Discord
     pedidos.push([q.url, b, q.headers.authorization]);
-    if (q.url === '/api/oauth2/token') return manda(b.includes('code=bueno') ? 200 : 400, b.includes('code=bueno') ? { access_token: 'x', guild: { id: '55555', name: 'La Cueva' } } : {});
+    if (q.url === '/api/oauth2/token') return b.includes('code=frenado') ? manda(429, {}) : manda(b.includes('code=bueno') ? 200 : 400, b.includes('code=bueno') ? { access_token: 'x', guild: { id: '55555', name: 'La Cueva' } } : {});
     if (JSON.parse(b).secret !== 'b') return manda(403, {});
+    if (q.url === '/canjear') return manda(200, JSON.parse(b).code === 'frenado' ? { status: 200, guild: { id: '66666', name: 'Otro' } } : { status: 400, guild: null });
     if (codigo) return manda(409, { codigo });
     manda(200, q.url === '/servidor' ? { dentro, nombre: 'La Cueva', canales: [{ id: 'c1', nombre: 'avisos', grupo: '', falta: [] }], roles: [{ id: 'r1', nombre: 'Avisos', suena: true }] } : { ok: true });
   });
@@ -62,6 +63,10 @@ test('volver a conectar el mismo server no borra los ajustes; con otro, se elige
   await vuelta('nee'); assert.equal(db.discord_guilds[0].live_channel, 'c1');
   db.discord_guilds[0].guild_id = '777'; await vuelta('nee');
   assert.deepEqual([db.discord_guilds[0].guild_id, db.discord_guilds[0].live_on, db.discord_guilds[0].live_channel], ['55555', false, null]);
+});
+test('si Discord frena a la página (429), el bot termina de conectar', async () => {
+  assert.equal((await vuelta('wolf', 'frenado')).r.headers.get('location'), '/dashboard?discord=ok');
+  assert.equal(db.discord_guilds.find((x) => x.twitch_id === '2').guild_id, '66666'); db.discord_guilds = db.discord_guilds.filter((x) => x.twitch_id !== '2');
 });
 test('prueba, bot fuera del server, tabla sin crear y desconectar', async () => {
   codigo = 'permisos'; const p = await pide('/api/discord/probar', 'nee', 'POST'); assert.equal(p.status, 409); assert.match((await p.json()).error, /permisos/); codigo = null;
