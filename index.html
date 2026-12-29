@@ -189,6 +189,7 @@ footer{padding:40px 32px;border-top:1px solid rgba(255,255,255,0.05);display:fle
 }
 .logo-col{display:flex;flex-direction:column;align-items:flex-start;gap:4px;line-height:1;}
 .logo-wip{font:700 9px/1 'Inter',sans-serif;letter-spacing:.2px;color:#1b1028;background:#f0c060;border-radius:5px;padding:3px 5px;white-space:nowrap;}
+[hidden]{display:none!important;}
 </style>
 </head>
 <body>
@@ -435,43 +436,44 @@ footer{padding:40px 32px;border-top:1px solid rgba(255,255,255,0.05);display:fle
   <div style="text-align:center;">
     <div class="section-tag">💬 Comunidad</div>
     <div class="section-title">Ya lo usan en Twitch</div>
+    <div data-op-avg hidden style="text-align:center;color:var(--yellow);font-weight:700;font-size:15px;margin-top:10px;" translate="no"></div>
   </div>
-  <div class="testi-grid">
-    <div class="tcard">
+  <div class="testi-grid" data-op-grid>
+    <div class="tcard" data-op-login="elosoking1">
       <div class="tcard-head">
-        <div class="tav">👑</div>
+        <div class="tav" data-op="av">👑</div>
         <div>
-          <div class="tname">ElOsoKing1</div>
-          <div class="ttag">twitch.tv/elosoking1</div>
-          <div class="tplan">⭐ Plan Pro</div>
+          <div class="tname" data-op="name">ElOsoKing1</div>
+          <div class="ttag" data-op="tag">twitch.tv/elosoking1</div>
+          <div class="tplan" data-op="plan">👑 Creador</div>
         </div>
       </div>
-      <div class="tstar">★★★★★</div>
-      <div class="tquote">"El rey oso y su araña SilklyBot conquistan el chat cada stream. No me imagino sin ella."</div>
+      <div class="tstar" data-op="stars" hidden></div>
+      <div class="tquote" data-op="quote">Creador de SilklyBot. Lo usa en su propio canal.</div>
     </div>
-    <div class="tcard">
+    <div class="tcard" data-op-login="lordlonelywolf">
       <div class="tcard-head">
-        <div class="tav">🐺</div>
+        <div class="tav" data-op="av">🐺</div>
         <div>
-          <div class="tname">LordLonelyWolf</div>
-          <div class="ttag">twitch.tv/lordlonelywolf</div>
-          <div class="tplan">⭐ Plan Pro</div>
+          <div class="tname" data-op="name">LordLonelyWolf</div>
+          <div class="ttag" data-op="tag">twitch.tv/lordlonelywolf</div>
+          <div class="tplan" data-op="plan">⭐ Plan Pro</div>
         </div>
       </div>
-      <div class="tstar">★★★★★</div>
-      <div class="tquote">"Bot_Wolfito mantiene el orden en el reino del lobo solitario. El chat está más activo que nunca."</div>
+      <div class="tstar" data-op="stars" hidden></div>
+      <div class="tquote" data-op="quote">Usa SilklyBot con su propio bot, Bot_Wolfito.</div>
     </div>
-    <div class="tcard">
+    <div class="tcard" data-op-login="andiita_93">
       <div class="tcard-head">
-        <div class="tav">💜</div>
+        <div class="tav" data-op="av">💜</div>
         <div>
-          <div class="tname">Andiita_93</div>
-          <div class="ttag">twitch.tv/andiita_93</div>
-          <div class="tplan">⭐ Plan Pro</div>
+          <div class="tname" data-op="name">Andiita_93</div>
+          <div class="ttag" data-op="tag">twitch.tv/andiita_93</div>
+          <div class="tplan" data-op="plan">⭐ Plan Pro</div>
         </div>
       </div>
-      <div class="tstar">★★★★★</div>
-      <div class="tquote">"MeruBot_ llena de energía cada stream con su personalidad única. Los viewers la adoran."</div>
+      <div class="tstar" data-op="stars" hidden></div>
+      <div class="tquote" data-op="quote">Usa SilklyBot con su propio bot, MeruBot_.</div>
     </div>
   </div>
   <div class="showcase" id="showcase" style="display:none;">
@@ -525,5 +527,6 @@ fetch('/api/showcase').then(r => r.json()).then(d => {
   document.getElementById('showcase').style.display = 'block';
 }).catch(() => {});
 </script>
+<script src="/opiniones.js" defer></script>
 </body>
 </html>

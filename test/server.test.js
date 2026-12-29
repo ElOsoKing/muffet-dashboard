@@ -81,6 +81,34 @@ test('eliminar una cuenta borra también propinas, notas de voz, paneles y archi
   db.streamers = db.streamers.filter(x => x.id !== 90); db.web_sessions = db.web_sessions.filter(x => x.data?.user?.id !== '90');
 });
 
+test('opiniones: solo tras 3 directos, con permiso y publicadas por el admin', async () => {
+  const entra = (sid, user) => { db.web_sessions.push({ sid: crypto.createHash('sha256').update(sid).digest('hex'), expires_at: new Date(Date.now() + 3600e3).toISOString(),
+    data: { cookie: { originalMaxAge: 86400000, expires: new Date(Date.now() + 3600e3).toISOString(), httpOnly: true, path: '/' }, user: { approved: true, ...user } } }); return cookieDe(sid); };
+  const post = (p, cookie, body) => fetch(URL_ + p, { method: 'POST', redirect: 'manual', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const publicas = async () => (await (await get('/api/opiniones')).json()).opiniones;
+  db.streamers.push({ id: 80, twitch_id: '80', twitch_username: 'jefa', approved: true, role: 'admin', feature_flags: {} }, { id: 81, twitch_id: '81', twitch_username: 'Luna', approved: true, role: 'streamer', feature_flags: { showcase: false } });
+  const luna = entra('s-luna', { id: '81', username: 'luna', role: 'streamer' }), jefa = entra('s-jefa', { id: '80', username: 'jefa', role: 'admin' });
+  const sums = db.stream_summaries; db.stream_summaries = [1, 2].map(id => ({ id: 800 + id, channel: 'luna', ended_at: 'x' }));
+  const buena = { stars: 4, text: 'Me ahorra mucho <b>trabajo</b>', public: true }, fila = () => db.streamers.find(x => x.id === 81).feature_flags;
+  assert.equal((await post('/api/opinion', luna, buena)).status, 400, 'con 2 directos no se puede');
+  db.stream_summaries.push({ id: 803, channel: 'luna', ended_at: 'x' });
+  for (const mala of [{ stars: 6 }, { stars: 0 }, { stars: 'x' }, { text: 'corta' }]) assert.equal((await post('/api/opinion', luna, { ...buena, ...mala })).status, 400);
+  assert.equal((await post('/api/opinion', jefa, buena)).status, 400, 'el admin no se califica');
+  assert.equal((await post('/api/opinion', luna, { ...buena, public: false, status: 'published' })).status, 200);
+  assert.equal(fila().review.status, 'pending'); assert.equal(fila().showcase, false);
+  let at = fila().review.at;
+  assert.equal((await post('/api/admin/opiniones/81', jefa, { status: 'published', at })).status, 400, 'sin permiso no se publica');
+  assert.equal((await post('/api/admin/opiniones/81', luna, { status: 'published', at })).status, 302, 'solo el admin publica');
+  await post('/api/opinion', luna, buena); at = fila().review.at;
+  assert.deepEqual(await publicas(), []);
+  assert.equal((await post('/api/admin/opiniones/81', jefa, { status: 'published', at: 'viejo' })).status, 409);
+  assert.equal((await post('/api/admin/opiniones/81', jefa, { status: 'published', at })).status, 200);
+  const [o] = await publicas(); assert.equal(o.login, 'luna'); assert.equal(o.stars, 4); assert.ok(!/[<>]/.test(o.text));
+  await post('/api/opinion', luna, { ...buena, text: 'Cambié de idea por completo' }); assert.deepEqual(await publicas(), [], 'al cambiarla se revisa de nuevo');
+  await post('/api/opinion', luna, { borrar: true }); assert.equal(fila().review, undefined); assert.equal(fila().showcase, false);
+  db.streamers = db.streamers.filter(x => x.id < 80); db.web_sessions = db.web_sessions.filter(x => !['80', '81'].includes(x.data?.user?.id)); if (sums) db.stream_summaries = sums; else delete db.stream_summaries;
+});
+
 test('guardar algo en el dashboard avisa al bot', async () => {
   const r = await fetch(URL_ + '/api/primerin', { method: 'POST', headers: { cookie: COOKIE, 'Content-Type': 'application/json' }, body: JSON.stringify({ primerin_config: { enabled: true } }) });
   assert.equal(r.status, 200);

@@ -595,6 +595,94 @@ app.get('/api/showcase', async (req, res) => {
     res.json(data);
   } catch (e) { res.json({ channels: [] }); }
 });
+// ══════════════════════════════════════════
+//  OPINIONES de streamers. Se guardan en su cuenta (feature_flags.review), así se borran junto con ella.
+//  Una por canal, solo quien ya hizo varios directos con el bot. Salen en la página si la persona aceptó y el admin publica.
+//  review = { stars, text, public, status: 'pending' | 'published' | 'hidden', at }
+// ══════════════════════════════════════════
+const OP_DIRECTOS = 3, OP_MIN = 10, OP_MAX = 200, OP_PROMEDIO_DESDE = 5;
+async function opDirectos(login) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?channel=eq.${encodeURIComponent(String(login).toLowerCase())}&ended_at=not.is.null&select=id&limit=${OP_DIRECTOS}`, { headers: sbHeaders });
+  const rows = r.ok ? await r.json() : [];
+  return Array.isArray(rows) ? rows.length : 0;
+}
+async function opFilas() {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/streamers?feature_flags->review=not.is.null&select=id,twitch_id,twitch_username,approved,role,feature_flags&limit=1000`, { headers: sbHeaders });
+  if (!r.ok) throw new Error('opiniones ' + r.status);
+  return (await r.json()).filter(s => s.feature_flags?.review);
+}
+app.get('/api/opinion', requireAuth, async (req, res) => {
+  try {
+    const row = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'twitch_username,role,feature_flags');
+    if (!row || row.role === 'admin') return res.json({ can: false });
+    const review = row.feature_flags?.review || null;
+    res.json({ can: !!review || await opDirectos(row.twitch_username) >= OP_DIRECTOS, review, max: OP_MAX });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/opinion', requireAuth, async (req, res) => {
+  try {
+    const row = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'twitch_username,role,feature_flags');
+    if (!row || row.role === 'admin') return res.status(400).json({ error: 'Quien hace SilklyBot no puede calificarse' });
+    const flags = { ...(row.feature_flags || {}) }, antes = flags.review;
+    if (req.body?.borrar === true) delete flags.review;
+    else {
+      const stars = Number(req.body?.stars), text = cleanTipText(req.body?.text, OP_MAX);
+      if (!Number.isInteger(stars) || stars < 1 || stars > 5) return res.status(400).json({ error: 'Elige cuántas estrellas le das' });
+      if (text.length < OP_MIN) return res.status(400).json({ error: `Escribe una frase de al menos ${OP_MIN} letras` });
+      if (!antes && await opDirectos(row.twitch_username) < OP_DIRECTOS) return res.status(400).json({ error: `Podrás dejar tu opinión después de ${OP_DIRECTOS} directos con el bot` });
+      const igual = antes && antes.stars === stars && antes.text === text; // solo cambió el permiso: no hace falta revisarla otra vez
+      flags.review = { stars, text, public: req.body?.public === true, status: igual ? antes.status : 'pending', at: igual ? antes.at : new Date().toISOString() };
+    }
+    await sbUpdate('streamers', { feature_flags: flags }, { twitch_id: req.session.user.id });
+    _ttlCache.delete('opiniones');
+    const n = flags.review;
+    if (n && n.status === 'pending' && n.at !== antes?.at && process.env.DISCORD_WEBHOOK_URL) {
+      fetch(process.env.DISCORD_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000), body: JSON.stringify({ allowed_mentions: { parse: [] },
+        embeds: [{ title: '⭐ Nueva opinión de SilklyBot', description: `**${row.twitch_username}** dejó su opinión. Revísala en Admin → Opiniones.`, color: 0xf0c060 }] }) }).catch(() => {});
+    }
+    res.json({ success: true, review: n || null });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/opiniones', async (req, res) => {
+  try {
+    const data = await ttlCache('opiniones', 5 * 60 * 1000, async () => {
+      const rows = (await opFilas()).filter(s => s.approved && s.role !== 'blocked' && s.role !== 'admin' && s.feature_flags.review.public && s.feature_flags.review.status === 'published')
+        .sort((a, b) => String(b.feature_flags.review.at).localeCompare(String(a.feature_flags.review.at)));
+      const fotos = {};
+      if (rows.length) try {
+        const tok = await appTokenCached();
+        const u = await fetch(`https://api.twitch.tv/helix/users?${rows.slice(0, 100).map(s => 'id=' + encodeURIComponent(s.twitch_id)).join('&')}`, { headers: { Authorization: `Bearer ${tok}`, 'Client-Id': TWITCH_CLIENT_ID }, signal: AbortSignal.timeout(8000) }).then(x => x.json());
+        for (const x of u.data || []) fotos[x.id] = x;
+      } catch (e) {} // sin foto también se puede mostrar
+      const n = rows.length, suma = rows.reduce((t, s) => t + s.feature_flags.review.stars, 0);
+      return { total: n, promedio: n >= OP_PROMEDIO_DESDE ? Math.round(suma / n * 10) / 10 : null, // el promedio cuenta todas, no solo las que se ven
+        opiniones: rows.slice(0, 30).map(s => ({ login: s.twitch_username.toLowerCase(), name: fotos[s.twitch_id]?.display_name || s.twitch_username, avatar: fotos[s.twitch_id]?.profile_image_url || null, stars: s.feature_flags.review.stars, text: s.feature_flags.review.text })) };
+    });
+    res.set('Cache-Control', 'public, max-age=60').json(data);
+  } catch (e) { res.json({ total: 0, promedio: null, opiniones: [] }); }
+});
+app.get('/api/admin/opiniones', requireAdmin, async (req, res) => {
+  try {
+    const orden = { pending: 0, published: 1, hidden: 2 };
+    res.json({ opiniones: (await opFilas()).map(s => ({ id: s.id, login: s.twitch_username, ...s.feature_flags.review }))
+      .sort((a, b) => (orden[a.status] - orden[b.status]) || String(b.at).localeCompare(String(a.at))) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/admin/opiniones/:id', requireAdmin, async (req, res) => {
+  try {
+    const status = req.body?.status;
+    if (!['published', 'hidden'].includes(status)) return res.status(400).json({ error: 'Inválido' });
+    const row = await sbSelect('streamers', { id: req.params.id }, 'feature_flags'), rv = row?.feature_flags?.review;
+    if (!rv) return res.status(404).json({ error: 'Esa opinión ya no existe' });
+    if (rv.at !== req.body?.at) return res.status(409).json({ error: 'La acaba de cambiar. Léela otra vez antes de decidir' });
+    if (status === 'published' && !rv.public) return res.status(400).json({ error: 'Esta persona no quiso que saliera en la página' });
+    const r = await patchStreamerReturning(req.params.id, { feature_flags: { ...row.feature_flags, review: { ...rv, status } } });
+    if (!r.ok) return res.status(500).json({ error: 'No se pudo guardar' });
+    _ttlCache.delete('opiniones');
+    adminLog(req, status === 'published' ? 'publicar opinión' : 'ocultar opinión', r.name, `${rv.stars} estrellas`);
+    res.json({ success: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 // Color del dashboard (sección Tema): se guarda en la cuenta para que te siga en cualquier navegador
 app.post('/api/dash-theme', requireAuth, async (req, res) => {
   try {

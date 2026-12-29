@@ -204,6 +204,7 @@ nav{position:sticky;top:0;z-index:100;padding:0 24px;height:64px;display:flex;al
 }
 .logo-col{display:flex;flex-direction:column;align-items:flex-start;gap:4px;line-height:1;}
 .logo-wip{font:700 9px/1 'Inter',sans-serif;letter-spacing:.2px;color:#1b1028;background:#f0c060;border-radius:5px;padding:3px 5px;white-space:nowrap;}
+[hidden]{display:none!important;}
 </style>
 </head>
 <body>
@@ -352,40 +353,41 @@ nav{position:sticky;top:0;z-index:100;padding:0 24px;height:64px;display:flex;al
   <div class="streamers-section">
     <div class="section-tag">💬 Comunidad</div>
     <div class="section-title">Ya lo usan en Twitch</div>
-    <div class="testi-grid">
-      <div class="tcard">
-        <div class="tcard-stars">★★★★★</div>
-        <div class="tcard-quote">"El rey oso y su araña SilklyBot conquistan el chat cada stream. No me imagino sin ella."</div>
+    <div data-op-avg hidden style="text-align:center;color:var(--yellow);font-weight:700;font-size:15px;margin-top:10px;" translate="no"></div>
+    <div class="testi-grid" data-op-grid>
+      <div class="tcard" data-op-login="elosoking1">
+        <div class="tcard-stars" data-op="stars" hidden></div>
+        <div class="tcard-quote" data-op="quote">Creador de SilklyBot. Lo usa en su propio canal.</div>
         <div class="tcard-author">
-          <div class="tcard-av">👑</div>
+          <div class="tcard-av" data-op="av">👑</div>
           <div>
-            <div class="tcard-name">ElOsoKing1</div>
-            <div class="tcard-tag">twitch.tv/elosoking1</div>
-            <div class="tcard-plan">⭐ Plan Pro</div>
+            <div class="tcard-name" data-op="name">ElOsoKing1</div>
+            <div class="tcard-tag" data-op="tag">twitch.tv/elosoking1</div>
+            <div class="tcard-plan" data-op="plan">👑 Creador</div>
           </div>
         </div>
       </div>
-      <div class="tcard">
-        <div class="tcard-stars">★★★★★</div>
-        <div class="tcard-quote">"Bot_Wolfito mantiene el orden en el reino del lobo solitario. El chat está más activo que nunca."</div>
+      <div class="tcard" data-op-login="lordlonelywolf">
+        <div class="tcard-stars" data-op="stars" hidden></div>
+        <div class="tcard-quote" data-op="quote">Usa SilklyBot con su propio bot, Bot_Wolfito.</div>
         <div class="tcard-author">
-          <div class="tcard-av">🐺</div>
+          <div class="tcard-av" data-op="av">🐺</div>
           <div>
-            <div class="tcard-name">LordLonelyWolf</div>
-            <div class="tcard-tag">twitch.tv/lordlonelywolf</div>
-            <div class="tcard-plan">⭐ Plan Pro</div>
+            <div class="tcard-name" data-op="name">LordLonelyWolf</div>
+            <div class="tcard-tag" data-op="tag">twitch.tv/lordlonelywolf</div>
+            <div class="tcard-plan" data-op="plan">⭐ Plan Pro</div>
           </div>
         </div>
       </div>
-      <div class="tcard">
-        <div class="tcard-stars">★★★★★</div>
-        <div class="tcard-quote">"MeruBot_ llena de energía cada stream con su personalidad única. Los viewers la adoran."</div>
+      <div class="tcard" data-op-login="andiita_93">
+        <div class="tcard-stars" data-op="stars" hidden></div>
+        <div class="tcard-quote" data-op="quote">Usa SilklyBot con su propio bot, MeruBot_.</div>
         <div class="tcard-author">
-          <div class="tcard-av">💜</div>
+          <div class="tcard-av" data-op="av">💜</div>
           <div>
-            <div class="tcard-name">Andiita_93</div>
-            <div class="tcard-tag">twitch.tv/andiita_93</div>
-            <div class="tcard-plan">⭐ Plan Pro</div>
+            <div class="tcard-name" data-op="name">Andiita_93</div>
+            <div class="tcard-tag" data-op="tag">twitch.tv/andiita_93</div>
+            <div class="tcard-plan" data-op="plan">⭐ Plan Pro</div>
           </div>
         </div>
       </div>
@@ -513,5 +515,6 @@ async function checkPlan() {
 }
 checkPlan();
 </script>
+<script src="/opiniones.js" defer></script>
 </body>
 </html>

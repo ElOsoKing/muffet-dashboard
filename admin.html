@@ -13,7 +13,7 @@
   --purple:#9147ff;--purple-dim:rgba(145,71,255,0.12);--purple-border:rgba(145,71,255,0.25);
   --purple-light:#b388ff;--pink:#e05a7a;--green:#40d090;--yellow:#f0c060;
   --bg:#0d0d0f;--bg2:#141416;--bg3:#1a1a1e;--bg4:#0f0f12;
-  --text:#e8e8f0;--text-dim:#6b6b80;--text-muted:#3a3a4a;
+  --text:#e8e8f0;--text-dim:#a2a2b8;--text-muted:#85859c;
   --sans:'Inter',sans-serif;--radius:12px;--radius-sm:8px;
 }
 html,body{width:100%;min-height:100%;background:var(--bg);font-family:var(--sans);color:var(--text);}
@@ -192,6 +192,8 @@ td{padding:13px 16px;font-size:13px;vertical-align:middle;}
   .filter-btn{display:none;}
   .filter-btn.active,#filter-all,#filter-sinbot{display:block;}
 }
+.op-btn{font:600 13px Inter,sans-serif;color:var(--text);background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.2);border-radius:20px;padding:9px 18px;cursor:pointer;}
+.op-btn.si{background:#8344e6;border-color:#8344e6;color:#fff;}
 </style>
 </head>
 <body>
@@ -215,6 +217,7 @@ td{padding:13px 16px;font-size:13px;vertical-align:middle;}
     <div class="nav-item" onclick="openAnnouncementModal()"><span class="nav-icon">📣</span> Anuncio a streamers</div>
     <div class="nav-item" onclick="if(confirm('Vas a ir a Twitch. Cuando te pregunte, entra con la cuenta del BOT (MuffetBot_, Bot_Wolfito, etc.), no con la tuya. ¿Continuar?')) location.href='/auth/twitch/bot'"><span class="nav-icon">🤖</span> Autorizar bot en la app</div>
     <div class="nav-item" onclick="probarAvisos()"><span class="nav-icon">🚨</span> Probar avisos de fallas</div>
+    <div class="nav-item" onclick="openOpModal()"><span class="nav-icon">⭐</span> Opiniones <span id="opCount" style="margin-left:6px;background:var(--yellow);color:#1b1028;font-size:11px;font-weight:700;border-radius:10px;padding:1px 7px;" hidden></span></div>
     <div class="nav-item" onclick="openLogModal()"><span class="nav-icon">📜</span> Historial de acciones</div>
     <div class="nav-section">Mi canal</div>
     <div class="nav-item" onclick="window.location='/dashboard'"><span class="nav-icon">🎮</span> Mi dashboard</div>
@@ -386,6 +389,21 @@ td{padding:13px 16px;font-size:13px;vertical-align:middle;}
       <button class="modal-close" onclick="document.getElementById('logModal').style.display='none'">×</button>
     </div>
     <div class="modal-body" id="logBody">Cargando...</div>
+  </div>
+</div>
+
+<!-- Modal opiniones -->
+<div id="opModal" class="modal-overlay">
+  <div class="modal-box" style="max-width:620px;width:94vw;">
+    <div class="modal-head">
+      <div style="font-size:24px;">⭐</div>
+      <div>
+        <div style="font-size:16px;font-weight:700;">Opiniones</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">Oculta solo insultos o spam, no las que tengan pocas estrellas</div>
+      </div>
+      <button class="modal-close" aria-label="Cerrar" onclick="document.getElementById('opModal').style.display='none'">×</button>
+    </div>
+    <div class="modal-body" id="opBody">Cargando...</div>
   </div>
 </div>
 
@@ -806,6 +824,33 @@ async function saveFlags(id){
     showToast(j.error||'Error al guardar','error');
   }
 }
+
+let opList=[];
+async function loadOp(){
+  const r=await fetch('/api/admin/opiniones'); if(!r.ok) throw 0;
+  opList=(await r.json()).opiniones||[];
+  const n=opList.filter(o=>o.status==='pending'&&o.public).length, c=document.getElementById('opCount');
+  c.textContent=n; c.hidden=!n;
+}
+async function openOpModal(){
+  const body=document.getElementById('opBody'); document.getElementById('opModal').style.display='flex';
+  try{ await loadOp(); }catch(e){ body.innerHTML='<div class="empty">Error al cargar las opiniones</div>'; return; }
+  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const est=o=>!o.public?'🔒 Privada: solo la ves tú':o.status==='published'?'✅ En la página':o.status==='hidden'?'🙈 Oculta':'⏳ Por revisar';
+  body.innerHTML=opList.length?opList.map((o,i)=>`<div style="border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px;margin-bottom:10px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><b>${esc(o.login)}</b><span style="color:var(--yellow);letter-spacing:2px;">${'★'.repeat(o.stars)}${'☆'.repeat(5-o.stars)}</span><span style="margin-left:auto;font-size:12px;color:var(--text-dim);">${est(o)}</span></div>
+    <div style="margin:8px 0;font-size:14px;line-height:1.5;overflow-wrap:anywhere;">“${esc(o.text)}”</div>
+    ${o.public?`${o.status!=='published'?`<button class="op-btn si" onclick="setOp(${i},'published')">Publicar</button> `:''}${o.status!=='hidden'?`<button class="op-btn" onclick="setOp(${i},'hidden')">Ocultar</button>`:''}`:''}</div>`).join('')
+    :'<div class="empty">Todavía nadie ha dejado su opinión.</div>';
+}
+async function setOp(i,status){
+  const o=opList[i];
+  const r=await fetch('/api/admin/opiniones/'+encodeURIComponent(o.id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status,at:o.at})}).catch(()=>null);
+  const j=r?await r.json().catch(()=>({})):{};
+  if(r&&r.ok) showToast(status==='published'?'Publicada ✓ Sale en la página en unos minutos':'Oculta ✓'); else showToast(j.error||'Error','error');
+  openOpModal();
+}
+loadOp().catch(()=>{});
 
 async function openLogModal(){
   const body=document.getElementById('logBody');

@@ -1584,7 +1584,7 @@ async function loadOverviewLive() {
   renderMoveCard(); renderBotCard(); checkBotChat();
   renderOverviewSubathon();
   loadPlanCard();
-  loadRefCard();
+  loadOpCard(); loadRefCard();
   const u = encodeURIComponent(streamerData?.twitch_username || '');
   // Meta
   try {
@@ -2626,6 +2626,49 @@ async function startProTrial() {
     setTimeout(() => location.reload(), 900); // recargar para que todo el dashboard se vea como Pro
   } catch (e) { showToast('Error de conexión', 'error'); }
 }
+
+// ── Tu opinión de SilklyBot (Inicio): sale después de unos directos ──
+let opData = null, opStars = 0, opOpen = false;
+async function loadOpCard() {
+  const box = document.getElementById('opCard'); if (!box) return;
+  if (viewingAsChannel) { box.innerHTML = ''; return; }
+  try { const r = await fetch('/api/opinion'); if (!r.ok) return; opData = await r.json(); } catch (e) { return; }
+  opStars = opData.review?.stars || 0; opOpen = !opData.review; renderOpCard();
+}
+function opStarsHtml() { return [1, 2, 3, 4, 5].map(n => `<button type="button" onclick="opPick(${n})" aria-label="${n} de 5 estrellas" aria-pressed="${n === opStars}" style="background:none;border:0;cursor:pointer;padding:4px;min-width:40px;min-height:44px;font-size:30px;line-height:1;color:${n <= opStars ? 'var(--yellow)' : 'var(--text-dim)'};">${n <= opStars ? '★' : '☆'}</button>`).join(''); }
+function opPick(n) { opStars = n; document.getElementById('opStars').innerHTML = opStarsHtml(); document.querySelectorAll('#opStars button')[n - 1].focus(); }
+function renderOpCard() {
+  const box = document.getElementById('opCard'), rv = opData?.review;
+  if (!opData?.can) { box.innerHTML = ''; return; }
+  const head = '<div class="panel" style="margin-bottom:16px;"><div class="panel-header"><span class="panel-title-text">⭐ ¿Qué te parece SilklyBot?</span></div><div class="panel-body">';
+  if (!opOpen) {
+    const st = !rv.public ? 'Solo la ve el equipo de SilklyBot' : rv.status === 'published' ? 'Ya sale en la página' : rv.status === 'hidden' ? 'No está publicada' : 'La estamos revisando';
+    box.innerHTML = head + `<div style="color:var(--yellow);font-size:18px;letter-spacing:2px;">${'★'.repeat(rv.stars)}${'☆'.repeat(5 - rv.stars)}</div>
+      <div translate="no" style="font-size:14px;margin:6px 0;overflow-wrap:anywhere;">“${goalEsc(rv.text)}”</div><div style="font-size:12px;color:var(--text-dim);margin-bottom:12px;">${st}</div>
+      <button class="btn btn-secondary" onclick="opOpen=true;renderOpCard()">Cambiar</button> <button class="btn btn-secondary" onclick="opDelete()">Quitar mi opinión</button></div></div>`;
+    return;
+  }
+  box.innerHTML = head + `<div style="font-size:13px;color:var(--text-dim);line-height:1.6;">Dinos la verdad, buena o mala: nos ayuda a mejorar.</div>
+    <div id="opStars" style="margin:4px 0 8px -4px;">${opStarsHtml()}</div>
+    <textarea class="form-input" id="opText" rows="3" maxlength="${opData.max || 200}" aria-label="Tu opinión" placeholder="Escribe una frase corta..." style="width:100%;resize:vertical;"></textarea>
+    <label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;margin:10px 0 14px;cursor:pointer;"><input type="checkbox" id="opPublic" ${rv?.public ? 'checked' : ''} style="margin-top:3px;"><span>Puede salir en la página de SilklyBot con mi nombre y mi foto</span></label>
+    <button class="btn btn-primary" id="opSend" onclick="opSave()">Enviar opinión</button>${rv ? ' <button class="btn btn-secondary" onclick="opStars=opData.review.stars;opOpen=false;renderOpCard()">Cancelar</button>' : ''}</div></div>`;
+  document.getElementById('opText').value = rv?.text || '';
+}
+async function opPost(body, ok) {
+  try {
+    const r = await fetch('/api/opinion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({}));
+    if (!r.ok) return showToast(j.error || 'Error al guardar', 'error');
+    showToast(ok); await loadOpCard();
+  } catch (e) { showToast('Error de conexión', 'error'); }
+}
+async function opSave() {
+  const text = document.getElementById('opText').value.trim(), b = document.getElementById('opSend');
+  if (!opStars) return showToast('Elige cuántas estrellas le das', 'error');
+  if (text.length < 10) return showToast('Escribe una frase de al menos 10 letras', 'error');
+  b.disabled = true; await opPost({ stars: opStars, text, public: document.getElementById('opPublic').checked }, '¡Gracias por tu opinión! 💜'); b.disabled = false;
+}
+function opDelete() { if (confirm('¿Quitar tu opinión? También sale de la página.')) opPost({ borrar: true }, 'Opinión quitada ✓'); }
 
 // ── Invita a un streamer (Inicio): link propio; los dos ganan días de Pro. Y si sale en la vitrina de la página principal ──
 async function loadRefCard() {
@@ -4019,6 +4062,7 @@ function renderMain() {
     <!-- Tu plan: uso y prueba gratis de Pro -->
     <div id="planCard"></div>
     <!-- Invita a un streamer -->
+    <div id="opCard"></div>
     <div id="refCard"></div>
 
     <div class="stats-grid">
