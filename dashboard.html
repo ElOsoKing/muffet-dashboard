@@ -2093,13 +2093,14 @@ function renderDiscord() {
   const grupos = [...new Set(s.canales.map(x => x.grupo))];
   const canales = grupos.map(g => { const o = s.canales.filter(x => x.grupo === g).map(x => `<option value="${x.id}" ${x.id === c.live_channel ? 'selected' : ''}># ${esc(x.nombre)}</option>`).join(''); return g ? `<optgroup label="${esc(g)}">${o}</optgroup>` : o; }).join('');
   const roles = `<option value="" ${c.live_role ? '' : 'selected'}>A nadie</option><option value="everyone" ${c.live_role === 'everyone' ? 'selected' : ''}>@everyone</option>` + s.roles.map(x => `<option value="${x.id}" translate="no" ${x.id === c.live_role ? 'selected' : ''}>@${esc(x.nombre)}</option>`).join('');
-  const faltaRol = c.live_role && (c.live_role === 'everyone' ? !s.todos : rol && !rol.suena);
+  const faltaRol = canal && !canal.menciona && c.live_role && !rol?.mencionable; // depende del canal, no del server
   box.innerHTML = panel(cabeza('Conectado')) + panel(`
-    ${canal?.falta.length ? aviso(`Al bot le faltan permisos en ese canal: <b>${canal.falta.map(p => `<span>${esc(p)}</span>`).join(', ')}</b>`) : d.error ? aviso(esc(d.error)) : c.live_channel && !canal ? aviso('El canal que elegiste ya no existe. Elige otro.') : ''}
-    ${faltaRol ? aviso('El aviso saldrá, pero ese rol no recibirá notificación. En Discord, activa "Permitir a cualquiera mencionar este rol" o dale al bot el permiso de mencionar.') : ''}
+    ${canal?.falta.length ? aviso(`Al bot le faltan permisos en ese canal: <b>${canal.falta.map(p => `<span>${esc(p)}</span>`).join(', ')}</b>`) : d.error ? aviso(esc(d.error)) : c.live_channel && !canal ? aviso('El canal que elegiste ya no existe o el bot no puede verlo. Elige otro.') : ''}
+    ${faltaRol ? aviso('El aviso saldrá, pero en ese canal no le sonará a nadie. En los permisos del canal, dale a SilklyBot el de mencionar roles.') : ''}
     <div class="toggle-row" style="gap:12px;margin-bottom:14px;"><div style="flex:1;min-width:0;"><div class="toggle-label">Avisar cuando empiezo un directo</div><div class="toggle-sub">Sale una sola vez por directo, aunque se te caiga el internet y vuelvas.</div></div>
       <label class="toggle"><input type="checkbox" id="dcOn" ${c.live_on ? 'checked' : ''} aria-label="Avisar cuando empiezo un directo" onchange="dcGuardar()"><span class="toggle-slider"></span></label></div>
-    <div class="form-group"><label class="form-label" for="dcCanal">Canal</label><select class="form-input" id="dcCanal" translate="no" onchange="dcGuardar()"><option value="">—</option>${canales}</select></div>
+    <div class="form-group"><label class="form-label" for="dcCanal">Canal</label><select class="form-input" id="dcCanal" translate="no" onchange="dcGuardar()"><option value="">—</option>${canales}</select>
+      ${s.ocultos ? '<div style="font-size:12px;color:var(--text-dim);margin-top:6px;line-height:1.6;">¿No ves un canal? Los privados no salen hasta que le des a SilklyBot permiso de verlos en Discord.</div>' : ''}</div>
     <div class="form-group"><label class="form-label" for="dcRol">A quién le suena</label><select class="form-input" id="dcRol" onchange="dcGuardar()">${roles}</select></div>
     <div class="form-group"><label class="form-label" for="dcMsg">Mensaje</label><textarea class="form-input" id="dcMsg" maxlength="500" rows="2" placeholder="${DC_MSG}" onchange="dcGuardar()">${esc(c.live_message || '')}</textarea>
       <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> <code>{juego}</code> <code>{link}</code></div></div>
