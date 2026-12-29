@@ -24,6 +24,7 @@ before(async () => {
     pedidos.push([q.url, b, q.headers.authorization]);
     if (q.url === '/api/oauth2/token') return b.includes('code=frenado') ? manda(429, {}) : manda(b.includes('code=bueno') ? 200 : 400, b.includes('code=bueno') ? { access_token: 'x', guild: { id: '55555', name: 'La Cueva' } } : {});
     if (JSON.parse(b).secret !== 'b') return manda(403, {});
+    if (q.url === '/canjear') assert.deepEqual(Object.keys(JSON.parse(b)).sort(), ['code', 'redirect_uri', 'secret']); // la clave de Discord no viaja
     if (q.url === '/canjear') return manda(200, JSON.parse(b).code === 'frenado' ? { status: 200, guild: { id: '66666', name: 'Otro' } } : { status: 400, guild: null });
     if (codigo) return manda(409, { codigo });
     manda(200, q.url === '/servidor' ? { dentro, nombre: 'La Cueva', canales: [{ id: 'c1', nombre: 'avisos', grupo: '', falta: [] }], roles: [{ id: 'r1', nombre: 'Avisos', suena: true }] } : { ok: true });

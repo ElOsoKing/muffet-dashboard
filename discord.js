@@ -28,12 +28,12 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
   const ERRORES = { 'sin-bot': 'El bot ya no está en tu server. Conéctalo otra vez.', 'sin-canal': 'Elige un canal para los avisos.', permisos: 'Al bot le faltan permisos en ese canal.' };
   const error = (res, e) => res.status(e.codigo ? 409 : 502).json({ error: ERRORES[e.codigo] || 'El bot de Discord no responde. Intenta en un momento.' });
 
-  // Discord dice qué server autorizó la persona. Si frena a esta página (429: Render comparte su dirección con otras), lo pregunta el bot desde la suya
+  // Discord dice qué server autorizó la persona. Si frena a esta página (429: Render comparte su dirección con otras), lo pregunta el bot desde la suya, con su propia clave
   async function canjear(code) {
     const r = await fetch(API + '/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + Buffer.from(`${ID}:${SECRETO}`).toString('base64') },
       body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: VUELTA }).toString() }).catch(() => null);
     let status = r?.status, g = (await r?.json().catch(() => null))?.guild;
-    if (!r || status === 429) ({ status, guild: g } = await bot('/canjear', { client_id: ID, client_secret: SECRETO, code, redirect_uri: VUELTA }));
+    if (!r || status === 429) ({ status, guild: g } = await bot('/canjear', { code, redirect_uri: VUELTA }));
     if (status !== 200 || !/^\d{5,25}$/.test(g?.id)) throw new Error('Discord respondió ' + status);
     return g;
   }
