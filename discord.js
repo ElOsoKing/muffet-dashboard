@@ -1,13 +1,15 @@
 // ══════════════════════════════════════════
 //  DISCORD: conectar el server del streamer y elegir cómo avisa cuando está en vivo.
-//  La página guarda los ajustes en la tabla discord_guilds; quien avisa es el bot de Discord (repo silkly-discord).
+//  También los roles de VIP y mod, y el canal #vincular.
+//  La página guarda los ajustes en la tabla discord_guilds; quien avisa y pone los roles es el bot de Discord (repo silkly-discord).
 //  El server sale de la respuesta de Discord, nunca del navegador: solo lo conecta quien puede administrarlo.
 // ══════════════════════════════════════════
 const ID = process.env.DISCORD_CLIENT_ID, SECRETO = process.env.DISCORD_CLIENT_SECRET;
 const BOT = (process.env.DISCORD_BOT_URL || '').replace(/\/$/, '');
 const API = process.env.DISCORD_API || 'https://discord.com/api/v10'; // se cambia solo en las pruebas
 const PERMISOS = 1024 + 2048 + 16384 + 131072; // ver canales, enviar mensajes, insertar enlaces y mencionar roles
-const COLS = 'guild_id,guild_name,live_on,live_channel,live_role,live_message,last_error';
+const PERMISOS_ROLES = PERMISOS + 16 + 268435456; // además: crear el canal #vincular y dar roles. Solo se piden si el streamer lo quiere
+const COLS = 'guild_id,guild_name,live_on,live_channel,live_role,live_message,last_error,roles_on,vip_role,mod_role,link_channel,link_text,roles_error,twitch_refresh';
 
 const path = require('path');
 
@@ -27,7 +29,8 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
     if (!r.ok) throw Object.assign(new Error('bot ' + r.status), { codigo: d.codigo });
     return d;
   }
-  const ERRORES = { 'sin-bot': 'El bot ya no está en tu server. Conéctalo otra vez.', 'sin-canal': 'Elige un canal para los avisos.', permisos: 'Al bot le faltan permisos en ese canal.' };
+  const ERRORES = { 'sin-bot': 'El bot ya no está en tu server. Conéctalo otra vez.', 'sin-canal': 'Elige un canal para los avisos.', permisos: 'Al bot le faltan permisos en ese canal.', 'permisos-canal': 'Al bot le falta permiso para crear el canal o escribir en él.', creando: 'Ya lo estoy haciendo, espera un momento.' };
+  const avisaBot = (ruta, datos) => bot(ruta, datos).catch((e) => console.error('[discord]', ruta, e.message)); // si no contesta, el bot lo ve solo en su próxima vuelta
   const error = (res, e) => res.status(e.codigo ? 409 : 502).json({ error: ERRORES[e.codigo] || 'El bot de Discord no responde. Intenta en un momento.' });
 
   // Discord dice qué server autorizó la persona. Si frena a esta página (429: Render comparte su dirección con otras), lo pregunta el bot desde la suya, con su propia clave
@@ -40,9 +43,10 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
     return g;
   }
 
-  app.get('/auth/discord', requireAuth, (req, res) => {
+  app.get('/auth/discord', requireAuth, async (req, res) => {
     if (!listo) return res.redirect('/dashboard?discord=nolisto');
-    const q = new URLSearchParams({ client_id: ID, response_type: 'code', redirect_uri: VUELTA, scope: 'bot applications.commands', permissions: String(PERMISOS), state: newOauthState(req, 'discord') });
+    const f = req.query.roles === '1' ? await fila(yo(req)).catch(() => null) : null; // pedir más permisos en el server que ya tiene
+    const q = new URLSearchParams({ client_id: ID, response_type: 'code', redirect_uri: VUELTA, scope: 'bot applications.commands', permissions: String(f?.guild_id ? PERMISOS_ROLES : PERMISOS), state: newOauthState(req, 'discord'), ...(f?.guild_id ? { guild_id: f.guild_id, disable_guild_select: 'true' } : {}) });
     req.session.save(() => res.redirect('https://discord.com/oauth2/authorize?' + q));
   });
 
@@ -66,6 +70,7 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
     const t = twitchDe(req); if (!t) return res.status(401).json({ error: 'Inicia sesión con Twitch primero' });
     const r = await links('DELETE', deTwitch(t.id)).catch(() => null);
     if (!r?.ok) return res.status(500).json({ error: 'No se pudo desvincular' });
+    for (const x of await r.json().catch(() => [])) await avisaBot('/soltar', { discord_user_id: x.discord_user_id }); // le quita los roles que puso
     res.json({ success: true });
   });
   app.get('/vincular/discord', (req, res) => {
@@ -84,6 +89,9 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
       const quita = await links('DELETE', `or=(twitch_user_id.eq.${encodeURIComponent(t.id)},discord_user_id.eq.${u.id})`);
       const pon = quita.ok && await links('POST', '', { discord_user_id: u.id, discord_name: String(u.name || '').slice(0, 64), twitch_user_id: String(t.id), twitch_login: t.login, twitch_name: String(t.name || t.login).slice(0, 64) });
       if (!pon || !pon.ok) throw new Error('Supabase ' + (pon || quita).status);
+      // Si alguna cuenta estaba vinculada con otra, a esa se le quitan los roles; a esta se le ponen ya
+      for (const x of await quita.json().catch(() => [])) if (x.discord_user_id !== u.id || x.twitch_user_id !== String(t.id)) await avisaBot('/soltar', { discord_user_id: x.discord_user_id });
+      await avisaBot('/roles', { discord_user_id: u.id });
       res.redirect('/vincular?r=ok');
     } catch (e) { console.error('[vincular]', e.message); res.redirect('/vincular?r=error'); }
   }
@@ -97,7 +105,7 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
       const antes = await fila(yo(req));
       if (antes?.falta) throw new Error('falta la tabla discord_guilds');
       const datos = { twitch_id: yo(req), guild_id: g.id, guild_name: String(g.name || '').slice(0, 100), last_error: null };
-      if (antes && antes.guild_id !== g.id) Object.assign(datos, { live_on: false, live_channel: null, live_role: null }); // otro server: sus canales son otros
+      if (antes && antes.guild_id !== g.id) Object.assign(datos, { live_on: false, live_channel: null, live_role: null, roles_on: false, vip_role: null, mod_role: null, link_channel: null, link_message: null, roles_error: null }); // otro server: sus canales y roles son otros
       const up = await db('POST', 'on_conflict=twitch_id', datos);
       if (!up.ok) throw new Error('Supabase ' + up.status);
       res.redirect('/dashboard?discord=ok');
@@ -111,8 +119,10 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
       const f = await fila(yo(req));
       if (f?.falta) return res.json({ listo: false });
       if (!f) return res.json({ listo: true, conectado: false });
+      const { twitch_refresh, ...config } = f; // ese permiso nunca sale de aquí
+      config.twitch = !!twitch_refresh;
       const servidor = await bot('/servidor', { guild_id: f.guild_id }).catch(() => null); // null = el bot no responde
-      res.json({ listo: true, conectado: true, config: f, servidor, error: ERRORES[f.last_error] || null });
+      res.json({ listo: true, conectado: true, config, servidor, error: ERRORES[f.last_error] || null });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -150,7 +160,60 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
     try {
       const r = await db('DELETE', `twitch_id=eq.${encodeURIComponent(yo(req))}`);
       if (!r.ok) throw new Error('No se pudo desconectar');
+      await fetch(`${SUPABASE_URL}/rest/v1/discord_role_grants?twitch_id=eq.${encodeURIComponent(yo(req))}`, { method: 'DELETE', headers: sbHeaders }).catch(() => {}); // los roles se quedan puestos, pero ya no son cosa del bot
       res.json({ success: true });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+
+  // ── Roles de VIP y mod ──
+  app.post('/api/discord/roles', requireAuth, async (req, res) => {
+    let f, s;
+    try {
+      f = await fila(yo(req));
+      if (!f || f.falta) return res.status(400).json({ error: 'Primero conecta tu server de Discord' });
+      s = await bot('/servidor', { guild_id: f.guild_id });
+    } catch (e) { return error(res, e); }
+    if (!s.dentro) return error(res, { codigo: 'sin-bot' });
+    try {
+      const b = req.body || {}, on = b.roles_on === true, vip = String(b.vip_role || ''), mod = String(b.mod_role || '');
+      for (const id of [vip, mod].filter(Boolean)) {
+        const r = s.roles.find((x) => x.id === id);
+        if (!r) return res.status(400).json({ error: 'Ese rol no es de tu server' });
+        if (r.alto || r.fuerte) return res.status(400).json({ error: 'SilklyBot no puede dar ese rol' });
+      }
+      if (on && !f.twitch_refresh) return res.status(409).json({ error: 'Primero da el permiso de Twitch' });
+      if (on && !s.puede?.roles) return res.status(409).json({ error: 'A SilklyBot le falta el permiso de dar roles en Discord' });
+      if (on && !vip && !mod) return res.status(400).json({ error: 'Elige al menos un rol' });
+      const up = await db('PATCH', `twitch_id=eq.${encodeURIComponent(yo(req))}`, { roles_on: on, vip_role: vip || null, mod_role: mod || null });
+      if (!up.ok || !(await up.json()).length) throw new Error('No se pudo guardar');
+      if (on) await avisaBot('/roles', { guild_id: f.guild_id });
+      res.json({ success: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // ── El canal #vincular, con su mensaje y su botón: lo crea o lo actualiza el bot ──
+  app.post('/api/discord/apartado', requireAuth, async (req, res) => {
+    try {
+      const up = await db('PATCH', `twitch_id=eq.${encodeURIComponent(yo(req))}`, { link_text: String(req.body?.link_text || '').trim().slice(0, 1000) || null });
+      if (!up.ok) throw new Error('No se pudo guardar');
+      if (!(await up.json()).length) return res.status(400).json({ error: 'Primero conecta tu server de Discord' });
+      res.json({ success: true, ...(await bot('/apartado', { twitch_id: yo(req) })) });
+    } catch (e) { error(res, e); }
+  });
+
+  // Regreso de Twitch con el permiso para leer VIPs y mods. Va aparte de la sesión normal: solo lo usa el bot de Discord
+  async function permisoTwitch(req, res, t) {
+    const u = req.session.user;
+    if (!u) return res.redirect('/');
+    try {
+      if (!t?.refresh_token) throw new Error('Twitch no dio el permiso');
+      const v = await (await fetch('https://id.twitch.tv/oauth2/validate', { headers: { Authorization: `OAuth ${t.access_token}` } })).json();
+      if (String(v.user_id) !== String(u.id)) return res.redirect('/dashboard?discord=otracuenta');
+      if (!['channel:read:vips', 'moderation:read'].every((x) => (v.scopes || []).includes(x))) throw new Error('faltan permisos');
+      const up = await db('PATCH', `twitch_id=eq.${encodeURIComponent(u.id)}`, { twitch_refresh: t.refresh_token, roles_error: null });
+      if (!up.ok || !(await up.json()).length) throw new Error('Supabase ' + up.status);
+      res.redirect('/dashboard?discord=twitch');
+    } catch (e) { console.error('[discord] permiso de Twitch:', e.message); res.redirect('/dashboard?discord=errortwitch'); }
+  }
+  return { permisoTwitch };
 };

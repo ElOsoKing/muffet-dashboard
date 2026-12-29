@@ -759,7 +759,7 @@ function startBotAuth(kind, extraScopes) {
   const redirectUri = BASE_URL + '/auth/twitch/callback';
   const scopes = extraScopes || 'user:read:chat user:write:chat user:bot';
   // force_verify: Twitch pregunta con qué cuenta entrar, así puedes elegir la cuenta del bot en vez de la tuya
-  const url = `https://id.twitch.tv/oauth2/authorize?client_id=${TWITCH_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${state}${kind === 'channelbot' ? '' : '&force_verify=true'}`;
+  const url = `https://id.twitch.tv/oauth2/authorize?client_id=${TWITCH_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${state}${['channelbot', 'discordroles'].includes(kind) ? '' : '&force_verify=true'}`;
   req.session.save(() => res.redirect(url));
   };
 }
@@ -768,6 +768,8 @@ app.get('/auth/twitch/bot', requireAdmin, startBotAuth('main'));
 app.get('/auth/twitch/custom-bot', requireAuth, startBotAuth('custom'));
 // El streamer da permiso a Muffet (channel:bot) con SU cuenta: así el bot principal puede enviar con insignia sin ser moderador
 app.get('/auth/twitch/channel-bot', requireAuth, startBotAuth('channelbot', 'channel:bot'));
+// Leer los VIPs y mods del canal, para ponerles su rol en Discord (ver discord.js)
+app.get('/auth/twitch/discord-roles', requireAuth, startBotAuth('discordroles', 'channel:read:vips moderation:read'));
 app.get('/api/channel-bot-status', requireAuth, async (req, res) => {
   const g = await getSetting('channel_bot:' + String(req.session.user.username).toLowerCase());
   res.json({ authorized: !!g, at: g?.authorized_at || null });
@@ -906,6 +908,7 @@ async function handleBotAuthCallback(req, res, code, kind, ownerId) {
 
 app.get('/auth/twitch/callback', async (req, res) => {
   const { code, error } = req.query;
+  if ((error || !code) && req.session.user && req.session.botAuthKind === 'discordroles') { delete req.session.botAuthKind; delete req.session.botAuthState; return res.redirect('/dashboard?discord=errortwitch'); }
   if (error || !code) return res.redirect('/?error=auth');
   // ¿Viene del flujo "autorizar al bot"? (el state coincide con el que guardamos en tu sesión de admin)
   if (req.query.state && req.session.botAuthState && req.query.state === req.session.botAuthState) {
@@ -913,6 +916,11 @@ app.get('/auth/twitch/callback', async (req, res) => {
     const kind = req.session.botAuthKind || 'main'; delete req.session.botAuthKind;
     if (kind === 'viewer') return handleViewerCallback(req, res, code); // login de viewers (notas de voz): no crea cuenta de streamer
     if (kind === 'channelbot') return handleChannelBotCallback(req, res, code);
+    if (kind === 'discordroles') {
+      const t = await fetch('https://id.twitch.tv/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: TWITCH_CLIENT_ID, client_secret: TWITCH_SECRET, code, grant_type: 'authorization_code', redirect_uri: BASE_URL + '/auth/twitch/callback' }).toString() }).then(r => r.json()).catch(() => null);
+      return discord.permisoTwitch(req, res, t);
+    }
     return handleBotAuthCallback(req, res, code, kind);
   }
   // Flujo con enlace firmado (ventana de incógnito, sin sesión)
@@ -1313,7 +1321,7 @@ app.post('/api/admin/delete/:id', requireAdmin, async (req, res) => {
     for (const t of ['missions_config', 'viewer_missions']) await fetch(`${SUPABASE_URL}/rest/v1/${t}?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }).catch(() => {});
     try { await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }); } catch (e) {}
     // Propinas, notas de voz y sesiones de los paneles (la política de privacidad promete borrarlas)
-    for (const q of [`tips?streamer=eq.${encodeURIComponent(login)}`, `voice_notes?streamer=eq.${encodeURIComponent(login)}`, `dock_sessions?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_guilds?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_links?twitch_user_id=eq.${encodeURIComponent(row.twitch_id)}`]) {
+    for (const q of [`tips?streamer=eq.${encodeURIComponent(login)}`, `voice_notes?streamer=eq.${encodeURIComponent(login)}`, `dock_sessions?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_guilds?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_links?twitch_user_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_role_grants?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`]) {
       await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } })
         .then(r => { if (!r.ok) console.error('[eliminar cuenta]', q.split('?')[0], r.status); }).catch(e => console.error('[eliminar cuenta]', e.message));
     }
@@ -5819,7 +5827,7 @@ app.post('/api/clips-auto', requireAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-require('./discord')({ app, requireAuth, newOauthState, takeOauthState, BASE_URL, BOT_SECRET, SUPABASE_URL, sbHeaders }); // sección Discord
+const discord = require('./discord')({ app, requireAuth, newOauthState, takeOauthState, BASE_URL, BOT_SECRET, SUPABASE_URL, sbHeaders }); // sección Discord
 
 // ── Meter o sacar el bot del chat (feature_flags.bot_off). Sin esa marca, el bot está dentro: así siguen los canales de siempre ──
 app.get('/api/bot/chat', requireAuth, async (req, res) => {

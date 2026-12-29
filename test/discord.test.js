@@ -17,7 +17,7 @@ before(async () => {
     if (t === 'discord_links' && !tabla) return manda(404, {});
     if (t === 'discord_links' && q.method === 'POST') { T.push(JSON.parse(b)); return manda(201, [JSON.parse(b)]); }
     const o = u.searchParams.get('or'); // or=(a.eq.1,b.eq.2)
-    if (o) { const c = o.slice(1, -1).split(',').map((x) => x.split('.eq.')); db[t] = T.filter((x) => !c.some(([k, v]) => String(x[k]) === v)); return manda(200, []); }
+    if (o) { const c = o.slice(1, -1).split(',').map((x) => x.split('.eq.')), sale = (x) => c.some(([k, v]) => String(x[k]) === v); db[t] = T.filter((x) => !sale(x)); return manda(200, T.filter(sale)); }
     const f = T.filter((x) => [...u.searchParams].every(([k, v]) => !v.startsWith('eq.') || String(x[k]) === v.slice(3)));
     if (q.method === 'POST') { const d = JSON.parse(b), k = t === 'web_sessions' ? 'sid' : 'twitch_id', v = T.find((x) => x[k] === d[k]); v ? Object.assign(v, d) : T.push(d); return manda(201, [v || d]); }
     if (q.method === 'PATCH') f.forEach((x) => Object.assign(x, JSON.parse(b)));
@@ -32,7 +32,7 @@ before(async () => {
     if (q.url === '/canjear' && /^yo/.test(JSON.parse(b).code)) return manda(200, JSON.parse(b).code === 'yomal' ? { status: 400, guild: null, usuario: null } : { status: 200, guild: null, usuario: { id: JSON.parse(b).code.slice(2), name: 'dc' + JSON.parse(b).code.slice(2) } });
     if (q.url === '/canjear') return manda(200, JSON.parse(b).code === 'frenado' ? { status: 200, guild: { id: '66666', name: 'Otro' } } : { status: 400, guild: null });
     if (codigo) return manda(409, { codigo });
-    manda(200, q.url === '/servidor' ? { dentro, nombre: 'La Cueva', canales: [{ id: 'c1', nombre: 'avisos', grupo: '', falta: [], menciona: true }], ocultos: 0, roles: [{ id: 'r1', nombre: 'Avisos', mencionable: true }] } : { ok: true });
+    manda(200, q.url === '/servidor' ? { dentro, nombre: 'La Cueva', canales: [{ id: 'c1', nombre: 'avisos', grupo: '', falta: [], menciona: true }], ocultos: 0, puede: { roles: true, canales: true }, roles: [{ id: 'r1', nombre: 'Avisos', mencionable: true }, { id: 'r2', nombre: 'Admin', fuerte: true }, { id: 'r3', nombre: 'Alto', alto: true }] } : { ok: true });
   });
   const X = `http://127.0.0.1:${ext.address().port}`;
   app = fork(path.join(__dirname, '..', 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, BOT_SECRET: 'b', BOT_URL: 'http://127.0.0.1:9', SUPABASE_URL: `http://127.0.0.1:${sb.address().port}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'id', BASE_URL: U, DISCORD_CLIENT_ID: 'cid', DISCORD_CLIENT_SECRET: 'sec', DISCORD_BOT_URL: X, DISCORD_API: X + '/api' } });
@@ -104,4 +104,32 @@ test('vincular: hacen falta las dos cuentas en el mismo navegador, y cada una va
   assert.equal((await pide('/api/vincular', 'wolf', 'DELETE')).status, 200); assert.equal(db.discord_links.length, 0);
   tabla = false; assert.deepEqual(await (await pide('/api/vincular', 'nee')).json(), { listo: false }); tabla = true;
   const l = new URL((await pide('/auth/viewer?next=/vincular&otra=1')).headers.get('location')); assert.equal(l.searchParams.get('force_verify'), 'true');
+});
+
+test('roles: solo los del server que el bot puede dar, y solo con el permiso de Twitch, que nunca sale de la página', async () => {
+  await vuelta('nee'); const f = () => db.discord_guilds.find((x) => x.twitch_id === '1');
+  const g = async (b) => (await pide('/api/discord/roles', 'nee', 'POST', b)).status;
+  assert.equal(await g({ roles_on: true, vip_role: 'r1' }), 409); // falta Twitch
+  f().twitch_refresh = 'LLAVE';
+  assert.deepEqual([await g({ roles_on: true }), await g({ vip_role: 'ajeno' }), await g({ mod_role: 'r2' }), await g({ mod_role: 'r3' })], [400, 400, 400, 400]);
+  assert.equal(await g({ roles_on: true, vip_role: 'r1', twitch_id: '2' }), 200); assert.deepEqual([f().roles_on, f().vip_role, f().mod_role], [true, 'r1', null]);
+  assert.equal(pedidos.at(-1)[0], '/roles');
+  const t = await (await pide('/api/discord', 'nee')).text(); assert.ok(!t.includes('LLAVE')); assert.equal(JSON.parse(t).config.twitch, true);
+  for (const p of ['/api/discord/roles', '/api/discord/apartado']) assert.equal((await pide(p, null, 'POST', {})).status, 302);
+  const n = new URL((await pide('/auth/discord?roles=1', 'nee')).headers.get('location')).searchParams;
+  assert.deepEqual([n.get('permissions'), n.get('guild_id')], [String(150528 + 16 + 268435456), '55555']);
+  const tw = new URL((await pide('/auth/twitch/discord-roles', 'nee')).headers.get('location')).searchParams; assert.equal(tw.get('scope'), 'channel:read:vips moderation:read');
+  assert.equal((await pide('/auth/twitch/callback?error=access_denied', 'nee')).headers.get('location'), '/dashboard?discord=errortwitch');
+});
+test('apartado: guarda el mensaje y lo pide al bot; al desvincular o cambiar de cuenta se sueltan los roles', async () => {
+  assert.equal((await pide('/api/discord/apartado', 'nee', 'POST', { link_text: ' hola ' })).status, 200); assert.equal(db.discord_guilds[0].link_text, 'hola');
+  assert.deepEqual([pedidos.at(-1)[0], JSON.parse(pedidos.at(-1)[1]).twitch_id], ['/apartado', '1']);
+  assert.equal((await pide('/api/discord/apartado', 'wolf', 'POST', {})).status, 400);
+  codigo = 'permisos-canal'; assert.equal((await pide('/api/discord/apartado', 'nee', 'POST', {})).status, 409); codigo = null;
+  const une = async (sid, c) => { const q = new URL((await pide('/vincular/discord', sid)).headers.get('location')).searchParams; pedidos.length = 0; await pide(`/discord/callback?code=yo${c}&state=${q.get('state')}`, sid); return pedidos.map(([r, b]) => r + (JSON.parse(b).discord_user_id || '')); };
+  assert.deepEqual(await une('nee', '11111'), ['/canjear', '/roles11111']);
+  assert.deepEqual(await une('nee', '11111'), ['/canjear', '/roles11111']); // la misma: no se le quita nada
+  assert.deepEqual(await une('nee', '22222'), ['/canjear', '/soltar11111', '/roles22222']);
+  pedidos.length = 0; await pide('/api/vincular', 'nee', 'DELETE'); assert.deepEqual([pedidos[0][0], JSON.parse(pedidos[0][1]).discord_user_id], ['/soltar', '22222']);
+  db.discord_role_grants = [{ twitch_id: '1' }, { twitch_id: '2' }]; await pide('/api/discord', 'nee', 'DELETE'); assert.deepEqual(db.discord_role_grants, [{ twitch_id: '2' }]);
 });

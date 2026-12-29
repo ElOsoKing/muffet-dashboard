@@ -844,6 +844,9 @@ async function loadData() {
   if (dcVuelta) {
     history.replaceState(null, '', location.pathname);
     if (dcVuelta === 'ok') showToast('Discord conectado ✓ Ahora elige el canal');
+    else if (dcVuelta === 'twitch') showToast('Permiso de Twitch listo ✓ Ahora elige los roles');
+    else if (dcVuelta === 'otracuenta') showToast('Diste el permiso con otra cuenta de Twitch. Usa la de tu canal', 'error');
+    else if (dcVuelta === 'errortwitch') showToast('Twitch no dio el permiso. Intenta otra vez', 'error');
     else if (dcVuelta === 'error') showToast('No se pudo conectar Discord. Intenta otra vez', 'error');
   }
   showSection(savedSection);
@@ -2105,7 +2108,51 @@ function renderDiscord() {
     <div class="form-group"><label class="form-label" for="dcMsg">Mensaje</label><textarea class="form-input" id="dcMsg" maxlength="500" rows="2" placeholder="${DC_MSG}" onchange="dcGuardar()">${esc(c.live_message || '')}</textarea>
       <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> <code>{juego}</code> <code>{link}</code></div></div>
     <button class="btn btn-secondary" style="min-height:44px;" onclick="dcProbar(this)" ${canal ? '' : 'disabled'}>Mandar aviso de prueba</button>
-    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`);
+    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`) + dcRoles(panel, aviso);
+}
+// Vincular cuentas: el canal #vincular y los roles de VIP y mod
+function dcRoles(panel, aviso) {
+  const { config: c, servidor: s } = dcData, titulo = (t, sub) => `<div class="toggle-label">${t}</div><div class="toggle-sub" style="margin-bottom:14px;line-height:1.6;">${sub}</div>`;
+  const boton = (href, t) => `<a class="btn btn-primary" style="text-decoration:none;min-height:44px;display:inline-flex;align-items:center;" href="${href}">${t}</a>`;
+  const suCanal = s.canales.find(x => x.id === c.link_channel);
+  const sinPermiso = !s.puede?.roles || !s.puede?.canales;
+  const pedir = aviso('Para esto SilklyBot necesita dos permisos más en tu server: gestionar canales y gestionar roles.') + boton('/auth/discord?roles=1', 'Dar permisos en Discord');
+  const canal = titulo('Canal para vincularse', 'SilklyBot crea el canal #vincular con un mensaje y un botón, para que tu gente conecte su Twitch con su Discord. Solo el bot puede escribir ahí.')
+    + (sinPermiso && !suCanal ? pedir : `<div class="form-group"><label class="form-label" for="dcTexto">Mensaje</label><textarea class="form-input" id="dcTexto" maxlength="1000" rows="3" placeholder="Toca el botón y confirma tu Twitch y tu Discord. Se hace una sola vez.">${esc(c.link_text || '')}</textarea></div>
+      <button class="btn ${suCanal ? 'btn-secondary' : 'btn-primary'}" style="min-height:44px;" onclick="dcApartado(this)">${suCanal ? 'Actualizar mensaje' : 'Crear canal #vincular'}</button>
+      ${suCanal ? `<div style="font-size:12px;color:var(--text-dim);margin-top:8px;"><span>Está en</span> <b translate="no">#${esc(suCanal.nombre)}</b></div>` : ''}`);
+  const op = (id) => '<option value="">Ninguno</option>' + s.roles.map(x => `<option value="${x.id}" translate="no" ${x.id === id ? 'selected' : x.alto || x.fuerte ? 'disabled' : ''}>@${esc(x.nombre)}</option>`).join('');
+  const mal = c.roles_on && [c.vip_role, c.mod_role].some(id => id && s.roles.find(x => x.id === id && !x.alto && !x.fuerte) === undefined);
+  const roles = titulo('Roles de VIP y mod', 'Quien vincule su Twitch y sea VIP o mod en tu canal recibe su rol solo. Si deja de serlo, se le quita. Los roles que diste a mano no se tocan.')
+    + (sinPermiso ? (suCanal ? pedir : '<div style="font-size:13px;color:var(--text-dim);">Primero da los permisos de arriba.</div>')
+      : !c.twitch || c.roles_error === 'twitch' ? (c.twitch ? aviso('El permiso de Twitch venció. Dalo otra vez para seguir poniendo roles.') : '') + `<div style="font-size:13px;color:var(--text-dim);line-height:1.6;margin-bottom:12px;">Twitch te pedirá permiso para que SilklyBot vea quiénes son tus VIPs y mods.</div>` + boton('/auth/twitch/discord-roles', 'Dar permiso en Twitch')
+      : `${mal || c.roles_error === 'rol' ? aviso('SilklyBot no puede dar alguno de estos roles. En Discord, entra a Ajustes del servidor → Roles y arrastra el rol SilklyBot por encima de ellos.') : ''}
+      <div class="form-group"><label class="form-label" for="dcVip">Rol para los VIP</label><select class="form-input" id="dcVip" onchange="dcGuardarRoles()">${op(c.vip_role)}</select></div>
+      <div class="form-group"><label class="form-label" for="dcMod">Rol para los mods</label><select class="form-input" id="dcMod" onchange="dcGuardarRoles()">${op(c.mod_role)}</select>
+        ${s.roles.some(x => x.alto || x.fuerte) ? '<div style="font-size:12px;color:var(--text-dim);margin-top:6px;line-height:1.6;">¿Un rol sale en gris? Está por encima de SilklyBot en tu lista de roles, o puede administrar el server. Esos el bot no los da.</div>' : ''}</div>
+      <div class="toggle-row" style="gap:12px;"><div style="flex:1;min-width:0;"><div class="toggle-label">Poner los roles solo</div><div class="toggle-sub">Si lo apagas, los roles que ya puso se quedan.</div></div>
+        <label class="toggle"><input type="checkbox" id="dcRolesOn" ${c.roles_on ? 'checked' : ''} aria-label="Poner los roles solo" onchange="dcGuardarRoles()"><span class="toggle-slider"></span></label></div>`);
+  return panel(canal) + panel(roles);
+}
+function dcGuardarRoles() {
+  const v = (i) => document.getElementById(i), datos = { roles_on: v('dcRolesOn').checked, vip_role: v('dcVip').value, mod_role: v('dcMod').value };
+  if (datos.roles_on && !datos.vip_role && !datos.mod_role) { if (dcData.config.roles_on) datos.roles_on = false; else { v('dcRolesOn').checked = false; showToast('Elige al menos un rol', 'error'); v('dcVip').focus(); return dcCola; } }
+  return dcCola = dcCola.then(async () => {
+    try { await dcPide('POST', '/api/discord/roles', datos); Object.assign(dcData.config, datos, { roles_error: null }); showToast('Guardado ✓'); dcPintar(); }
+    catch (e) { showToast(e.message, 'error'); loadDiscord(); }
+  });
+}
+async function dcApartado(b) {
+  if (dcBusy) return; dcBusy = true; b.disabled = true;
+  const link_text = document.getElementById('dcTexto').value;
+  try { await dcCola; await dcPide('POST', '/api/discord/apartado', { link_text }); showToast('Listo, ya está en tu Discord ✓'); dcData = { ...dcData }; await loadDiscord(); }
+  catch (e) { showToast(e.message, 'error'); b.disabled = false; }
+  dcBusy = false;
+}
+// Volver a dibujar sin perder un mensaje que se está escribiendo
+function dcPintar() {
+  const t = document.getElementById('dcTexto')?.value; renderDiscord();
+  const n = document.getElementById('dcTexto'); if (n && t !== undefined) n.value = t;
 }
 async function dcPide(metodo, ruta, datos) {
   const r = await fetch(ruta, { method: metodo, headers: { 'Content-Type': 'application/json' }, body: datos ? JSON.stringify(datos) : undefined }), d = await r.json().catch(() => ({}));
@@ -2118,7 +2165,7 @@ function dcGuardar() {
   if (on && !canal) { v('dcOn').checked = false; showToast('Elige un canal para los avisos.', 'error'); v('dcCanal').focus(); return dcCola; }
   const datos = { live_on: on, live_channel: canal, live_role: v('dcRol').value, live_message: v('dcMsg').value };
   return dcCola = dcCola.then(async () => { // de uno en uno
-    try { await dcPide('POST', '/api/discord', datos); Object.assign(dcData.config, datos); dcData.error = null; showToast('Guardado ✓'); renderDiscord(); return true; }
+    try { await dcPide('POST', '/api/discord', datos); Object.assign(dcData.config, datos); dcData.error = null; showToast('Guardado ✓'); dcPintar(); return true; }
     catch (e) { showToast(e.message, 'error'); loadDiscord(); return false; }
   });
 }
@@ -2129,7 +2176,7 @@ async function dcProbar(b) {
   dcBusy = false; const n = document.querySelector('#dcBody button[onclick^="dcProbar"]'); if (n) n.disabled = false;
 }
 async function dcDesconectar() {
-  if (!confirm('¿Desconectar tu Discord? Se borran estos ajustes y dejan de salir los avisos. El bot se queda en tu server hasta que lo saques desde Discord.')) return;
+  if (!confirm('¿Desconectar tu Discord? Se borran estos ajustes y dejan de salir los avisos. Los roles que ya puso y el canal #vincular se quedan. El bot sigue en tu server hasta que lo saques desde Discord.')) return;
   try { await dcPide('DELETE', '/api/discord'); dcData = null; showToast('Desconectado ✓'); loadDiscord(); } catch (e) { showToast(e.message, 'error'); }
 }
 
