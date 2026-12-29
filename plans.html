@@ -7,6 +7,17 @@
 <script src="/i18n.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SilklyBot — Planes</title>
+<meta name="description" content="Compara el plan gratis y el Pro de SilklyBot, el bot de Twitch con personalidad. Cancela cuando quieras.">
+<link rel="canonical" href="https://silklybot.com/plans">
+<meta property="og:url" content="https://silklybot.com/plans">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SilklyBot">
+<meta property="og:title" content="SilklyBot — Planes">
+<meta property="og:description" content="Compara el plan gratis y el Pro de SilklyBot, el bot de Twitch con personalidad. Cancela cuando quieras.">
+<meta property="og:image" content="https://silklybot.com/compartir.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -14,7 +25,7 @@
   --purple:#9147ff;--purple-dim:rgba(145,71,255,0.12);--purple-border:rgba(145,71,255,0.3);
   --purple-light:#b388ff;--green:#40d090;--yellow:#f0c060;--pink:#e05a7a;
   --bg:#0a0a0c;--bg2:#111113;--bg3:#17171a;--bg4:#0d0d0f;
-  --text:#eeeef5;--text-dim:#6b6b82;--text-muted:#2e2e3a;
+  --text:#eeeef5;--text-dim:#a2a2b8;--text-muted:#85859c;
   --sans:'Inter',sans-serif;--radius:14px;--radius-sm:8px;
 }
 html{scroll-behavior:smooth;}
@@ -31,7 +42,7 @@ body{background:var(--bg);font-family:var(--sans);color:var(--text);overflow-x:h
 
 /* NAV */
 nav{position:sticky;top:0;z-index:100;padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between;
-  background:rgba(10,10,12,0.85);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,0.05);margin:0 -24px 0;}
+  background:rgba(10,10,12,0.85);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,0.05);margin:0;}
 .nav-logo{display:flex;align-items:center;gap:10px;text-decoration:none;}
 .nav-logo img{width:38px;height:38px;filter:drop-shadow(0 0 8px rgba(145,71,255,0.5));}
 .nav-logo-text{font-size:16px;font-weight:700;color:var(--text);}
@@ -186,6 +197,7 @@ nav{position:sticky;top:0;z-index:100;padding:0 24px;height:64px;display:flex;al
 @media(max-width:680px){
   .compare-grid,.testi-grid{grid-template-columns:1fr;}
   .nav-links .nav-btn.ghost{display:none;}
+  nav{padding:0 14px;}.nav-btn{padding:8px 12px;white-space:nowrap;}
   .cta-final{padding:36px 24px;}
   .btn-secondary{display:none;}
   .duration-pill{padding:7px 14px;font-size:12px;}
@@ -421,6 +433,13 @@ nav{position:sticky;top:0;z-index:100;padding:0 24px;height:64px;display:flex;al
   </div>
 
 </div>
+
+<footer style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px 24px;padding:32px 20px;border-top:1px solid rgba(255,255,255,0.05);font-size:13px;position:relative;">
+  <a href="/" style="color:var(--text-dim);text-decoration:none;">Inicio</a>
+  <a href="/guia" style="color:var(--text-dim);text-decoration:none;">Guía</a>
+  <a href="/privacidad" style="color:var(--text-dim);text-decoration:none;">Privacidad</a>
+  <a href="/terminos" style="color:var(--text-dim);text-decoration:none;">Términos</a>
+</footer>
 
 <script>
 const plans = {

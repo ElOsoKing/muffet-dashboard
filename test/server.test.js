@@ -13,6 +13,7 @@ async function until(fn, ms = 8000) { const t = Date.now(); while (Date.now() - 
 const listen = (s) => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address().port)));
 const cookieDe = (sid) => 'connect.sid=' + encodeURIComponent(`s:${sid}.` + crypto.createHmac('sha256', KEY).update(sid).digest('base64').replace(/=+$/, ''));
 const get = (p, cookie) => fetch(URL_ + p, { redirect: 'manual', headers: cookie ? { cookie } : {} });
+const archivos = {}, borrados = [];
 let ports;
 async function start() {
   app = fork(path.join(__dirname, '..', 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, EVENTSUB_SECRET: EV, BOT_SECRET: 'b', BOT_URL: `http://127.0.0.1:${ports.bot}`, SUPABASE_URL: `http://127.0.0.1:${ports.sb}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'x', TWITCH_SECRET: 'x' } });
@@ -32,6 +33,8 @@ before(async () => {
     const u = new URL(q.url, 'http://x'), t = u.pathname.split('/').pop();
     const send = (c, o) => { r.writeHead(c, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
     if (caida) return send(503, { message: 'caido' });
+    if (u.pathname.includes('/object/list/')) return send(200, archivos[JSON.parse(b).prefix] || []);
+    if (u.pathname.startsWith('/storage/') && q.method === 'DELETE') { borrados.push(...JSON.parse(b).prefixes); return send(200, []); }
     if (t === 'streamers' && q.method === 'GET') lecturas++;
     if (t === 'web_sessions' && sinTabla) return send(404, { code: 'PGRST205' });
     const T = db[t] || (db[t] = []);
@@ -59,6 +62,23 @@ test('la sesión sigue viva después de actualizar la página', async () => {
   await stop(); await start();
   assert.equal((await get('/dashboard', COOKIE)).status, 200, 'se perdió la sesión al reiniciar');
   assert.equal((await get('/dashboard')).status, 302, 'sin sesión no se entra');
+});
+
+test('eliminar una cuenta borra también propinas, notas de voz, paneles y archivos', async () => {
+  const sid = 'sesion-admin', otra = (o) => ({ ...o, otro: true });
+  db.streamers.push({ id: 90, twitch_id: '90', twitch_username: 'jefe', approved: true, role: 'admin', plan: 'free', feature_flags: {} }, { id: 91, twitch_id: '91', twitch_username: 'sevaya', approved: true, role: 'streamer', plan: 'free', feature_flags: {} });
+  db.web_sessions.push({ sid: crypto.createHash('sha256').update(sid).digest('hex'), expires_at: new Date(Date.now() + 3600e3).toISOString(),
+    data: { cookie: { originalMaxAge: 86400000, expires: new Date(Date.now() + 3600e3).toISOString(), httpOnly: true, path: '/' }, user: { id: '90', username: 'jefe', role: 'admin', approved: true } } });
+  db.tips = [{ id: 1, streamer: 'sevaya' }, otra({ id: 2, streamer: 'nee' })];
+  db.voice_notes = [{ id: 1, streamer: 'sevaya' }, otra({ id: 2, streamer: 'nee' })];
+  db.dock_sessions = [{ token_hash: 'a', twitch_id: '91' }, otra({ token_hash: 'b', twitch_id: '1' })];
+  archivos['sevaya'] = [{ name: 'voz', id: null }, { name: 'a.png', id: '1' }]; archivos['sevaya/voz'] = [{ name: 'n.webm', id: '2' }]; borrados.length = 0;
+  const r = await fetch(URL_ + '/api/admin/delete/91', { method: 'POST', headers: { cookie: cookieDe(sid), 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'sevaya' }) });
+  assert.equal(r.status, 200, await r.text());
+  for (const t of ['tips', 'voice_notes', 'dock_sessions']) assert.deepEqual(db[t].map(x => !!x.otro), [true], t);
+  assert.deepEqual(borrados.sort(), ['sevaya/a.png', 'sevaya/voz/n.webm']);
+  assert.ok(!db.streamers.some(x => x.id === 91));
+  db.streamers = db.streamers.filter(x => x.id !== 90); db.web_sessions = db.web_sessions.filter(x => x.data?.user?.id !== '90');
 });
 
 test('guardar algo en el dashboard avisa al bot', async () => {

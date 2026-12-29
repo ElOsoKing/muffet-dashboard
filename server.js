@@ -646,7 +646,7 @@ app.get('/auth/twitch', (req, res) => {
   // Si entró por otra dirección (www.), primero pasa a la principal: ahí es donde Twitch lo devuelve
   const home = new URL(redirectUri);
   if (IS_PROD && req.hostname !== home.hostname && !req.query.h) return res.redirect(`${home.origin}/auth/twitch?h=1`);
-  const scopes = 'user:read:email channel:manage:broadcast clips:edit channel:read:redemptions channel:manage:redemptions moderator:read:followers channel:bot';
+  const scopes = 'channel:manage:broadcast clips:edit channel:read:redemptions channel:manage:redemptions moderator:read:followers channel:bot';
     const url = `https://id.twitch.tv/oauth2/authorize?client_id=${TWITCH_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${newOauthState(req, 'login')}`;
   req.session.save(() => res.redirect(url));
 });
@@ -1215,6 +1215,12 @@ app.post('/api/admin/delete/:id', requireAdmin, async (req, res) => {
     // 2) Ajustes sueltos y archivos: mejor esfuerzo (nunca rompen la respuesta)
     for (const t of ['missions_config', 'viewer_missions']) await fetch(`${SUPABASE_URL}/rest/v1/${t}?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }).catch(() => {});
     try { await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }); } catch (e) {}
+    // Propinas, notas de voz y sesiones de los paneles (la política de privacidad promete borrarlas)
+    for (const q of [`tips?streamer=eq.${encodeURIComponent(login)}`, `voice_notes?streamer=eq.${encodeURIComponent(login)}`, `dock_sessions?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`]) {
+      await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } })
+        .then(r => { if (!r.ok) console.error('[eliminar cuenta]', q.split('?')[0], r.status); }).catch(e => console.error('[eliminar cuenta]', e.message));
+    }
+    for (const [h, c] of dockSessCache) if (String(c.s?.twitch_id) === String(row.twitch_id)) dockSessCache.delete(h);
     const keys = ['channel_bot:' + login];
     if (row.custom_bot_username) keys.push('bot_auth:' + String(row.custom_bot_username).toLowerCase());
     for (const key of keys) {
@@ -1223,12 +1229,17 @@ app.post('/api/admin/delete/:id', requireAdmin, async (req, res) => {
     _ttlCache.delete('botauth');
     let files = 0;
     try {
-      const lr = await fetch(`${SUPABASE_URL}/storage/v1/object/list/alerts`, { method: 'POST', headers: sbHeaders, body: JSON.stringify({ prefix: login, limit: 1000 }) });
-      const list = lr.ok ? await lr.json() : [];
-      const paths = (Array.isArray(list) ? list : []).filter(o => o?.name).map(o => `${login}/${o.name}`);
-      if (paths.length) {
-        await fetch(`${SUPABASE_URL}/storage/v1/object/alerts`, { method: 'DELETE', headers: sbHeaders, body: JSON.stringify({ prefixes: paths }) });
-        files = paths.length;
+      for (const dir of [login, login + '/voz']) {
+        for (let vuelta = 0; vuelta < 20; vuelta++) { // de 1000 en 1000, por si hay muchos
+          const lr = await fetch(`${SUPABASE_URL}/storage/v1/object/list/alerts`, { method: 'POST', headers: sbHeaders, body: JSON.stringify({ prefix: dir, limit: 1000 }) });
+          const list = lr.ok ? await lr.json() : [];
+          const paths = (Array.isArray(list) ? list : []).filter(o => o?.name && o.id !== null).map(o => `${dir}/${o.name}`); // id null = subcarpeta
+          if (!paths.length) break;
+          const dr = await fetch(`${SUPABASE_URL}/storage/v1/object/alerts`, { method: 'DELETE', headers: sbHeaders, body: JSON.stringify({ prefixes: paths }) });
+          if (!dr.ok) break;
+          files += paths.length;
+          if (paths.length < 1000) break;
+        }
       }
     } catch (e) {}
 
@@ -1263,6 +1274,23 @@ app.get('/i18n.js', pack.i18n);
 app.get('/assets/:file', pack.asset);
 app.get('/plans', (req, res) => res.sendFile(path.join(__dirname, 'plans.html')));
 app.get('/guia', (req, res) => res.sendFile(path.join(__dirname, 'guia.html'))); // guía rápida para streamers nuevos (pública)
+app.get('/privacidad', (req, res) => res.sendFile(path.join(__dirname, 'privacidad.html')));
+app.get('/terminos', (req, res) => res.sendFile(path.join(__dirname, 'terminos.html')));
+app.get(['/privacy', '/terms'], (req, res) => res.redirect(301, req.path === '/privacy' ? '/privacidad' : '/terminos'));
+// Para los buscadores: qué pueden mirar y qué páginas hay
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *
+Disallow: /api/
+Disallow: /auth/
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /overlay/
+Disallow: /dock
+Disallow: /panel/
+
+Sitemap: https://silklybot.com/sitemap.xml
+`));
+app.get('/sitemap.xml', (req, res) => res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+  + ['/', '/plans', '/guia', '/privacidad', '/terminos'].map(u => `<url><loc>https://silklybot.com${u}</loc></url>`).join('\n') + '\n</urlset>\n'));
 app.get('/dashboard', requireAuth, pack.dashboard);
 
 // API admin — activar plan pro

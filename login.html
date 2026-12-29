@@ -7,6 +7,15 @@
 <script src="/i18n.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SilklyBot — Iniciar Sesión</title>
+<meta name="description" content="Entra con tu cuenta de Twitch y configura SilklyBot en tu canal.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SilklyBot">
+<meta property="og:title" content="SilklyBot — Iniciar Sesión">
+<meta property="og:description" content="Entra con tu cuenta de Twitch y configura SilklyBot en tu canal.">
+<meta property="og:image" content="https://silklybot.com/compartir.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=VT323&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -18,8 +27,8 @@
   --bg2:#141416;
   --bg3:#1a1a1e;
   --text:#e8e8f0;
-  --text-dim:#6b6b80;
-  --text-muted:#3a3a4a;
+  --text-dim:#a2a2b8;
+  --text-muted:#85859c;
   --sans:'Inter',sans-serif;
   --display:'VT323',monospace;
 }
@@ -232,12 +241,13 @@ html,body{
 
       <div class="security-note">
         <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 4l6 2.69V11c0 3.73-2.47 7.22-6 8.48-3.53-1.26-6-4.75-6-8.48V7.69L12 5z"/></svg>
-        Solo accedemos a tu nombre de usuario e información básica de Twitch. Nunca pedimos acceso a tu cuenta ni a tu contenido.
+        Twitch te mostrará los permisos que pedimos: ver tus seguidores y canjes, crear clips y cambiar el título. Nunca vemos tu contraseña.
       </div>
 
       <div class="login-footer">
         ¿Nuevo aquí? Tu cuenta se crea automáticamente.<br>
-        <a href="/plans">Ver planes y precios →</a>
+        <a href="/plans">Ver planes y precios →</a><br>
+        <span>Al entrar aceptas los</span> <a href="/terminos" style="text-decoration:underline">Términos</a> <span>y la</span> <a href="/privacidad" style="text-decoration:underline">Política de privacidad</a>
       </div>
     </div>
   </div>
