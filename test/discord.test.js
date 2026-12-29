@@ -133,3 +133,14 @@ test('apartado: guarda el mensaje y lo pide al bot; al desvincular o cambiar de 
   pedidos.length = 0; await pide('/api/vincular', 'nee', 'DELETE'); assert.deepEqual([pedidos[0][0], JSON.parse(pedidos[0][1]).discord_user_id], ['/soltar', '22222']);
   db.discord_role_grants = [{ twitch_id: '1' }, { twitch_id: '2' }]; await pide('/api/discord', 'nee', 'DELETE'); assert.deepEqual(db.discord_role_grants, [{ twitch_id: '2' }]);
 });
+
+test('avisos y resumen: solo canales del server, y al encender se cuenta desde ahora', async () => {
+  await vuelta('nee'); const f = () => db.discord_guilds.find((x) => x.twitch_id === '1'), B = { events_channel: 'c1', events: { tips: true, otra: true }, week_on: false, week_day: 0, week_hour: 20, week_tz: 'America/Bogota' };
+  const g = async (b) => (await pide('/api/discord/eventos', 'nee', 'POST', { ...B, ...b })).status;
+  assert.deepEqual([await g({ events_channel: 'ajeno' }), await g({ events_channel: '' }), await g({ week_on: true }), await g({ week_day: 9 }), await g({ week_hour: 24 })], [400, 409, 409, 400, 400]);
+  assert.equal(await g({}), 200); assert.deepEqual(f().events, { tips: true, voice: false, goals: false, subathon: false }); assert.equal(f().week_tz, 'America/Bogota');
+  f().events_from = 'antes'; await g({ week_on: true, week_channel: 'c1', week_tz: 'mala' }); assert.equal(f().events_from, 'antes'); assert.ok(f().week_from); assert.equal(f().week_tz, 'America/Santo_Domingo');
+  f().week_from = 'antes'; await g({ week_on: true, week_channel: 'c1' }); assert.equal(f().week_from, 'antes'); await g({ week_on: true, week_channel: 'c1', week_hour: 9, events: { tips: true, goals: true } }); assert.notEqual(f().week_from, 'antes'); assert.notEqual(f().events_from, 'antes');
+  await pide('/api/discord/probar', 'wolf', 'POST', { que: 'semana' }); assert.deepEqual([pedidos.at(-1)[0], JSON.parse(pedidos.at(-1)[1]).que, JSON.parse(pedidos.at(-1)[1]).twitch_id], ['/probar-evento', 'semana', '2']);
+  assert.equal((await pide('/api/discord/eventos', null, 'POST', B)).status, 302);
+});

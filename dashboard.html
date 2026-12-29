@@ -2108,7 +2108,36 @@ function renderDiscord() {
     <div class="form-group"><label class="form-label" for="dcMsg">Mensaje</label><textarea class="form-input" id="dcMsg" maxlength="500" rows="2" placeholder="${DC_MSG}" onchange="dcGuardar()">${esc(c.live_message || '')}</textarea>
       <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> <code>{juego}</code> <code>{link}</code></div></div>
     <button class="btn btn-secondary" style="min-height:44px;" onclick="dcProbar(this)" ${canal ? '' : 'disabled'}>Mandar aviso de prueba</button>
-    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`) + dcRoles(panel, aviso);
+    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`) + dcEventos(panel, aviso) + dcRoles(panel, aviso);
+}
+// Avisos de propinas, notas de voz, metas y subatón, y el resumen semanal
+const DC_EV = [['tips', '💸', 'Propinas'], ['voice', '🎙️', 'Notas de voz aprobadas'], ['goals', '🎯', 'Metas cumplidas'], ['subathon', '⏱️', 'Subatón: cuando empieza y termina']];
+const DC_ERR = { 'sin-canal': 'El canal que elegiste ya no existe o el bot no puede verlo. Elige otro.', permisos: 'Al bot le faltan permisos en ese canal.' };
+function dcEventos(panel, aviso) {
+  const { config: c, servidor: s } = dcData, ev = c.events || {};
+  const canales = (id) => { const g = [...new Set(s.canales.map(x => x.grupo))]; return '<option value="">—</option>' + g.map(n => { const o = s.canales.filter(x => x.grupo === n).map(x => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}># ${esc(x.nombre)}</option>`).join(''); return n ? `<optgroup label="${esc(n)}">${o}</optgroup>` : o; }).join(''); };
+  const mal = (id, error) => { const x = s.canales.find(y => y.id === id); return x?.falta.length ? aviso(`Al bot le faltan permisos en ese canal: <b>${x.falta.map(p => `<span>${esc(p)}</span>`).join(', ')}</b>`) : id && !x ? aviso(DC_ERR['sin-canal']) : DC_ERR[error] ? aviso(DC_ERR[error]) : ''; };
+  const llave = (id, on, t, sub, icono) => `<div class="toggle-row" style="gap:12px;"><div style="flex:1;min-width:0;"><div class="toggle-label">${icono ? `<span translate="no">${icono}</span> ` : ''}<span>${t}</span></div>${sub ? `<div class="toggle-sub">${sub}</div>` : ''}</div><label class="toggle"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} aria-label="${t}" onchange="dcGuardarEventos()"><span class="toggle-slider"></span></label></div>`;
+  const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'], hora = (h) => `${h % 12 || 12}:00 ${h < 12 ? 'AM' : 'PM'}`;
+  return panel(`<div class="toggle-label">Avisos de lo que pasa en tu canal</div><div class="toggle-sub" style="margin-bottom:14px;line-height:1.6;">Salen en Discord un minuto después, más o menos, y no le suenan a nadie.</div>${mal(c.events_channel, c.events_error)}
+    <div class="form-group"><label class="form-label" for="dcEvCanal">Canal</label><select class="form-input" id="dcEvCanal" translate="no" onchange="dcGuardarEventos()">${canales(c.events_channel)}</select></div>
+    ${DC_EV.map(([k, e, t]) => llave('dcEv_' + k, ev[k], t, '', e)).join('')}
+    <button class="btn btn-secondary" style="min-height:44px;margin-top:14px;" onclick="dcProbar(this,'aviso')" ${c.events_channel ? '' : 'disabled'}>Mandar propina de prueba</button>`)
+  + panel(`${mal(c.week_channel, c.week_error)}${llave('dcSemOn', c.week_on, 'Resumen semanal', 'Horas en directo, espectadores, lo más jugado, propinas y quienes más participaron. Si en la semana no hubo nada, no sale.')}
+    <div class="form-group" style="margin-top:14px;"><label class="form-label" for="dcSemCanal">Canal</label><select class="form-input" id="dcSemCanal" translate="no" onchange="dcGuardarEventos()">${canales(c.week_channel)}</select></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;"><div class="form-group" style="flex:1;min-width:130px;margin-top:0;"><label class="form-label" for="dcSemDia">Día</label><select class="form-input" id="dcSemDia" onchange="dcGuardarEventos()">${dias.map((d, i) => `<option value="${i}" ${i === (c.week_day ?? 0) ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+      <div class="form-group" style="flex:1;min-width:130px;margin-top:0;"><label class="form-label" for="dcSemHora">Hora</label><select class="form-input" id="dcSemHora" translate="no" onchange="dcGuardarEventos()">${[...Array(24).keys()].map(h => `<option value="${h}" ${h === (c.week_hour ?? 20) ? 'selected' : ''}>${hora(h)}</option>`).join('')}</select></div></div>
+    <button class="btn btn-secondary" style="min-height:44px;" onclick="dcProbar(this,'semana')" ${c.week_channel ? '' : 'disabled'}>Mandar el resumen ahora</button>`);
+}
+function dcGuardarEventos() {
+  const v = (i) => document.getElementById(i), events = Object.fromEntries(DC_EV.map(([k]) => [k, v('dcEv_' + k).checked]));
+  const datos = { events_channel: v('dcEvCanal').value, events, week_on: v('dcSemOn').checked, week_channel: v('dcSemCanal').value, week_day: Number(v('dcSemDia').value), week_hour: Number(v('dcSemHora').value), week_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '' };
+  const falta = Object.values(events).some(Boolean) && !datos.events_channel ? 'dcEvCanal' : datos.week_on && !datos.week_channel ? 'dcSemCanal' : null;
+  if (falta) { showToast('Elige un canal para los avisos.', 'error'); dcPintar(); v(falta).focus(); return dcCola; }
+  return dcCola = dcCola.then(async () => {
+    try { await dcPide('POST', '/api/discord/eventos', datos); Object.assign(dcData.config, datos, { events_error: null, week_error: null }); showToast('Guardado ✓'); dcPintar(); }
+    catch (e) { showToast(e.message, 'error'); loadDiscord(); }
+  });
 }
 // Vincular cuentas: el canal #vincular y los roles de VIP y mod
 function dcRoles(panel, aviso) {
@@ -2169,11 +2198,11 @@ function dcGuardar() {
     catch (e) { showToast(e.message, 'error'); loadDiscord(); return false; }
   });
 }
-async function dcProbar(b) {
+async function dcProbar(b, que) {
   if (dcBusy) return; dcBusy = true; b.disabled = true;
-  try { await dcCola; await dcPide('POST', '/api/discord/probar'); showToast('Aviso de prueba enviado ✓'); }
+  try { await dcCola; await dcPide('POST', '/api/discord/probar', que ? { que } : undefined); showToast(que === 'semana' ? 'Resumen enviado ✓' : 'Aviso de prueba enviado ✓'); }
   catch (e) { showToast(e.message, 'error'); }
-  dcBusy = false; const n = document.querySelector('#dcBody button[onclick^="dcProbar"]'); if (n) n.disabled = false;
+  dcBusy = false; for (const n of document.querySelectorAll('#dcBody button[onclick^="dcProbar"]')) if (n.getAttribute('onclick') === (que ? `dcProbar(this,'${que}')` : 'dcProbar(this)')) n.disabled = false;
 }
 async function dcDesconectar() {
   if (!confirm('¿Desconectar tu Discord? Se borran estos ajustes y dejan de salir los avisos. Los roles que ya puso y el canal #vincular se quedan. El bot sigue en tu server hasta que lo saques desde Discord.')) return;
@@ -6283,7 +6312,7 @@ function renderMain() {
   <div id="sec-discord" class="section">
     <div class="page-header">
       <div class="page-title">🎮 Discord</div>
-      <div class="page-subtitle">Avisa en tu server cuando empiezas un directo</div>
+      <div class="page-subtitle">Avisos, roles y resumen semanal en tu server</div>
     </div>
     <div id="dcBody"></div>
   </div>
