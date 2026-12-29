@@ -67,6 +67,17 @@ h1 .grad{background:linear-gradient(135deg,#ffffff 20%,var(--purple-light) 60%,v
 .stat-num{font-size:38px;font-weight:900;letter-spacing:-2px;background:linear-gradient(135deg,var(--text),var(--purple-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
 .stat-label{font-size:13px;color:var(--text-dim);margin-top:6px;font-weight:500;}
 
+/* YA USAS OTRO BOT */
+.move-section{padding:72px 24px 0;}
+.move-card{max-width:1100px;margin:0 auto;display:flex;gap:40px;align-items:center;background:var(--bg2);border:1px solid var(--purple-border);border-radius:20px;padding:36px 40px;}
+.move-text{flex:1.3;min-width:0;}
+.move-title{font-size:clamp(24px,3vw,34px);font-weight:800;letter-spacing:-1px;line-height:1.2;margin-bottom:10px;text-wrap:balance;}
+.move-desc{font-size:16px;color:var(--text-dim);line-height:1.7;margin-bottom:24px;}
+.move-text .btn-primary{display:inline-block;}
+.move-list{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;}
+.move-list div{background:var(--bg3);border-radius:12px;padding:14px 16px;font-size:14px;font-weight:600;}
+@media(max-width:768px){.move-section{padding:48px 16px 0;}.move-card{flex-direction:column;align-items:stretch;gap:24px;padding:26px 20px;}.move-text .btn-primary{display:block;text-align:center;}}
+
 /* SECTIONS */
 .section{padding:100px 24px;}
 .section-inner{max-width:1100px;margin:0 auto;}
@@ -234,6 +245,22 @@ footer{padding:40px 32px;border-top:1px solid rgba(255,255,255,0.05);display:fle
   <div class="stat"><div class="stat-num">∞</div><div class="stat-label">Personalidades</div></div>
   <div class="stat"><div class="stat-num">100%</div><div class="stat-label">Gratis para empezar</div></div>
 </div>
+
+<!-- YA USAS OTRO BOT -->
+<section class="move-section" id="cambiate">
+  <div class="move-card">
+    <div class="move-text">
+      <h2 class="move-title">¿Ya usas otro bot? No empieces de cero</h2>
+      <p class="move-desc">Trae tus comandos, mensajes automáticos y alertas en un par de minutos. Tú eliges qué traer, y tu otro bot no se toca.</p>
+      <a href="/login" class="btn-primary">Empezar gratis</a>
+    </div>
+    <div class="move-list">
+      <div>⚡ <span>Tus comandos, con sus permisos</span></div>
+      <div>💬 <span>Tus mensajes automáticos</span></div>
+      <div>🔔 <span>Tus alertas, con imágenes y sonidos</span></div>
+    </div>
+  </div>
+</section>
 
 <!-- FEATURES -->
 <section class="section" id="features">

@@ -615,6 +615,9 @@ body.read-only-mode button:not([onclick*="showSection"]):not([onclick*="window.l
 .ov-live-val{font-size:22px;font-weight:700;margin-top:10px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;}
 .ov-live-sub{font-size:11px;color:var(--text-dim);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 @media (max-width:700px){.ov-live-grid{grid-template-columns:1fr !important;}}
+.mv-opt{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px;margin-bottom:8px;background:var(--bg3);border:1px solid rgba(255,255,255,.08);border-radius:10px;color:var(--text);font:inherit;font-size:14px;line-height:1.4;text-align:left;cursor:pointer;}
+.mv-opt:hover{border-color:var(--purple-border);}
+.mv-skip{display:block;width:100%;min-height:44px;margin-top:2px;background:none;border:none;color:var(--text-dim);font:inherit;font-size:13px;cursor:pointer;}
 </style>
 </head>
 <body>
@@ -644,6 +647,7 @@ body.read-only-mode button:not([onclick*="showSection"]):not([onclick*="window.l
     <div class="nav-section collapsible active" onclick="toggleNav(this)">General <span class="nav-arrow">▾</span></div>
     <div class="nav-group">
       <div class="nav-item active" onclick="showSection('overview')"><span class="nav-icon">🏠</span> Inicio</div>
+      <div class="nav-item" onclick="showSection('importar')"><span class="nav-icon">📥</span> Traer de otro bot</div>
       <div class="nav-item" onclick="showSection('personality')"><span class="nav-icon">🕷️</span> Personalidad</div>
     </div>
     <div class="nav-section collapsible active" onclick="toggleNav(this)">Chat <span class="nav-arrow">▾</span></div>
@@ -1576,7 +1580,7 @@ async function loadOverviewLive() {
   const box = document.getElementById('planCard');
   if (box && box === loadOverviewLive.box && Date.now() - loadOverviewLive.at < 1500) return;
   loadOverviewLive.box = box; loadOverviewLive.at = Date.now();
-  renderBotCard(); checkBotChat();
+  renderMoveCard(); renderBotCard(); checkBotChat();
   renderOverviewSubathon();
   loadPlanCard();
   loadRefCard();
@@ -1738,6 +1742,7 @@ function showSection(name) {
   if(name === 'resumen') loadResumenes();
   if(name === 'misiones') loadMisiones();
   if(name === 'clips') loadClips();
+  if(name === 'importar') renderMove();
   if(name === 'profile') setTimeout(() => switchProfileTab('socials'), 100);
   if(name === 'commands') renderCommandsList();
   if(name === 'automessages') renderAutoMsgList();
@@ -1792,6 +1797,184 @@ async function initMediaAlertsSection() {
 
 
 // ── Misiones y logros ──
+// ── TRAER TODO DE OTRO BOT: comandos, mensajes automáticos y alertas en una sola pantalla ──
+let mv = { step: 'from' };
+const MV_BASE = ['!miel', '!muffet', '!redes'];
+// Cuentas nuevas que todavía no han traído ni creado nada
+function mvIsNew() {
+  const s = streamerData || {};
+  if (viewingAsChannel || s.feature_flags?.imp || Object.keys(s.commands || {}).some(k => !MV_BASE.includes(k))) return false;
+  return !!s.created_at && Date.now() - Date.parse(s.created_at) < 30 * 864e5;
+}
+const mvOption = (src, name, sub) => `<button class="mv-opt" onclick="mvStart('${src}')"><span style="font-size:18px;">${src === 'otro' ? '📋' : '🤖'}</span><span style="flex:1;min-width:0;"><span ${src === 'otro' ? '' : 'translate="no"'} style="font-weight:600;">${name}</span><br><span style="font-size:12px;color:var(--text-dim);">${sub}</span></span><span style="color:var(--text-muted);">›</span></button>`;
+const mvOptions = () => mvOption('nightbot', 'Nightbot', 'Comandos y mensajes automáticos') + mvOption('se', 'StreamElements', 'Comandos, mensajes automáticos y alertas') + mvOption('otro', 'Otro bot', 'Pegas tu lista de comandos');
+function renderMoveCard() {
+  const box = document.getElementById('moveCard'); if (!box) return;
+  box.innerHTML = !mvIsNew() ? '' : `<div class="panel" style="margin-bottom:16px;border-color:var(--purple-border);"><div class="panel-body">
+    <div style="font-size:16px;font-weight:700;color:var(--text);">¿De dónde vienes?</div>
+    <div style="font-size:13px;color:var(--text-dim);line-height:1.6;margin:4px 0 12px;">Si ya usabas otro bot, te traemos lo que tenías. No empiezas de cero.</div>
+    ${mvOptions()}
+    <button class="mv-skip" onclick="mvDismiss()">Es mi primer bot, empezar de cero</button></div></div>`;
+}
+function mvSeen(done) {
+  if (streamerData) streamerData.feature_flags = { ...(streamerData.feature_flags || {}), imp: done ? 'si' : 'no' };
+  renderMoveCard();
+  return fetch('/api/import/visto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hecho: done }) }).catch(() => {});
+}
+function mvDismiss() { mvSeen(false); showToast('Listo. Si cambias de idea, está en el menú: Traer de otro bot'); }
+function mvStart(src) {
+  if (viewingAsChannel) { showToast('Importa desde tu propio dashboard', 'error'); return; }
+  mv = { step: 'connect', src };
+  showSection('importar'); window.scrollTo(0, 0);
+}
+async function mvPost(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Error de conexión');
+  return d;
+}
+async function renderMove() {
+  const box = document.getElementById('mvBody'); if (!box) return;
+  const panel = (h) => `<div class="panel"><div class="panel-body">${h}</div></div>`;
+  const back = `<button class="btn btn-secondary btn-sm" style="margin-bottom:14px;" onclick="mv={step:'from'};renderMove()">← Volver</button>`;
+  const title = (t, s) => `<div style="font-size:17px;font-weight:700;color:var(--text);">${t}</div>${s ? `<div style="font-size:13px;color:var(--text-dim);line-height:1.6;margin:4px 0 14px;">${s}</div>` : ''}`;
+  if (viewingAsChannel) { box.innerHTML = panel('<div style="font-size:13px;color:var(--text-dim);">Importa desde tu propio dashboard</div>'); return; }
+  if (mv.step === 'connect' && mv.src === 'nightbot' && mv.nb === undefined) { // si la conexión con un clic no está puesta en el servidor, se pega la lista
+    box.innerHTML = panel('<div style="font-size:13px;color:var(--text-dim);">Cargando…</div>');
+    mv.nb = await fetch('/api/import/estado').then(r => r.json()).then(d => !!d.nightbot).catch(() => false);
+    return renderMove();
+  }
+  if (mv.step === 'from') {
+    box.innerHTML = panel(`${title('¿De dónde vienes?', 'Elige el bot que usabas. Primero ves todo y tú decides qué se trae.')}${mvOptions()}
+      <div style="font-size:12px;color:var(--text-dim);line-height:1.7;margin-top:14px;">Tu otro bot no se toca: solo leemos lo que tienes. Los puntos de tus viewers no se pueden traer por ahora.</div>`);
+  } else if (mv.step === 'connect' && mv.src === 'nightbot' && mv.nb) {
+    box.innerHTML = panel(`${back}${title('Traer de Nightbot', 'Entras con tu cuenta de Nightbot, aceptas y vuelves aquí con todo listo para revisar. Solo pedimos permiso para leer, y no guardamos tu acceso.')}
+      <a class="btn btn-primary" href="/auth/nightbot" style="width:100%;text-decoration:none;min-height:46px;justify-content:center;font-weight:700;">Conectar con Nightbot</a>`);
+  } else if (mv.step === 'connect' && mv.src === 'se') {
+    const li = (n, t) => `<div style="display:flex;gap:12px;padding:8px 0;font-size:13px;line-height:1.6;color:var(--text);"><span style="flex:none;width:24px;height:24px;border-radius:50%;background:var(--purple-dim);color:var(--purple-light);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;">${n}</span><div style="flex:1;min-width:0;">${t}</div></div>`;
+    box.innerHTML = panel(`${back}${title('Traer de StreamElements', 'Es copiar y pegar una clave. Tarda un minuto.')}
+      ${li(1, '<span>Abre tu cuenta de StreamElements en otra pestaña:</span> <a href="https://streamelements.com/dashboard/account/channels" target="_blank" rel="noopener" style="color:var(--purple-light);">Abrir mis canales</a>')}
+      ${li(2, '<span>Busca</span> <b translate="no">JWT Token</b> <span>y actívalo para verlo. Ojo: no es el</span> <span translate="no">Overlay Token</span>')}
+      ${li(3, 'Cópialo completo y pégalo aquí:')}
+      <form onsubmit="mvReadSe();return false;" style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px;"><input id="mvToken" type="password" autocomplete="off" spellcheck="false" aria-label="Token" placeholder="Pega tu token aquí" class="form-input" style="flex:1;min-width:200px;min-height:44px;"><button class="btn btn-primary" id="mvGo" style="min-height:44px;">Buscar mis cosas</button></form>
+      <div style="font-size:12px;color:var(--text-dim);line-height:1.7;padding:10px 12px;background:var(--bg3);border-radius:10px;">🔒 Ese token da control total de tu cuenta. Lo usamos una sola vez para leer y no lo guardamos. No lo muestres en directo, y al terminar reinícialo en StreamElements.</div>`);
+  } else if (mv.step === 'connect') {
+    const nb = mv.src === 'nightbot';
+    box.innerHTML = panel(`${back}${title(nb ? 'Traer de Nightbot' : 'Traer de otro bot', 'Copia tus comandos del otro bot y pégalos aquí, uno por línea. Las variables se traducen solas cuando se puede.')}
+      <label for="mvCmds" style="font-size:12px;font-weight:600;color:var(--text-dim);">Comandos</label>
+      <textarea id="mvCmds" class="form-input" spellcheck="false" placeholder="!discord Únete: https://discord.gg/...&#10;!abrazo $(user) abraza a $(touser)" style="width:100%;min-height:150px;margin:6px 0 14px;font-family:monospace;font-size:12px;line-height:1.6;resize:vertical;"></textarea>
+      <label for="mvTimers" style="font-size:12px;font-weight:600;color:var(--text-dim);">Mensajes automáticos (si tienes)</label>
+      <textarea id="mvTimers" class="form-input" spellcheck="false" placeholder="30 | Sígueme en mis redes" style="width:100%;min-height:80px;margin:6px 0 6px;font-family:monospace;font-size:12px;line-height:1.6;resize:vertical;"></textarea>
+      <div style="font-size:12px;color:var(--text-dim);margin-bottom:14px;">El número es cada cuántos minutos sale. Sin número son 20.</div>
+      <button class="btn btn-primary" id="mvGo" onclick="mvReadText()" style="width:100%;min-height:46px;font-weight:700;">Revisar</button>`);
+  } else if (mv.step === 'review') mvRenderReview(box, panel, back, title);
+  else if (mv.step === 'done') mvRenderDone(box, panel, title);
+}
+const mvBusy = (on, txt) => { const b = document.getElementById('mvGo'); if (b) { b.disabled = on; if (on) { b.dataset.t = b.textContent; b.textContent = txt; } else if (b.dataset.t) b.textContent = b.dataset.t; } };
+// Lee cada lista por separado: si una falla o está vacía, las otras siguen
+async function mvAnalyze(cmdText, timerText, boxes) {
+  const one = async (text, kind) => text?.trim() ? mvPost('/api/import/preview', { text, kind }).catch(e => ({ items: [], fail: e.message })) : { items: [] };
+  const [c, t] = await Promise.all([one(cmdText, 'commands'), one(timerText, 'timers')]);
+  const total = (c.items?.length || 0) + (t.items?.length || 0) + (boxes?.length || 0);
+  if (!total) { showToast(c.fail || t.fail || 'No encontramos nada para traer', 'error'); return false; }
+  // Los comandos de ejemplo con los que nace la cuenta (texto suelto, sin editar) se cambian por los suyos sin preguntar
+  (c.items || []).forEach(i => { if (i.conflict === 'exists' && i.status !== 'no' && MV_BASE.includes(i.name) && typeof streamerData.commands?.[i.name] === 'string') { i.sample = i.selected = true; i.notes = (i.notes || []).slice(1); } });
+  (boxes || []).forEach(b => Object.values(b.events).forEach(e => { e.pick = !!e.enabled; }));
+  mv = { ...mv, step: 'review', cmds: c.items || [], timers: t.items || [], cMeta: c.meta || {}, tMeta: t.meta || {}, boxes: boxes || [], box: 0, open: {} };
+  renderMove(); window.scrollTo(0, 0);
+  return true;
+}
+async function mvReadText() {
+  const a = document.getElementById('mvCmds').value, b = document.getElementById('mvTimers').value;
+  if (!a.trim() && !b.trim()) { showToast('Pega primero tu lista', 'error'); return; }
+  mvBusy(true, 'Revisando…'); await mvAnalyze(a, b); mvBusy(false);
+}
+const mvData = (src, kind) => fetch(`/api/import/${src}/data?kind=${kind}`).then(r => r.ok ? r.json() : {}).then(d => d.text || '').catch(() => '');
+async function mvReadSe() {
+  const el = document.getElementById('mvToken'), token = el.value.trim();
+  if (!token) { showToast('Pega tu token primero', 'error'); return; }
+  mvBusy(true, 'Buscando…');
+  try {
+    const [bot, al] = await Promise.allSettled([mvPost('/api/import/streamelements/token', { token }), mvPost('/api/alert-box/import/se/preview', { token })]);
+    if (bot.status === 'rejected' && al.status === 'rejected') throw bot.reason;
+    el.value = '';
+    const [c, t] = bot.status === 'fulfilled' ? await Promise.all([mvData('streamelements', 'commands'), mvData('streamelements', 'timers')]) : ['', ''];
+    mv.warn = [bot.status === 'rejected' && 'No pudimos leer tus comandos ni mensajes', al.status === 'rejected' && 'No pudimos leer tus alertas'].filter(Boolean);
+    await mvAnalyze(c, t, al.status === 'fulfilled' ? al.value.boxes : []);
+  } catch (e) { showToast(e.message || 'Error de conexión', 'error'); }
+  mvBusy(false);
+}
+// Al volver de autorizar Nightbot (o StreamElements por permiso)
+async function mvReturn(which) {
+  mv = { step: 'connect', src: which === 'nightbot' ? 'nightbot' : 'se', nb: true };
+  showSection('importar');
+  const [c, t] = await Promise.all([mvData(which, 'commands'), mvData(which, 'timers')]);
+  await mvAnalyze(c, t);
+}
+const mvEvents = () => Object.entries(mv.boxes[mv.box]?.events || {}).filter(([ev]) => SE_EV_NAMES[ev]);
+const mvPicked = () => ({ c: mv.cmds.filter(i => i.selected), t: mv.timers.filter(i => i.selected), a: mvEvents().filter(([, e]) => e.pick) });
+function mvRenderReview(box, panel, back, title) {
+  const p = mvPicked(), group = (k, icon, label, all, picked, rows) => !all ? '' : `<div style="border-top:1px solid rgba(255,255,255,.06);">
+    <div style="display:flex;align-items:center;gap:12px;min-height:52px;">
+      <input type="checkbox" ${picked ? 'checked' : ''} aria-label="${label}" onchange="mvAll('${k}',this.checked)" style="width:20px;height:20px;accent-color:var(--purple);flex:none;">
+      <div style="flex:1;min-width:0;font-size:14px;color:var(--text);">${icon} <span>${label}</span> <span translate="no" style="color:var(--text-dim);font-size:12px;">${picked}/${all}</span></div>
+      <button class="btn btn-secondary btn-sm" aria-expanded="${!!mv.open[k]}" onclick="mv.open['${k}']=!mv.open['${k}'];renderMove()">${mv.open[k] ? 'Ocultar' : 'Ver'}</button></div>
+    ${mv.open[k] ? `<div style="padding:0 0 12px;">${rows()}</div>` : ''}</div>`;
+  const item = (k, i, on, can, head, text, notes) => `<label style="display:flex;gap:10px;padding:10px 12px;margin-top:6px;background:var(--bg3);border-radius:10px;cursor:${can ? 'pointer' : 'default'};${can ? '' : 'opacity:.6;'}">
+    <input type="checkbox" ${on ? 'checked' : ''} ${can ? '' : 'disabled'} onchange="mvOne('${k}','${i}',this.checked)" style="width:18px;height:18px;margin-top:1px;accent-color:var(--purple);flex:none;">
+    <span style="flex:1;min-width:0;font-size:12px;line-height:1.5;overflow-wrap:anywhere;"><b style="color:var(--purple-light);">${head}</b> <span translate="no" style="color:var(--text);">${esc(text)}</span>${notes.map(n => `<br><span style="color:var(--yellow);font-size:11px;">⚠ <span>${esc(n)}</span></span>`).join('')}</span></label>`;
+  const over = (p.c.filter(i => i.conflict !== 'exists').length + (mv.cMeta.current || 0) > mv.cMeta.limit) ? 'c' : (p.t.length + (mv.tMeta.current || 0) > mv.tMeta.limit) ? 't' : '';
+  const n = p.c.length + p.t.length + p.a.length;
+  box.innerHTML = panel(`${back}${title('Esto encontramos', 'Quita lo que no quieras traer. Nada se guarda hasta que tú digas.')}
+    ${(mv.warn || []).map(w => `<div style="font-size:12px;color:var(--yellow);margin-bottom:8px;">⚠ <span>${w}</span></div>`).join('')}
+    ${group('c', '⚡', 'Comandos', mv.cmds.length, p.c.length, () => mv.cmds.map((i, k) => item('c', k, i.selected, i.status !== 'no' && i.conflict !== 'reserved', `<span translate="no">${esc(i.name)}</span>`, i.response || '', i.conflict === 'reserved' ? ['SilklyBot ya trae este comando'] : (i.notes || []).slice(0, 2))).join(''))}
+    ${group('t', '💬', 'Mensajes automáticos', mv.timers.length, p.t.length, () => mv.timers.map((i, k) => item('t', k, i.selected, i.status !== 'no', `${i.interval} min`, i.text || '', (i.notes || []).slice(0, 2))).join(''))}
+    ${group('a', '🔔', 'Alertas con sus imágenes y sonidos', mvEvents().length, p.a.length, () => (mv.boxes.length > 1 ? `<select class="form-input" aria-label="AlertBox" onchange="mv.box=+this.value;renderMove()" style="margin-top:6px;">${mv.boxes.map((b, i) => `<option value="${i}" ${i === mv.box ? 'selected' : ''}>${esc(b.overlay)}</option>`).join('')}</select>` : '') + mvEvents().map(([ev, e]) => item('a', ev, e.pick, true, `<span>${SE_EV_NAMES[ev]}</span>`, e.text || '', e.notes || [])).join(''))}
+    ${over ? `<div style="font-size:12px;color:var(--yellow);margin:10px 0;">⚠ <span>${over === 'c' ? `Puedes tener hasta ${mv.cMeta.limit} comandos. Quita algunos para seguir.` : `Puedes tener hasta ${mv.tMeta.limit} mensajes automáticos. Quita algunos para seguir.`}</span></div>` : ''}
+    <button class="btn btn-primary" id="mvGo" ${n && !over ? '' : 'disabled'} onclick="mvApply()" style="width:100%;min-height:46px;margin-top:12px;font-weight:700;">Traer lo marcado</button>
+    <div style="font-size:12px;color:var(--text-dim);text-align:center;margin-top:10px;">Tu otro bot no se toca.</div>`);
+}
+function mvAll(k, on) {
+  if (k === 'a') mvEvents().forEach(([, e]) => { e.pick = on; });
+  else (k === 'c' ? mv.cmds : mv.timers).forEach(i => { if (i.status !== 'no' && i.conflict !== 'reserved' && !(on && i.conflict === 'exists' && !i.sample)) i.selected = on; });
+  renderMove();
+}
+function mvOne(k, i, on) { if (k === 'a') mv.boxes[mv.box].events[i].pick = on; else (k === 'c' ? mv.cmds : mv.timers)[+i].selected = on; renderMove(); }
+async function mvApply() {
+  const p = mvPicked(), res = { c: 0, t: 0, a: 0, err: [], report: [] };
+  mvBusy(true, p.a.length ? 'Copiando todo… puede tardar un poco' : 'Trayendo todo…');
+  const part = async (name, fn) => { try { await fn(); } catch (e) { res.err.push([name, e.message]); } };
+  if (p.c.length) await part('Comandos', async () => {
+    const d = await mvPost('/api/import/apply', { kind: 'commands', items: p.c.map(i => ({ name: i.name, response: i.response, perms: i.perms, cooldown: i.cooldown, replace: i.conflict === 'exists' })) });
+    streamerData.commands = d.commands; res.c = d.imported + d.replaced; mv.cmds.forEach(i => { i.selected = false; });
+  });
+  if (p.t.length) await part('Mensajes automáticos', async () => {
+    const d = await mvPost('/api/import/apply', { kind: 'timers', items: p.t.map(i => ({ text: i.text, interval: i.interval })) });
+    streamerData.auto_messages = d.auto_messages; res.t = d.imported; mv.timers.forEach(i => { i.selected = false; });
+  });
+  if (p.a.length) await part('Alertas', async () => {
+    const d = await mvPost('/api/alert-box/import/se/apply', { events: Object.fromEntries(p.a.map(([ev, e]) => { const { pick, ...x } = e; return [ev, { ...x, enabled: true }]; })) });
+    streamerData.alert_box = d.alert_box; res.a = d.imported; res.report = d.report || []; mvEvents().forEach(([, e]) => { e.pick = false; });
+    try { abState = null; abLoad(); initAlertBoxSection(); } catch (e) {}
+  });
+  if (!res.c && !res.t && !res.a) { mvBusy(false); showToast(res.err[0]?.[1] || 'Ya tenías todo eso', res.err.length ? 'error' : undefined); return; }
+  mvSeen(true); mv = { ...mv, step: 'done', res }; renderMove(); window.scrollTo(0, 0);
+}
+function mvRenderDone(box, panel, title) {
+  const r = mv.res, line = (i, n, t) => n ? `<div style="font-size:14px;color:var(--text);padding:4px 0;">${i} <b translate="no">${n}</b> <span>${t}</span></div>` : '';
+  const todo = (t, b) => `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid rgba(255,255,255,.06);"><div style="flex:1;min-width:180px;font-size:13px;line-height:1.6;color:var(--text);">${t}</div>${b || ''}</div>`;
+  const total = Object.keys(streamerData.commands || {}).length, lim = planLim().commands;
+  box.innerHTML = panel(`${title('🎉 ¡Listo! Ya está en SilklyBot', '')}<div style="margin:8px 0 14px;">${line('⚡', r.c, r.c === 1 ? 'comando' : 'comandos')}${line('💬', r.t, r.t === 1 ? 'mensaje automático' : 'mensajes automáticos')}${line('🔔', r.a, r.a === 1 ? 'alerta' : 'alertas')}</div>
+    ${r.err.map(([k, m]) => `<div style="font-size:12px;color:#ff6b8a;margin-bottom:8px;">✕ <b>${k}</b>: <span>${esc(m)}</span></div>`).join('')}
+    ${r.report.map(x => `<div style="font-size:12px;color:var(--yellow);margin-bottom:6px;">⚠ ${esc(x)}</div>`).join('')}
+    ${r.c && !userIsPro() && total > lim ? `<div style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-bottom:12px;">Todos te funcionan. Como ya pasas de ${lim}, para crear comandos nuevos en el plan gratis tendrías que borrar algunos.</div>` : ''}
+    <div style="font-size:13px;font-weight:700;color:var(--text);margin:6px 0;">Te falta</div>
+    ${botIsOut() ? todo('Meter a SilklyBot en tu chat', '<button class="btn btn-primary btn-sm" onclick="showSection(\'overview\');openBotJoin()">Meter el bot</button>') : ''}
+    ${r.a ? todo('Poner las alertas en OBS y apagarlas en StreamElements, para que no salgan dobles', '<button class="btn btn-secondary btn-sm" onclick="showSection(\'alertbox\')">Ver cómo</button>') : ''}
+    ${r.c || r.t ? todo('Apagar los comandos y mensajes en tu otro bot, para que no contesten los dos') : ''}
+    ${mv.src === 'se' ? todo('Reiniciar tu token en StreamElements, por seguridad', '<a class="btn btn-secondary btn-sm" style="text-decoration:none;" href="https://streamelements.com/dashboard/account/channels" target="_blank" rel="noopener">Abrir</a>') : ''}
+    <button class="btn btn-secondary" style="width:100%;min-height:44px;margin-top:8px;" onclick="mv={step:'from'};renderMove()">Traer algo más</button>`);
+}
+
 // ── CLIPS AUTOMÁTICOS: cada cambio se guarda solo ──
 let clData = null, clQueue = Promise.resolve();
 async function loadClips() {
@@ -3807,6 +3990,7 @@ function renderMain() {
       </div>
     </div>
 
+    <div id="moveCard"></div>
     <div id="botCard"></div>
     <div id="muffetOffBanner" style="display:${(s.system_commands||{}).muffet===false?'flex':'none'};align-items:center;gap:12px;margin:-4px 0 16px;padding:12px 16px;background:rgba(255,107,138,0.08);border:1px solid rgba(255,107,138,0.3);border-radius:var(--radius-sm);font-size:13px;color:#ffb3c4;">
       <span style="font-size:20px;">😴</span>
@@ -5884,6 +6068,14 @@ function renderMain() {
   </div>
 
   <!-- MISIONES Y LOGROS -->
+  <div id="sec-importar" class="section">
+    <div class="page-header">
+      <div class="page-title">📥 Traer de otro bot</div>
+      <div class="page-subtitle">Tus comandos, mensajes automáticos y alertas, sin empezar de cero</div>
+    </div>
+    <div id="mvBody"></div>
+  </div>
+
   <div id="sec-clips" class="section">
     <div class="page-header">
       <div class="page-title">✂️ Clips automáticos</div>
@@ -7775,10 +7967,7 @@ async function nightbotReturn() {
   const label = which === 'nightbot' ? 'Nightbot' : 'StreamElements';
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
   if (q === 'ok') {
-    showToast('✓ ' + label + ' conectado: revisa tus comandos');
-    if (typeof showSection === 'function') { try { showSection('commands'); } catch (e) {} }
-    openImportModal('commands');
-    if (which === 'nightbot') importFromNightbot(); else importFromStreamElements();
+    mvReturn(which);
   } else if (q === 'nocreds') {
     showToast('La conexión con ' + label + ' aún no está configurada en el servidor', 'error');
   } else {

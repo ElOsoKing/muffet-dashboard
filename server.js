@@ -1682,6 +1682,17 @@ app.get('/api/import/streamelements/data', requireAuth, (req, res) => {
   res.json({ text });
 });
 
+// Qué se puede traer con un clic, y si ya se cerró la tarjeta de bienvenida "¿De dónde vienes?" (feature_flags.imp)
+app.get('/api/import/estado', requireAuth, (req, res) => res.json({ nightbot: !!(NIGHTBOT_CLIENT_ID && NIGHTBOT_CLIENT_SECRET) }));
+app.post('/api/import/visto', requireAuth, async (req, res) => {
+  try {
+    const s = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'feature_flags');
+    if (!s) return res.status(404).json({ error: 'Canal no encontrado' });
+    await sbUpdate('streamers', { feature_flags: { ...(s.feature_flags || {}), imp: req.body?.hecho === true ? 'si' : 'no' } }, { twitch_id: req.session.user.id });
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 app.post('/api/import/preview', requireAuth, async (req, res) => {
   try {
     if (!importer) return res.status(503).json({ error: 'El importador no está disponible (falta subir importer.js al servidor)' });
