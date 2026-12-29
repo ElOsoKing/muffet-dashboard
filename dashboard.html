@@ -673,6 +673,7 @@ body.read-only-mode button:not([onclick*="showSection"]):not([onclick*="window.l
       <div class="nav-item" onclick="showSection('voz')"><span class="nav-icon">🎙️</span> Notas de voz <span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(64,208,144,0.15);color:#40d090;margin-left:4px;">NUEVO</span></div>
       <div class="nav-item" onclick="showSection('live')"><span class="nav-icon">🔴</span> Anuncios y agradecimientos</div>
       <div class="nav-item" onclick="showSection('clips')"><span class="nav-icon">✂️</span> Clips automáticos <span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(62,207,142,.18);color:#5fe0a5;">NUEVO</span></div>
+      <div class="nav-item" onclick="showSection('discord')"><span class="nav-icon">🎮</span> Discord <span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(62,207,142,.18);color:#5fe0a8;">NUEVO</span></div>
       <div class="nav-item" onclick="showSection('shoutout')"><span class="nav-icon">📣</span> Shoutout</div>
       <div class="nav-item" onclick="showSection('subathon')"><span class="nav-icon">⏱️</span> Subatón <span class="pro-badge" id="badge-subathon" style="display:none;">PRO</span></div>
     </div>
@@ -827,7 +828,13 @@ async function loadData() {
   }
 
   // Restaurar sección activa guardada
-  const savedSection = localStorage.getItem('muffet_section') || 'overview';
+  const dcVuelta = new URLSearchParams(location.search).get('discord'); // al volver de Discord
+  const savedSection = dcVuelta ? 'discord' : localStorage.getItem('muffet_section') || 'overview';
+  if (dcVuelta) {
+    history.replaceState(null, '', location.pathname);
+    if (dcVuelta === 'ok') showToast('Discord conectado ✓ Ahora elige el canal');
+    else if (dcVuelta === 'error') showToast('No se pudo conectar Discord. Intenta otra vez', 'error');
+  }
   showSection(savedSection);
   showUpgradeNotice();
 }
@@ -1743,6 +1750,7 @@ function showSection(name) {
   if(name === 'resumen') loadResumenes();
   if(name === 'misiones') loadMisiones();
   if(name === 'clips') loadClips();
+  if(name === 'discord') loadDiscord();
   if(name === 'importar') renderMove();
   if(name === 'profile') setTimeout(() => switchProfileTab('socials'), 100);
   if(name === 'commands') renderCommandsList();
@@ -2027,6 +2035,75 @@ function clSet(k, v) {
       showToast('Guardado ✓');
     } catch (e) { showToast(e.message || 'Error de conexión', 'error'); loadClips(); }
   });
+}
+
+// ── DISCORD: conectar el server y elegir canal, rol y mensaje del aviso de directo ──
+let dcData = null, dcBusy = false;
+async function loadDiscord() {
+  const box = document.getElementById('dcBody'); if (!box) return;
+  if (!dcData) box.innerHTML = '<div class="panel"><div class="panel-body rs-empty">Cargando…</div></div>';
+  try { const r = await fetch('/api/discord'), d = await r.json(); if (!r.ok) throw new Error(d.error); dcData = d; }
+  catch (e) { box.innerHTML = '<div class="panel"><div class="panel-body rs-empty"><span>No se pudo cargar Discord.</span> <button class="btn btn-secondary btn-sm" onclick="loadDiscord()">Reintentar</button></div></div>'; return; }
+  renderDiscord();
+}
+const DC_MSG = '¡{canal} está en vivo! 🔴';
+function renderDiscord() {
+  const box = document.getElementById('dcBody'), d = dcData, c = d.config, s = d.servidor;
+  const panel = (h) => `<div class="panel" style="margin-bottom:16px;"><div class="panel-body">${h}</div></div>`;
+  const aviso = (t) => `<div style="font-size:13px;line-height:1.6;color:var(--yellow);background:rgba(240,192,96,.06);border:1px solid rgba(240,192,96,.22);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:14px;">⚠️ <span>${t}</span></div>`;
+  const conectar = (t, cls = 'btn-primary') => `<a class="btn ${cls}" style="text-decoration:none;min-height:44px;display:inline-flex;align-items:center;" href="/auth/discord">${t}</a>`;
+  if (!d.listo) { box.innerHTML = panel('<div class="rs-empty">Muy pronto podrás conectar tu Discord aquí.</div>'); return; }
+  if (!d.conectado) {
+    box.innerHTML = panel(`<div style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px;">Conecta tu server</div>
+      <div style="font-size:13px;color:var(--text-dim);line-height:1.6;margin-bottom:16px;">SilklyBot entra a tu Discord y avisa solo cuando empiezas un directo, con el título, el juego y un botón para ir a verte. Tienes que ser dueño del server o poder administrarlo.</div>${conectar('Agregar a mi Discord')}`);
+    return;
+  }
+  const quitar = '<button class="btn btn-secondary btn-sm" style="min-height:36px;" onclick="dcDesconectar()">Desconectar</button>';
+  const cabeza = (sub) => `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">${s?.icono ? `<img src="${esc(s.icono)}" alt="" width="42" height="42" style="border-radius:12px;">` : '<div style="width:42px;height:42px;border-radius:12px;background:var(--bg3);display:flex;align-items:center;justify-content:center;">🎮</div>'}
+    <div style="flex:1;min-width:140px;"><div style="font-size:14px;font-weight:600;color:var(--text);" translate="no">${esc(s?.nombre || c.guild_name)}</div><div style="font-size:12px;color:var(--text-dim);">${sub}</div></div>${quitar}</div>`;
+  if (!s) { box.innerHTML = panel(cabeza('Conectado')) + panel(`${aviso('El bot de Discord no responde. Tus ajustes siguen guardados.')}<button class="btn btn-secondary" onclick="loadDiscord()">Reintentar</button>`); return; }
+  if (!s.dentro) { box.innerHTML = panel(cabeza('Sin conexión')) + panel(`${aviso('El bot ya no está en este server.')}${conectar('Conectar otra vez')}`); return; }
+  const canal = s.canales.find(x => x.id === c.live_channel), rol = s.roles.find(x => x.id === c.live_role);
+  const grupos = [...new Set(s.canales.map(x => x.grupo))];
+  const canales = grupos.map(g => { const o = s.canales.filter(x => x.grupo === g).map(x => `<option value="${x.id}" ${x.id === c.live_channel ? 'selected' : ''}># ${esc(x.nombre)}</option>`).join(''); return g ? `<optgroup label="${esc(g)}">${o}</optgroup>` : o; }).join('');
+  const roles = `<option value="" ${c.live_role ? '' : 'selected'}>A nadie</option><option value="everyone" ${c.live_role === 'everyone' ? 'selected' : ''}>@everyone</option>` + s.roles.map(x => `<option value="${x.id}" translate="no" ${x.id === c.live_role ? 'selected' : ''}>@${esc(x.nombre)}</option>`).join('');
+  const faltaRol = c.live_role && (c.live_role === 'everyone' ? !s.todos : rol && !rol.suena);
+  box.innerHTML = panel(cabeza('Conectado')) + panel(`
+    ${canal?.falta.length ? aviso(`Al bot le faltan permisos en ese canal: <b>${canal.falta.map(p => `<span>${esc(p)}</span>`).join(', ')}</b>`) : d.error ? aviso(esc(d.error)) : c.live_channel && !canal ? aviso('El canal que elegiste ya no existe. Elige otro.') : ''}
+    ${faltaRol ? aviso('El aviso saldrá, pero ese rol no recibirá notificación. En Discord, activa "Permitir a cualquiera mencionar este rol" o dale al bot el permiso de mencionar.') : ''}
+    <div class="toggle-row" style="gap:12px;margin-bottom:14px;"><div style="flex:1;min-width:0;"><div class="toggle-label">Avisar cuando empiezo un directo</div><div class="toggle-sub">Sale una sola vez por directo, aunque se te caiga el internet y vuelvas.</div></div>
+      <label class="toggle"><input type="checkbox" id="dcOn" ${c.live_on ? 'checked' : ''} aria-label="Avisar cuando empiezo un directo" onchange="dcGuardar()"><span class="toggle-slider"></span></label></div>
+    <div class="form-group"><label class="form-label" for="dcCanal">Canal</label><select class="form-input" id="dcCanal" translate="no" onchange="dcGuardar()"><option value="">—</option>${canales}</select></div>
+    <div class="form-group"><label class="form-label" for="dcRol">A quién le suena</label><select class="form-input" id="dcRol" onchange="dcGuardar()">${roles}</select></div>
+    <div class="form-group"><label class="form-label" for="dcMsg">Mensaje</label><textarea class="form-input" id="dcMsg" maxlength="500" rows="2" placeholder="${DC_MSG}" onchange="dcGuardar()">${esc(c.live_message || '')}</textarea>
+      <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> <code>{juego}</code> <code>{link}</code></div></div>
+    <button class="btn btn-secondary" style="min-height:44px;" onclick="dcProbar(this)" ${canal ? '' : 'disabled'}>Mandar aviso de prueba</button>
+    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`);
+}
+async function dcPide(metodo, ruta, datos) {
+  const r = await fetch(ruta, { method: metodo, headers: { 'Content-Type': 'application/json' }, body: datos ? JSON.stringify(datos) : undefined }), d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Error de conexión');
+  return d;
+}
+let dcCola = Promise.resolve();
+function dcGuardar() {
+  const v = (i) => document.getElementById(i), on = v('dcOn').checked, canal = v('dcCanal').value;
+  if (on && !canal) { v('dcOn').checked = false; showToast('Elige un canal para los avisos.', 'error'); v('dcCanal').focus(); return dcCola; }
+  const datos = { live_on: on, live_channel: canal, live_role: v('dcRol').value, live_message: v('dcMsg').value };
+  return dcCola = dcCola.then(async () => { // de uno en uno
+    try { await dcPide('POST', '/api/discord', datos); Object.assign(dcData.config, datos); dcData.error = null; showToast('Guardado ✓'); renderDiscord(); return true; }
+    catch (e) { showToast(e.message, 'error'); loadDiscord(); return false; }
+  });
+}
+async function dcProbar(b) {
+  if (dcBusy) return; dcBusy = true; b.disabled = true;
+  try { await dcCola; await dcPide('POST', '/api/discord/probar'); showToast('Aviso de prueba enviado ✓'); }
+  catch (e) { showToast(e.message, 'error'); }
+  dcBusy = false; const n = document.querySelector('#dcBody button[onclick^="dcProbar"]'); if (n) n.disabled = false;
+}
+async function dcDesconectar() {
+  if (!confirm('¿Desconectar tu Discord? Se borran estos ajustes y dejan de salir los avisos. El bot se queda en tu server hasta que lo saques desde Discord.')) return;
+  try { await dcPide('DELETE', '/api/discord'); dcData = null; showToast('Desconectado ✓'); loadDiscord(); } catch (e) { showToast(e.message, 'error'); }
 }
 
 let miData = null, miDirty = false, miSaving = false;
@@ -6127,6 +6204,14 @@ function renderMain() {
       <div class="page-subtitle">El bot hace el clip solo cuando pasa algo bueno en tu directo</div>
     </div>
     <div id="clBody"></div>
+  </div>
+
+  <div id="sec-discord" class="section">
+    <div class="page-header">
+      <div class="page-title">🎮 Discord</div>
+      <div class="page-subtitle">Avisa en tu server cuando empiezas un directo</div>
+    </div>
+    <div id="dcBody"></div>
   </div>
 
   <div id="sec-misiones" class="section">

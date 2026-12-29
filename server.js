@@ -1313,7 +1313,7 @@ app.post('/api/admin/delete/:id', requireAdmin, async (req, res) => {
     for (const t of ['missions_config', 'viewer_missions']) await fetch(`${SUPABASE_URL}/rest/v1/${t}?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }).catch(() => {});
     try { await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }); } catch (e) {}
     // Propinas, notas de voz y sesiones de los paneles (la política de privacidad promete borrarlas)
-    for (const q of [`tips?streamer=eq.${encodeURIComponent(login)}`, `voice_notes?streamer=eq.${encodeURIComponent(login)}`, `dock_sessions?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`]) {
+    for (const q of [`tips?streamer=eq.${encodeURIComponent(login)}`, `voice_notes?streamer=eq.${encodeURIComponent(login)}`, `dock_sessions?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_guilds?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`]) {
       await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } })
         .then(r => { if (!r.ok) console.error('[eliminar cuenta]', q.split('?')[0], r.status); }).catch(e => console.error('[eliminar cuenta]', e.message));
     }
@@ -5817,6 +5817,8 @@ app.post('/api/clips-auto', requireAuth, async (req, res) => {
     res.json({ success: true, config });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
+
+require('./discord')({ app, requireAuth, newOauthState, takeOauthState, BASE_URL, BOT_SECRET, SUPABASE_URL, sbHeaders }); // sección Discord
 
 // ── Meter o sacar el bot del chat (feature_flags.bot_off). Sin esa marca, el bot está dentro: así siguen los canales de siempre ──
 app.get('/api/bot/chat', requireAuth, async (req, res) => {
