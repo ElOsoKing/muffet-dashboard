@@ -71,15 +71,8 @@ h1 .grad{background:linear-gradient(135deg,#ffffff 20%,var(--purple-light) 60%,v
 .ctext{font-size:13px;color:var(--text-dim);line-height:1.5;}
 .ctext.bot{color:var(--text);background:var(--bg3);border-radius:0 10px 10px 10px;padding:10px 14px;display:inline-block;}
 
-/* STATS BAR */
-.stats-bar{padding:48px 24px;display:flex;justify-content:center;gap:0;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,0.04);border-bottom:1px solid rgba(255,255,255,0.04);}
-.stat{text-align:center;padding:0 40px;border-right:1px solid rgba(255,255,255,0.06);}
-.stat:last-child{border-right:none;}
-.stat-num{font-size:38px;font-weight:900;letter-spacing:-2px;background:linear-gradient(135deg,var(--text),var(--purple-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
-.stat-label{font-size:13px;color:var(--text-dim);margin-top:6px;font-weight:500;}
-
 /* YA USAS OTRO BOT */
-.move-section{padding:72px 24px 0;}
+.move-section{padding:80px 24px;}
 .move-card{max-width:1100px;margin:0 auto;display:flex;gap:40px;align-items:center;background:var(--bg2);border:1px solid var(--purple-border);border-radius:20px;padding:36px 40px;}
 .move-text{flex:1.3;min-width:0;}
 .move-title{font-size:clamp(24px,3vw,34px);font-weight:800;letter-spacing:-1px;line-height:1.2;margin-bottom:10px;text-wrap:balance;}
@@ -87,7 +80,7 @@ h1 .grad{background:linear-gradient(135deg,#ffffff 20%,var(--purple-light) 60%,v
 .move-text .btn-primary{display:inline-block;}
 .move-list{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;}
 .move-list div{background:var(--bg3);border-radius:12px;padding:14px 16px;font-size:14px;font-weight:600;}
-@media(max-width:768px){.move-section{padding:48px 16px 0;}.move-card{flex-direction:column;align-items:stretch;gap:24px;padding:26px 20px;}.move-text .btn-primary{display:block;text-align:center;}}
+@media(max-width:768px){.move-section{padding:56px 20px;}.move-card{flex-direction:column;align-items:stretch;gap:24px;padding:26px 20px;}.move-text .btn-primary{display:block;text-align:center;}}
 
 /* SECTIONS */
 .section{padding:100px 24px;}
@@ -96,28 +89,40 @@ h1 .grad{background:linear-gradient(135deg,#ffffff 20%,var(--purple-light) 60%,v
 .section-title{font-size:clamp(32px,4vw,48px);font-weight:800;letter-spacing:-1.5px;line-height:1.1;margin-bottom:16px;}
 .section-desc{font-size:17px;color:var(--text-dim);max-width:520px;line-height:1.7;margin-bottom:56px;}
 
-/* FEATURES GRID */
-.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
-.fcard{background:var(--bg2);border:1px solid rgba(255,255,255,0.05);border-radius:var(--radius);padding:26px;transition:all 0.2s;position:relative;overflow:hidden;}
-.fcard::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--accent-color,rgba(145,71,255,0.05)),transparent);opacity:0;transition:opacity 0.2s;}
-.fcard:hover{border-color:rgba(255,255,255,0.1);transform:translateY(-2px);}
-.fcard:hover::before{opacity:1;}
-.ficon{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;margin-bottom:18px;}
-.ftitle{font-size:15px;font-weight:700;margin-bottom:8px;}
-.fdesc{font-size:13px;color:var(--text-dim);line-height:1.65;}
-.fpro{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:var(--yellow);background:rgba(240,192,96,0.08);border:1px solid rgba(240,192,96,0.2);border-radius:8px;padding:2px 8px;margin-top:10px;}
+/* LO QUE MÁS USAN */
+#features .section-title{margin-bottom:40px;text-wrap:balance;}
+.uso{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;padding:36px 0;border-top:1px solid rgba(255,255,255,0.06);}
+.uso h3{font-size:clamp(22px,2.6vw,30px);font-weight:800;letter-spacing:-0.6px;line-height:1.2;margin-bottom:12px;}
+.uso p{font-size:16px;color:var(--text-dim);line-height:1.7;max-width:46ch;}
+.uso-plan{display:inline-block;font-size:13px;font-weight:600;color:var(--purple-light);margin-top:14px;}
+.uso-demo{background:radial-gradient(circle at 50% 0%,rgba(145,71,255,0.16),transparent 70%),var(--bg2);border:1px solid rgba(255,255,255,0.07);border-radius:20px;min-height:210px;padding:28px;display:flex;align-items:center;justify-content:center;}
+.uso-demo b{display:block;font-size:15px;}.uso-demo small{display:block;font-size:13px;color:var(--text-dim);margin-top:3px;}
+.demo-song{display:flex;align-items:center;gap:16px;width:100%;max-width:340px;background:rgba(0,0,0,0.45);border-radius:14px;padding:14px;}
+.demo-disc{width:62px;height:62px;border-radius:10px;background:linear-gradient(135deg,var(--purple),#3b1a78);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;}
+.demo-bar{height:4px;border-radius:4px;background:rgba(255,255,255,0.14);margin-top:12px;overflow:hidden;}
+.demo-bar i{display:block;height:100%;width:100%;background:var(--purple-light);border-radius:4px;transform-origin:0 0;transform:scaleX(.45);}
+.demo-chat{width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px;}
+.demo-chat p{font-size:14px;line-height:1.5;color:var(--text);background:rgba(0,0,0,0.4);border-radius:10px;padding:11px 14px;}
+.demo-chat b{display:inline;font-size:14px;}
+.demo-alert{text-align:center;background:rgba(0,0,0,0.5);border:1px solid var(--purple-border);border-radius:16px;padding:22px 34px;box-shadow:0 0 40px rgba(145,71,255,0.25);}
+.demo-alert b{font-size:20px;font-weight:800;margin-top:10px;}
+.uso-mini,.nuevo-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.uso-mini{border-top:1px solid rgba(255,255,255,0.06);padding-top:36px;}
+.uso-mini b,.nuevo-grid b{display:block;font-size:16px;margin-bottom:6px;}
+.uso-mini span,.nuevo-grid span{font-size:14px;color:var(--text-dim);line-height:1.6;}
+.nuevo-section{padding:80px 24px;background:var(--bg2);border-top:1px solid rgba(255,255,255,0.04);border-bottom:1px solid rgba(255,255,255,0.04);}
+.nuevo-section .section-title{margin-bottom:32px;}
+.nuevo-grid{gap:28px 48px;}
+@media(prefers-reduced-motion:no-preference){.demo-bar i{animation:suena 24s linear infinite;}}
+@keyframes suena{from{transform:scaleX(.05);}to{transform:scaleX(1);}}
 
-/* STEPS */
-.steps-section{padding:100px 24px;background:var(--bg2);border-top:1px solid rgba(255,255,255,0.04);border-bottom:1px solid rgba(255,255,255,0.04);}
-.steps-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-top:56px;}
-.step{background:var(--bg3);padding:32px 24px;text-align:center;position:relative;}
-.step:first-child{border-radius:14px 0 0 14px;}
-.step:last-child{border-radius:0 14px 14px 0;}
-.step-connector{position:absolute;top:40px;right:-20px;width:40px;height:2px;background:linear-gradient(90deg,var(--purple-border),transparent);z-index:1;}
-.step:last-child .step-connector{display:none;}
-.snum{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--purple),#7d2ff7);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:white;margin:0 auto 20px;box-shadow:0 0 20px rgba(145,71,255,0.4);}
-.step-title{font-size:14px;font-weight:700;margin-bottom:8px;}
-.step-desc{font-size:12px;color:var(--text-dim);line-height:1.6;}
+/* Y ADEMÁS */
+.mas-section{padding-bottom:0;}
+.mas-section .section-title{margin-bottom:28px;}
+.mas-list{list-style:none;display:flex;flex-wrap:wrap;gap:10px;}
+.mas-list li{font-size:14px;font-weight:600;background:var(--bg2);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:11px 16px;}
+.mas-link{display:inline-block;margin-top:24px;font-size:15px;font-weight:600;color:var(--purple-light);text-decoration:none;padding:8px 0;}
+.mas-link:hover{text-decoration:underline;}
 
 /* PLANES */
 .plans-section{padding:100px 24px;text-align:center;}
@@ -180,12 +185,15 @@ footer{padding:40px 32px;border-top:1px solid rgba(255,255,255,0.05);display:fle
 
 /* MOBILE */
 @media(max-width:768px){
-  .feat-grid,.testi-grid{grid-template-columns:1fr;}
-  .steps-grid,.plans-grid{grid-template-columns:1fr;}
+  .testi-grid,.plans-grid,.uso-mini,.nuevo-grid{grid-template-columns:1fr;}
+  .uso{grid-template-columns:1fr;gap:22px;padding:30px 0;}
+  .uso-demo{min-height:170px;padding:22px;}
+  .section,.testi-section,.plans-section{padding:72px 20px;}
+  .mas-section{padding-bottom:0;}
+  .nuevo-section{padding:60px 20px;}
+  .hero{min-height:0;padding:108px 20px 56px;}
+  .hero-btns{margin-bottom:44px;}
   .nav-links{display:none;}
-  .stats-bar{gap:0;}
-  .stat{padding:24px 20px;border-right:none;border-bottom:1px solid rgba(255,255,255,0.06);}
-  .stat:last-child{border-bottom:none;}
 }
 .logo-col{display:flex;flex-direction:column;align-items:flex-start;gap:4px;line-height:1;}
 .logo-wip{font:700 9px/1 'Inter',sans-serif;letter-spacing:.2px;color:#1b1028;background:#f0c060;border-radius:5px;padding:3px 5px;white-space:nowrap;}
@@ -201,7 +209,7 @@ footer{padding:40px 32px;border-top:1px solid rgba(255,255,255,0.05);display:fle
   </a>
   <div class="nav-links">
     <a href="#features">Funciones</a>
-    <a href="#como-funciona">Cómo funciona</a>
+    <a href="#comunidad">Comunidad</a>
     <a href="#planes">Planes</a>
     <a href="https://discord.gg/6DCDS3Sfet" target="_blank">Discord</a>
   </div>
@@ -217,7 +225,7 @@ footer{padding:40px 32px;border-top:1px solid rgba(255,255,255,0.05);display:fle
     <div class="invite-banner" id="inviteBanner">🎁 <b translate="no" id="inviteName"></b> te invitó: regístrate y tienes <b>14 días de Pro gratis</b> ⭐</div>
     <div class="hero-badge"><span class="hero-badge-dot"></span>🕷️ El bot de Twitch con personalidad</div>
     <h1><span class="grad">Tu bot de Twitch<br>con alma propia</span></h1>
-    <p class="hero-desc">SilklyBot aprende tu estilo, anima tu chat y nunca se pierde un momento. IA, sorteos, música con Spotify, puntos y mucho más — todo desde un dashboard.</p>
+    <p class="hero-desc">Música, alertas, puntos y clips en un solo lugar. Anima tu chat aunque estés concentrado en el juego, y no tienes que instalar nada.</p>
     <div class="hero-btns">
       <a href="/login" class="btn-primary">🎮 Empezar gratis</a>
       <a href="#features" class="btn-secondary">Ver funciones →</a>
@@ -250,13 +258,59 @@ footer{padding:40px 32px;border-top:1px solid rgba(255,255,255,0.05);display:fle
   </div>
 </section>
 
-<!-- STATS -->
-<div class="stats-bar">
-  <div class="stat"><div class="stat-num">14+</div><div class="stat-label">Canales activos</div></div>
-  <div class="stat"><div class="stat-num">24/7</div><div class="stat-label">Siempre en línea</div></div>
-  <div class="stat"><div class="stat-num">∞</div><div class="stat-label">Personalidades</div></div>
-  <div class="stat"><div class="stat-num">100%</div><div class="stat-label">Gratis para empezar</div></div>
-</div>
+<!-- LO QUE MÁS USAN -->
+<section class="section" id="features">
+  <div class="section-inner">
+    <h2 class="section-title">Lo que más usan los streamers</h2>
+    <div class="uso">
+      <div class="uso-text">
+        <h3>El chat pide la música</h3>
+        <p>Tu gente pide canciones escribiendo en el chat, con Spotify o YouTube. La portada y el progreso salen en tu OBS.</p>
+        <span class="uso-plan">Gratis: 1 canción por persona</span>
+      </div>
+      <div class="uso-demo" aria-hidden="true">
+        <div class="demo-song"><div class="demo-disc">🎵</div><div style="flex:1;min-width:0;"><b>Canción sonando</b><small>La pidió @tu_viewer</small><div class="demo-bar"><i></i></div></div></div>
+      </div>
+    </div>
+    <div class="uso">
+      <div class="uso-text">
+        <h3>Tu bot, con tu estilo</h3>
+        <p>Dile cómo hablar y así responde, saluda y celebra en tu chat. Con Pro también lleva el nombre que tú quieras.</p>
+        <span class="uso-plan">Personalidad gratis · Nombre propio con Pro ⭐</span>
+      </div>
+      <div class="uso-demo" aria-hidden="true">
+        <div class="demo-chat"><p><b style="color:#40d090;">tu_viewer</b> <span>!ask ¿quién manda aquí?</span></p><p><b style="color:#b388ff;" translate="no">Tu_Bot</b> <span>El rey de la cueva. Yo solo cuido la miel 🍯</span></p></div>
+      </div>
+    </div>
+    <div class="uso">
+      <div class="uso-text">
+        <h3>Alertas a tu manera</h3>
+        <p>Follows, subs, bits, raids y propinas con tus imágenes, tus sonidos y una voz que lee los mensajes.</p>
+        <span class="uso-plan">Gratis: 4 estilos</span>
+      </div>
+      <div class="uso-demo" aria-hidden="true">
+        <div class="demo-alert"><span style="font-size:34px;line-height:1;">💜</span><b>¡Nuevo follow!</b><small>@tu_viewer ahora te sigue</small></div>
+      </div>
+    </div>
+    <div class="uso-mini">
+      <div><b>⚡ Comandos propios</b><span>Con permisos y respuestas que cambian. 15 gratis y 50 con Pro.</span></div>
+      <div><b>🔗 Tus redes</b><span>Un solo comando para que te encuentren en todas partes.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- LO NUEVO -->
+<section class="nuevo-section">
+  <div class="section-inner">
+    <h2 class="section-title">Lo nuevo</h2>
+    <div class="nuevo-grid">
+      <div><b>✂️ Clips automáticos</b><span>Cuando el chat se vuelve loco, el bot guarda el momento solo.</span></div>
+      <div><b>🎯 Misiones y logros</b><span>Metas para tus viewers, con puntos de premio.</span></div>
+      <div><b>🎬 Resumen del directo</b><span>Al terminar ves cómo te fue: espectadores, chat, apoyos y clips.</span></div>
+      <div><b>🎙️ Notas de voz</b><span>Tus viewers mandan un audio y suena en el directo si lo apruebas.</span></div>
+    </div>
+  </div>
+</section>
 
 <!-- YA USAS OTRO BOT -->
 <section class="move-section" id="cambiate">
@@ -274,165 +328,8 @@ footer{padding:40px 32px;border-top:1px solid rgba(255,255,255,0.05);display:fle
   </div>
 </section>
 
-<!-- FEATURES -->
-<section class="section" id="features">
-  <div class="section-inner">
-    <div class="section-tag">✨ Funciones</div>
-    <div class="section-title">Todo lo que necesitas<br>para tu comunidad</div>
-    <div class="section-desc">Desde respuestas con IA hasta sorteos en vivo — SilklyBot tiene todo.</div>
-    <div class="feat-grid">
-      <div class="fcard" style="--accent-color:rgba(145,71,255,0.08);">
-        <div class="ficon" style="background:rgba(145,71,255,0.15);">🤖</div>
-        <div class="ftitle">IA con tu personalidad</div>
-        <div class="fdesc">Define cómo habla tu bot y responderá con ese estilo en cada mensaje, saludo y sorteo.</div>
-      </div>
-      <div class="fcard" style="--accent-color:rgba(30,215,96,0.06);">
-        <div class="ficon" style="background:rgba(30,215,96,0.15);">🎵</div>
-        <div class="ftitle">Spotify integrado</div>
-        <div class="fdesc">El chat pide canciones con !cancion. Overlay para OBS con portada y barra de progreso en tiempo real.</div>
-        <div class="fpro">⭐ Pro</div>
-      </div>
-      <div class="fcard" style="--accent-color:rgba(255,0,0,0.06);">
-        <div class="ficon" style="background:rgba(255,0,0,0.15);">▶️</div>
-        <div class="ftitle">Música con YouTube</div>
-        <div class="fdesc">Pon tu playlist base y el chat agrega canciones con !yt sin cortar tu música. Control de reproducción desde el dashboard.</div>
-        <div class="fpro">⭐ Pro</div>
-      </div>
-      <div class="fcard" style="--accent-color:rgba(145,71,255,0.08);">
-        <div class="ficon" style="background:rgba(145,71,255,0.15);">📢</div>
-        <div class="ftitle">Shoutout con clips animados</div>
-        <div class="fdesc">Resalta a otros streamers con su clip más reciente, marcos personalizables y animaciones de entrada.</div>
-        <div class="fpro">⭐ Pro</div>
-      </div>
-      <div class="fcard" style="--accent-color:rgba(240,192,96,0.06);">
-        <div class="ficon" style="background:rgba(240,192,96,0.15);">🎉</div>
-        <div class="ftitle">Sorteos con overlay OBS</div>
-        <div class="fdesc">Sorteos en vivo con multiplicadores para subs/VIPs y overlay transparente para OBS.</div>
-        <div class="fpro">⭐ Pro</div>
-      </div>
-      <div class="fcard" style="--accent-color:rgba(64,208,144,0.06);">
-        <div class="ficon" style="background:rgba(64,208,144,0.15);">🏆</div>
-        <div class="ftitle">Sistema de puntos</div>
-        <div class="fdesc">Viewers ganan XP por chatear, suben de nivel y compiten en el ranking del canal.</div>
-      </div>
-      <div class="fcard" style="--accent-color:rgba(224,90,122,0.06);">
-        <div class="ficon" style="background:rgba(224,90,122,0.15);">🛡️</div>
-        <div class="ftitle">Moderación avanzada</div>
-        <div class="fdesc">Anti-spam, modo lento, bloqueo de links y moderación automática con IA.</div>
-        <div class="fpro">⭐ IA Pro</div>
-      </div>
-      <div class="fcard" style="--accent-color:rgba(88,166,255,0.06);">
-        <div class="ficon" style="background:rgba(88,166,255,0.15);">🌐</div>
-        <div class="ftitle">Página pública</div>
-        <div class="fdesc">Cada canal tiene su propia página con comandos, clips de Twitch y redes sociales.</div>
-        <div class="fpro">⭐ Pro</div>
-      </div>
-      <div class="fcard" style="--accent-color:rgba(145,71,255,0.08);">
-        <div class="ficon" style="background:rgba(145,71,255,0.15);">🥇</div>
-        <div class="ftitle">!primerin y !duelo</div>
-        <div class="fdesc">El primero en llegar al stream gana. Reta a otros viewers a duelos de puntos.</div>
-        <div class="fpro">⭐ Pro</div>
-      </div>
-      <div class="fcard" style="--accent-color:rgba(240,192,96,0.06);">
-        <div class="ficon" style="background:rgba(240,192,96,0.15);">⚡</div>
-        <div class="ftitle">Comandos ilimitados</div>
-        <div class="fdesc">Crea comandos desde el dashboard o desde el chat con !addcmd. Variables dinámicas incluidas.</div>
-      </div>
-      <div class="fcard" style="--accent-color:rgba(64,208,144,0.06);">
-        <div class="ficon" style="background:rgba(64,208,144,0.15);">📢</div>
-        <div class="ftitle">Anuncio en vivo</div>
-        <div class="fdesc">El bot anuncia automáticamente cuando empiezas el stream con tu estilo personal.</div>
-        <div class="fpro">⭐ Pro</div>
-      </div>
-      <div class="fcard" style="--accent-color:rgba(240,192,96,0.06);">
-        <div class="ficon" style="background:rgba(240,192,96,0.15);">🎬</div>
-        <div class="ftitle">Emoji Game</div>
-        <div class="fdesc">La IA genera retos de adivinar películas, series y videojuegos con emojis. El chat compite por adivinarlos y gana puntos.</div>
-        <div class="fpro">⭐ Pro</div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- COMO FUNCIONA -->
-<section class="steps-section" id="como-funciona">
-  <div style="max-width:1100px;margin:0 auto;text-align:center;">
-    <div class="section-tag">🚀 Proceso</div>
-    <div class="section-title">En 4 pasos sencillos</div>
-    <div class="steps-grid">
-      <div class="step">
-        <div class="snum">1</div>
-        <div class="step-connector"></div>
-        <div class="step-title">Conecta con Twitch</div>
-        <div class="step-desc">Inicia sesión con tu cuenta de Twitch en segundos. Sin contraseñas extras.</div>
-      </div>
-      <div class="step">
-        <div class="snum">2</div>
-        <div class="step-connector"></div>
-        <div class="step-title">Personaliza tu bot</div>
-        <div class="step-desc">Define la personalidad, comandos y configuración desde el dashboard.</div>
-      </div>
-      <div class="step">
-        <div class="snum">3</div>
-        <div class="step-connector"></div>
-        <div class="step-title">Actívalo en tu canal</div>
-        <div class="step-desc">Cuando estés listo, mételo a tu chat con un botón. Lo sacas cuando quieras.</div>
-      </div>
-      <div class="step">
-        <div class="snum">4</div>
-        <div class="step-title">¡A streamear!</div>
-        <div class="step-desc">Tu bot anima el chat 24/7 con IA, sorteos, música y mucho más.</div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- PLANES -->
-<section class="plans-section" id="planes">
-  <div class="section-tag">💎 Precios</div>
-  <div class="section-title">Simple y transparente</div>
-  <div style="font-size:17px;color:var(--text-dim);">Empieza gratis y actualiza cuando quieras.</div>
-  <div class="plans-grid">
-    <div class="pcard">
-      <div class="pname">🆓 Gratuito</div>
-      <div class="pprice"><sup>$</sup>0</div>
-      <div class="pperiod">para siempre</div>
-      <div class="pfeats">
-        <div class="pfeat"><span class="check">✓</span> Comandos y auto mensajes</div>
-        <div class="pfeat"><span class="check">✓</span> Moderación básica</div>
-        <div class="pfeat"><span class="check">✓</span> Sistema de puntos y niveles</div>
-        <div class="pfeat"><span class="check">✓</span> !ask, !8ball, !primerin</div>
-        <div class="pfeat"><span class="check">✓</span> Sorteos sin overlay</div>
-        <div class="pfeat"><span class="check">✓</span> Dados y acciones sociales</div>
-        <div class="pfeat"><span class="check">✓</span> Variables y contadores</div>
-      </div>
-      <a href="/login" class="plan-btn free">Empezar gratis</a>
-    </div>
-    <div class="pcard pro">
-      <div class="pbadge">⭐ Más popular</div>
-      <div class="pname" style="color:var(--purple-light);">💎 Pro</div>
-      <div class="pprice" style="color:var(--purple-light);"><sup>$</sup>5</div>
-      <div class="pperiod">por mes · planes anuales disponibles</div>
-      <div class="pfeats">
-        <div class="pfeat"><span class="check">✓</span> Todo lo del plan gratuito</div>
-        <div class="pfeat"><span class="check">✓</span> Bot con tu propio nombre</div>
-        <div class="pfeat"><span class="check">✓</span> 🎵 Spotify + Overlay OBS</div>
-        <div class="pfeat"><span class="check">✓</span> ▶️ Música con YouTube — playlist + cola colaborativa</div>
-        <div class="pfeat"><span class="check">✓</span> 📢 Shoutout animado con marcos personalizables</div>
-        <div class="pfeat"><span class="check">✓</span> 🎉 Sorteos con overlay OBS</div>
-        <div class="pfeat"><span class="check">✓</span> 🥇 !primerin y ⚔️ !duelo</div>
-        <div class="pfeat"><span class="check">✓</span> 🎬 Emoji Game — adivina con emojis generados por IA</div>
-        <div class="pfeat"><span class="check">✓</span> 📢 Anuncio automático en vivo</div>
-        <div class="pfeat"><span class="check">✓</span> 🌐 Página pública con clips</div>
-        <div class="pfeat"><span class="check">✓</span> 🤖 Moderación con IA</div>
-      </div>
-      <a href="/plans" class="plan-btn pro-btn">Ver planes Pro →</a>
-    </div>
-  </div>
-</section>
-
 <!-- TESTIMONIOS -->
-<section class="testi-section">
+<section class="testi-section" id="comunidad">
   <div style="text-align:center;">
     <div class="section-tag">💬 Comunidad</div>
     <div class="section-title">Ya lo usan en Twitch</div>
@@ -479,6 +376,58 @@ footer{padding:40px 32px;border-top:1px solid rgba(255,255,255,0.05);display:fle
   <div class="showcase" id="showcase" style="display:none;">
     <div class="showcase-title">🕷️ Canales que usan SilklyBot</div>
     <div class="showcase-grid" id="showcaseGrid"></div>
+  </div>
+</section>
+
+<!-- Y ADEMÁS -->
+<section class="section mas-section">
+  <div class="section-inner">
+    <h2 class="section-title">Y además</h2>
+    <ul class="mas-list"><li>🏆 Puntos y niveles</li><li>🎉 Sorteos</li><li>🛡️ Moderación</li><li>💸 Propinas con PayPal</li><li>🎯 Metas en pantalla</li><li>📢 Shoutout con clips</li><li>⏱️ Subatón</li><li>🎮 Mini juegos</li><li>🗳️ Encuestas</li><li>🌐 Página de tu canal</li><li>🧩 Todo tu OBS en un solo link</li><li>💬 Mensajes automáticos</li></ul>
+    <a href="/guia" class="mas-link">Ver la guía completa →</a>
+  </div>
+</section>
+
+<!-- PLANES -->
+<section class="plans-section" id="planes">
+  <div class="section-tag">💎 Precios</div>
+  <div class="section-title">Simple y transparente</div>
+  <div style="font-size:17px;color:var(--text-dim);">Empieza gratis y actualiza cuando quieras.</div>
+  <div class="plans-grid">
+    <div class="pcard">
+      <div class="pname">🆓 Gratuito</div>
+      <div class="pprice"><sup>$</sup>0</div>
+      <div class="pperiod">para siempre</div>
+      <div class="pfeats">
+        <div class="pfeat"><span class="check">✓</span> <span>15 comandos y mensajes automáticos</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Música con Spotify o YouTube, 1 canción por persona</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Alertas con 4 estilos y voz</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Puntos, niveles y 3 misiones</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>1 clip automático por directo</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Propinas con PayPal y una meta</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Moderación básica y sorteos</span></div>
+      </div>
+      <a href="/login" class="plan-btn free">Empezar gratis</a>
+    </div>
+    <div class="pcard pro">
+      <div class="pbadge">⭐ Con todo</div>
+      <div class="pname" style="color:var(--purple-light);">💎 Pro</div>
+      <div class="pprice" style="color:var(--purple-light);"><sup>$</sup>5</div>
+      <div class="pperiod">por mes · planes anuales disponibles</div>
+      <div class="pfeats">
+        <div class="pfeat"><span class="check">✓</span> <span>Todo lo gratis, con más espacio y 50 comandos</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Bot con tu propio nombre</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Overlays sin la marca de SilklyBot</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Música completa: tú pones los límites</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>10 estilos de alertas y voces premium</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Hasta 20 clips automáticos por directo</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Hasta 12 misiones a tu gusto</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Subatón y sorteos con overlay</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Mini juegos, encuestas, !primerin y !duelo</span></div>
+        <div class="pfeat"><span class="check">✓</span> <span>Moderación con IA y anuncio en vivo</span></div>
+      </div>
+      <a href="/plans" class="plan-btn pro-btn">Ver planes Pro →</a>
+    </div>
   </div>
 </section>
 
