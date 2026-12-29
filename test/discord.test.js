@@ -14,6 +14,10 @@ before(async () => {
   sb = await server((q, b, manda) => {
     const u = new URL(q.url, 'http://x'), t = u.pathname.split('/').pop(), T = db[t] || (db[t] = []);
     if (t === 'discord_guilds' && !tabla) return manda(404, {});
+    if (t === 'discord_links' && !tabla) return manda(404, {});
+    if (t === 'discord_links' && q.method === 'POST') { T.push(JSON.parse(b)); return manda(201, [JSON.parse(b)]); }
+    const o = u.searchParams.get('or'); // or=(a.eq.1,b.eq.2)
+    if (o) { const c = o.slice(1, -1).split(',').map((x) => x.split('.eq.')); db[t] = T.filter((x) => !c.some(([k, v]) => String(x[k]) === v)); return manda(200, []); }
     const f = T.filter((x) => [...u.searchParams].every(([k, v]) => !v.startsWith('eq.') || String(x[k]) === v.slice(3)));
     if (q.method === 'POST') { const d = JSON.parse(b), k = t === 'web_sessions' ? 'sid' : 'twitch_id', v = T.find((x) => x[k] === d[k]); v ? Object.assign(v, d) : T.push(d); return manda(201, [v || d]); }
     if (q.method === 'PATCH') f.forEach((x) => Object.assign(x, JSON.parse(b)));
@@ -25,6 +29,7 @@ before(async () => {
     if (q.url === '/api/oauth2/token') return b.includes('code=frenado') ? manda(429, {}) : manda(b.includes('code=bueno') ? 200 : 400, b.includes('code=bueno') ? { access_token: 'x', guild: { id: '55555', name: 'La Cueva' } } : {});
     if (JSON.parse(b).secret !== 'b') return manda(403, {});
     if (q.url === '/canjear') assert.deepEqual(Object.keys(JSON.parse(b)).sort(), ['code', 'redirect_uri', 'secret']); // la clave de Discord no viaja
+    if (q.url === '/canjear' && /^yo/.test(JSON.parse(b).code)) return manda(200, JSON.parse(b).code === 'yomal' ? { status: 400, guild: null, usuario: null } : { status: 200, guild: null, usuario: { id: JSON.parse(b).code.slice(2), name: 'dc' + JSON.parse(b).code.slice(2) } });
     if (q.url === '/canjear') return manda(200, JSON.parse(b).code === 'frenado' ? { status: 200, guild: { id: '66666', name: 'Otro' } } : { status: 400, guild: null });
     if (codigo) return manda(409, { codigo });
     manda(200, q.url === '/servidor' ? { dentro, nombre: 'La Cueva', canales: [{ id: 'c1', nombre: 'avisos', grupo: '', falta: [], menciona: true }], ocultos: 0, roles: [{ id: 'r1', nombre: 'Avisos', mencionable: true }] } : { ok: true });
@@ -75,4 +80,28 @@ test('prueba, bot fuera del server, tabla sin crear y desconectar', async () => 
   dentro = false; assert.equal((await pide('/api/discord', 'nee', 'POST', { live_channel: 'c1' })).status, 409); dentro = true;
   tabla = false; assert.deepEqual(await (await pide('/api/discord', 'nee')).json(), { listo: false }); assert.equal((await vuelta('nee')).r.headers.get('location'), '/dashboard?discord=error'); tabla = true;
   assert.equal((await pide('/api/discord', 'nee', 'DELETE')).status, 200); assert.equal(db.discord_guilds.length, 0);
+});
+
+test('vincular: hacen falta las dos cuentas en el mismo navegador, y cada una va con una sola', async () => {
+  const ir = async (sid, code, estado) => {
+    const r = await pide('/vincular/discord', sid), q = new URL(r.headers.get('location'), U).searchParams;
+    if (estado === undefined) { assert.equal(q.get('scope'), 'identify'); assert.equal(q.get('redirect_uri').endsWith('/discord/callback'), true); }
+    return (await pide(`/discord/callback?code=${code}&state=${estado ?? q.get('state')}`, sid)).headers.get('location');
+  };
+  assert.equal((await pide('/vincular')).status, 200);
+  assert.deepEqual(await (await pide('/api/vincular')).json(), { listo: true, twitch: null, discord: null });
+  assert.equal((await pide('/vincular/discord')).headers.get('location'), '/vincular'); // sin Twitch no empieza
+  assert.equal(await ir('nee', 'yo11111'), '/vincular?r=ok');
+  assert.deepEqual(db.discord_links.map((x) => [x.twitch_user_id, x.discord_user_id, x.twitch_login]), [['1', '11111', 'nee']]);
+  assert.equal((await (await pide('/api/vincular', 'nee')).json()).discord, 'dc11111');
+  assert.equal(await ir('wolf', 'yo22222', 'vincular.inventado'), '/vincular?r=error'); // link que no empezó este navegador
+  assert.equal(await ir('wolf', 'yomal'), '/vincular?r=error');
+  assert.equal(db.discord_links.length, 1);
+  assert.equal(await ir('wolf', 'yo11111'), '/vincular?r=ok'); // el mismo Discord pasa a wolf
+  assert.deepEqual(db.discord_links.map((x) => x.twitch_user_id), ['2']);
+  assert.equal((await pide('/api/vincular', null, 'DELETE')).status, 401);
+  assert.equal((await pide('/api/vincular', 'nee', 'DELETE')).status, 200); assert.equal(db.discord_links.length, 1); // no borra lo de otro
+  assert.equal((await pide('/api/vincular', 'wolf', 'DELETE')).status, 200); assert.equal(db.discord_links.length, 0);
+  tabla = false; assert.deepEqual(await (await pide('/api/vincular', 'nee')).json(), { listo: false }); tabla = true;
+  const l = new URL((await pide('/auth/viewer?next=/vincular&otra=1')).headers.get('location')); assert.equal(l.searchParams.get('force_verify'), 'true');
 });

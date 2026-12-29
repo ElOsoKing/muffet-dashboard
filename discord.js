@@ -9,6 +9,8 @@ const API = process.env.DISCORD_API || 'https://discord.com/api/v10'; // se camb
 const PERMISOS = 1024 + 2048 + 16384 + 131072; // ver canales, enviar mensajes, insertar enlaces y mencionar roles
 const COLS = 'guild_id,guild_name,live_on,live_channel,live_role,live_message,last_error';
 
+const path = require('path');
+
 module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeOauthState, BASE_URL, BOT_SECRET, SUPABASE_URL, sbHeaders }) {
   const listo = !!(ID && SECRETO && BOT), VUELTA = BASE_URL + '/discord/callback';
   const yo = (req) => String(req.session.user.id);
@@ -44,7 +46,49 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
     req.session.save(() => res.redirect('https://discord.com/oauth2/authorize?' + q));
   });
 
-  app.get('/discord/callback', requireAuth, async (req, res) => {
+  // ── Vincular Twitch con Discord (cualquier persona, sin cuenta de SilklyBot) ──
+  // Las dos cuentas se confirman en este navegador: con un link que trajera el nombre puesto, alguien podría quedarse con el rol de otra persona
+  const twitchDe = (req) => req.session.viewer || (req.session.user && { id: req.session.user.id, login: String(req.session.user.username).toLowerCase(), name: req.session.user.display_name || req.session.user.username, avatar: req.session.user.avatar });
+  const links = (method, qs, body) => fetch(`${SUPABASE_URL}/rest/v1/discord_links?${qs}`, { method, headers: { ...sbHeaders, Prefer: 'return=representation' }, body: body ? JSON.stringify(body) : undefined });
+  const deTwitch = (id) => `twitch_user_id=eq.${encodeURIComponent(id)}`;
+
+  app.get('/vincular', (req, res) => res.sendFile(path.join(__dirname, 'vincular.html')));
+  app.get('/api/vincular', async (req, res) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const t = twitchDe(req), r = listo ? await links('GET', t ? `${deTwitch(t.id)}&select=discord_name&limit=1` : 'select=discord_name&limit=0') : null;
+      if (!r || r.status === 404) return res.json({ listo: false });
+      if (!r.ok) throw new Error('No se pudo leer tu vínculo');
+      res.json({ listo: true, twitch: t ? { login: t.login, name: t.name, avatar: t.avatar } : null, discord: (await r.json())[0]?.discord_name || null });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.delete('/api/vincular', async (req, res) => {
+    const t = twitchDe(req); if (!t) return res.status(401).json({ error: 'Inicia sesión con Twitch primero' });
+    const r = await links('DELETE', deTwitch(t.id)).catch(() => null);
+    if (!r?.ok) return res.status(500).json({ error: 'No se pudo desvincular' });
+    res.json({ success: true });
+  });
+  app.get('/vincular/discord', (req, res) => {
+    if (!listo || !twitchDe(req)) return res.redirect('/vincular');
+    const q = new URLSearchParams({ client_id: ID, response_type: 'code', redirect_uri: VUELTA, scope: 'identify', state: newOauthState(req, 'vincular') });
+    req.session.save(() => res.redirect('https://discord.com/oauth2/authorize?' + q));
+  });
+  async function terminarVinculo(req, res) {
+    const mio = takeOauthState(req, 'vincular'), t = twitchDe(req);
+    if (req.query.error === 'access_denied') return res.redirect('/vincular');
+    if (!listo || !mio || !t || !req.query.code) return res.redirect('/vincular?r=error');
+    try {
+      const { usuario: u, status } = await bot('/canjear', { code: String(req.query.code), redirect_uri: VUELTA });
+      if (!/^\d{5,25}$/.test(u?.id)) throw new Error('Discord respondió ' + status);
+      // Cada cuenta va con una sola: si alguna ya estaba vinculada con otra, queda esta, que se acaba de confirmar
+      const quita = await links('DELETE', `or=(twitch_user_id.eq.${encodeURIComponent(t.id)},discord_user_id.eq.${u.id})`);
+      const pon = quita.ok && await links('POST', '', { discord_user_id: u.id, discord_name: String(u.name || '').slice(0, 64), twitch_user_id: String(t.id), twitch_login: t.login, twitch_name: String(t.name || t.login).slice(0, 64) });
+      if (!pon || !pon.ok) throw new Error('Supabase ' + (pon || quita).status);
+      res.redirect('/vincular?r=ok');
+    } catch (e) { console.error('[vincular]', e.message); res.redirect('/vincular?r=error'); }
+  }
+
+  app.get('/discord/callback', (req, res, next) => String(req.query.state || '').startsWith('vincular.') ? terminarVinculo(req, res) : next(), requireAuth, async (req, res) => {
     const mio = takeOauthState(req, 'discord');
     if (req.query.error === 'access_denied') return res.redirect('/dashboard?discord=cancelado');
     if (!listo || !mio || !req.query.code) return res.redirect('/dashboard?discord=error');

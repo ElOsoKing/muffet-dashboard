@@ -1313,7 +1313,7 @@ app.post('/api/admin/delete/:id', requireAdmin, async (req, res) => {
     for (const t of ['missions_config', 'viewer_missions']) await fetch(`${SUPABASE_URL}/rest/v1/${t}?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }).catch(() => {});
     try { await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }); } catch (e) {}
     // Propinas, notas de voz y sesiones de los paneles (la política de privacidad promete borrarlas)
-    for (const q of [`tips?streamer=eq.${encodeURIComponent(login)}`, `voice_notes?streamer=eq.${encodeURIComponent(login)}`, `dock_sessions?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_guilds?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`]) {
+    for (const q of [`tips?streamer=eq.${encodeURIComponent(login)}`, `voice_notes?streamer=eq.${encodeURIComponent(login)}`, `dock_sessions?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_guilds?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_links?twitch_user_id=eq.${encodeURIComponent(row.twitch_id)}`]) {
       await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } })
         .then(r => { if (!r.ok) console.error('[eliminar cuenta]', q.split('?')[0], r.status); }).catch(e => console.error('[eliminar cuenta]', e.message));
     }
@@ -4621,18 +4621,19 @@ function vozNotifyBot(canal, note) {
 // ── Login de viewers (para mandar notas o moderarlas). Usa el mismo regreso de Twitch: no hay que tocar la app ──
 app.get('/auth/viewer', (req, res) => {
   const next = String(req.query.next || '/');
-  const safeNext = /^\/(voz\/[a-z0-9_]{3,25}(\/mods)?|misiones\/[a-z0-9_]{3,25})$/i.test(next) ? next : '/';
+  const safeNext = /^\/(voz\/[a-z0-9_]{3,25}(\/mods)?|misiones\/[a-z0-9_]{3,25}|vincular)$/i.test(next) ? next : '/';
   const state = require('crypto').randomBytes(16).toString('hex');
   req.session.botAuthState = state;
   req.session.botAuthKind = 'viewer';
   req.session.viewerNext = safeNext;
+  const otra = safeNext === '/vincular' && req.query.otra === '1' ? '&force_verify=true' : ''; // para poder cambiar de cuenta
   const mods = /\/mods$/.test(safeNext);
   const scopes = mods ? 'user:read:moderated_channels' : '';
-  const url = `https://id.twitch.tv/oauth2/authorize?client_id=${TWITCH_CLIENT_ID}&redirect_uri=${encodeURIComponent(BASE_URL + '/auth/twitch/callback')}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${state}`;
+  const url = `https://id.twitch.tv/oauth2/authorize?client_id=${TWITCH_CLIENT_ID}&redirect_uri=${encodeURIComponent(BASE_URL + '/auth/twitch/callback')}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${state}${otra}`;
   req.session.save(() => res.redirect(url));
 });
 app.get('/auth/viewer/logout', (req, res) => {
-  const next = /^\/(voz\/[a-z0-9_]{3,25}(\/mods)?|misiones\/[a-z0-9_]{3,25})$/i.test(String(req.query.next || '')) ? req.query.next : '/';
+  const next = /^\/(voz\/[a-z0-9_]{3,25}(\/mods)?|misiones\/[a-z0-9_]{3,25}|vincular)$/i.test(String(req.query.next || '')) ? req.query.next : '/';
   delete req.session.viewer;
   req.session.save(() => res.redirect(next));
 });

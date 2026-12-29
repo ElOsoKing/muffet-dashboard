@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta charset="UTF-8">
+<script src="/i18n.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vincular Twitch con Discord — SilklyBot</title>
+<meta name="description" content="Conecta tu Twitch con tu Discord para que los servers con SilklyBot sepan quién eres.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SilklyBot">
+<meta property="og:title" content="Vincular Twitch con Discord — SilklyBot">
+<meta property="og:description" content="Conecta tu Twitch con tu Discord para que los servers con SilklyBot sepan quién eres.">
+<meta property="og:image" content="https://silklybot.com/compartir.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--purple:#9147ff;--purple-l:#c4a6ff;--green:#40d090;--yellow:#f0c060;--bg:#09090c;--line:rgba(255,255,255,.08);--text:#f1f0f7;--dim:#a3a2b5}
+html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif}
+body{display:flex;flex-direction:column;align-items:center;padding:28px 16px 30px}
+.wrap{width:100%;max-width:560px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+header h1{font-size:22px;font-weight:800}
+header a{color:var(--purple-l);font-size:13px;text-decoration:none}
+.box{background:#15131c;border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:14px}
+.box h2{font-size:16px;font-weight:800;margin-bottom:4px}
+.sub{font-size:13px;color:var(--dim);line-height:1.5}
+.user{display:flex;align-items:center;gap:10px;font-size:14px}
+.user img{width:34px;height:34px;border-radius:50%}.user .bal{color:var(--yellow);font-weight:700;font-size:13px}
+.user a{margin-left:auto;color:var(--dim);font-size:13px}
+.btn{display:block;text-align:center;border-radius:12px;padding:13px;font-weight:700;font-size:14px;color:#fff;background:var(--purple);text-decoration:none}
+.foot{font-size:12px;color:var(--dim);text-align:center;margin-top:18px}.foot a{color:var(--purple-l)}
+.hidden{display:none!important}
+body{padding-top:56px}
+.paso{display:flex;gap:14px;align-items:flex-start}
+.n{flex:0 0 30px;height:30px;border-radius:50%;background:rgba(145,71,255,.18);color:var(--purple-l);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.hecho .n{background:rgba(64,208,144,.18);color:var(--green)}
+.paso>div:last-child{flex:1;min-width:0}
+.paso h2{margin-bottom:6px;line-height:30px}
+.btn{border:0;width:100%;font-family:inherit;cursor:pointer;margin-top:12px}
+.btn.dc{background:#5865f2}
+.btn.off{background:rgba(255,255,255,.07);color:var(--dim);pointer-events:none}
+.btn.flojo{background:none;border:1px solid var(--line);color:var(--dim)}
+#ok{text-align:center}#ok .e{font-size:40px;margin-bottom:8px}
+#ok .par{font-size:15px;font-weight:700;margin:12px 0;overflow-wrap:anywhere;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/logo-sm.png" alt="" width="44" height="44" style="border-radius:10px"><div><h1>Vincular Twitch con Discord</h1></div></header>
+  <p class="sub">Así los servers de Discord que usan SilklyBot saben quién eres en Twitch. Se hace una sola vez y sirve en todos.</p>
+  <div id="msg" class="box sub hidden" role="status"></div>
+  <div id="ok" class="box hidden"><div class="e">🎉</div><h2>¡Tus cuentas están vinculadas!</h2>
+    <div class="par"><span>Twitch</span>: <span id="okT" translate="no"></span><br><span>Discord</span>: <span id="okD" translate="no"></span></div>
+    <p class="sub">Ya puedes cerrar esta página y volver a Discord.</p>
+    <a class="btn flojo" href="/vincular/discord">Cambiar mi Discord</a>
+    <a class="btn flojo" href="/auth/viewer?next=%2Fvincular&otra=1">Usar otro Twitch</a>
+    <button class="btn flojo" id="quitar" type="button">Desvincular</button></div>
+  <div id="pasos" class="hidden">
+    <div class="box paso" id="p1"><div class="n">1</div><div><h2>Tu Twitch</h2>
+      <div id="t0"><p class="sub">Entra con la cuenta que usas en el chat.</p><a class="btn" href="/auth/viewer?next=%2Fvincular">Entrar con Twitch</a></div>
+      <div id="t1" class="user hidden"><img id="av" alt=""><b id="nm" translate="no"></b><a href="/auth/viewer?next=%2Fvincular&otra=1">No soy yo</a></div></div></div>
+    <div class="box paso"><div class="n">2</div><div><h2>Tu Discord</h2>
+      <p class="sub">Discord te pedirá permiso para decirnos tu nombre. No vemos tus mensajes ni tus servers.</p><a class="btn dc" id="dc" href="/vincular/discord">Confirmar con Discord</a></div></div>
+  </div>
+  <div class="foot">Hecho con <a href="/" target="_blank">SilklyBot</a> · <a href="/privacidad" target="_blank">Privacidad</a></div>
+</div>
+<script>
+const $ = id => document.getElementById(id), show = (id, on) => $(id).classList.toggle('hidden', !on);
+const say = t => { $('msg').textContent = t; show('msg', !!t); };
+const r0 = new URLSearchParams(location.search).get('r'); if (r0) history.replaceState(null, '', '/vincular');
+async function load(aviso) {
+  let d; try { d = await (await fetch('/api/vincular', { cache: 'no-store' })).json(); } catch (e) { d = { error: 'Sin conexión' }; }
+  if (d.error) return say(d.error);
+  if (!d.listo) return say('La vinculación todavía no está disponible. Vuelve pronto.');
+  const t = d.twitch, hecho = !!(t && d.discord);
+  show('ok', hecho); show('pasos', !hecho); say(aviso || '');
+  if (hecho) { $('okT').textContent = t.name; $('okD').textContent = d.discord; return; }
+  show('t0', !t); show('t1', !!t); $('p1').classList.toggle('hecho', !!t); $('dc').classList.toggle('off', !t); $('dc').toggleAttribute('aria-disabled', !t); $('dc').tabIndex = t ? 0 : -1;
+  if (t) { $('nm').textContent = t.name; $('av').src = t.avatar || ''; $('av').style.display = t.avatar ? '' : 'none'; }
+}
+$('quitar').onclick = async () => {
+  if (!confirm('¿Desvincular tu Discord de tu Twitch?')) return;
+  const r = await fetch('/api/vincular', { method: 'DELETE' }).catch(() => null);
+  load(r?.ok ? 'Listo, tus cuentas ya no están vinculadas.' : 'No se pudo desvincular');
+};
+load(r0 === 'error' ? 'No se pudo vincular. Intenta otra vez.' : '');
+</script>
+</body>
+</html>
