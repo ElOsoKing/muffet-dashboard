@@ -104,6 +104,11 @@ app.post('/webhooks/lemonsqueezy', express.raw({ type: '*/*' }), async (req, res
     const expiresAt = new Date();
     expiresAt.setMonth(expiresAt.getMonth() + months);
 
+    // Hasta cuándo dura de verdad: la fecha del próximo cobro que manda Lemon Squeezy, con un día de margen por si el aviso tarda.
+    // Antes se sumaban los meses desde hoy en cada aviso, y cambiar la tarjeta regalaba tiempo.
+    const renueva = Date.parse(data?.renews_at || '');
+    if (renueva > Date.now()) expiresAt.setTime(renueva + 24 * 60 * 60 * 1000);
+
     let streamer = null;
     if (twitchId) streamer = await sbSelect('streamers', { twitch_id: twitchId });
 
@@ -126,6 +131,10 @@ app.post('/webhooks/lemonsqueezy', express.raw({ type: '*/*' }), async (req, res
         console.log(`[LS] ✅ Plan Pro activado para ${streamer.twitch_username} hasta ${expiresAt.toISOString()}`);
       }
     }
+
+    // Un aviso de una suscripción vieja no debe quitarle el Pro a quien ya tiene otra nueva
+    const esOtra = streamer.lemon_subscription_id && String(streamer.lemon_subscription_id) !== subscriptionId;
+    if (esOtra && ['subscription_cancelled', 'subscription_expired'].includes(eventName)) return res.status(200).json({ received: true });
 
     if (eventName === 'subscription_cancelled') {
       // Al cancelar mantenemos el Pro hasta que venza el período pagado
@@ -1474,7 +1483,8 @@ app.get('/api/streamer', requireAuth, async (req, res) => {
   try {
     const streamer = await sbSelect('streamers', { twitch_id: req.session.user.id });
     if (!streamer) return res.status(404).json({ error: 'Streamer no encontrado' });
-    delete streamer.custom_bot_refresh; // el refresh token del bot nunca sale al navegador
+    // Ninguna llave sale al navegador: solo si está puesta o no
+    for (const k of Object.keys(streamer)) if (/token|refresh|secret|password/i.test(k)) streamer[k] = !!streamer[k];
     res.json({ streamer, user: { ...req.session.user, role: streamer.role } });
   } catch (err) {
     console.error('GET /api/streamer:', err.message);
@@ -5532,7 +5542,7 @@ app.post('/api/checkout', requireAuth, async (req, res) => {
     });
 
     const checkoutData = await checkoutRes.json();
-    console.log('[LS Checkout]', JSON.stringify(checkoutData).slice(0,500));
+    if (!checkoutRes.ok) console.error('[LS Checkout]', checkoutRes.status, JSON.stringify(checkoutData.errors || '').slice(0, 300));
     const url = checkoutData.data?.attributes?.url;
     if (!url) return res.status(500).json({ error: 'No se pudo crear el checkout' });
     res.json({ url });
@@ -5895,7 +5905,11 @@ app.get('/api/points-ranking', requireAuth, async (req, res) => {
 // API — guardar credenciales de Spotify
 app.post('/api/spotify/credentials', requireAuth, async (req, res) => {
   try {
-    const { spotify_client_id, spotify_client_secret } = req.body;
+    const spotify_client_id = req.body.spotify_client_id; let spotify_client_secret = req.body.spotify_client_secret;
+    if (spotify_client_id && !spotify_client_secret) { // la clave guardada no se manda al navegador: vacía significa "deja la que está"
+      const cur = await sbSelect('streamers', { twitch_id: req.session.user.id }, 'spotify_client_id,spotify_client_secret');
+      if (cur?.spotify_client_id === spotify_client_id) spotify_client_secret = cur.spotify_client_secret;
+    }
     if (!spotify_client_id || !spotify_client_secret) return res.status(400).json({ error: 'Faltan credenciales' });
     await sbUpdate('streamers', { spotify_client_id, spotify_client_secret }, { twitch_id: req.session.user.id });
     res.json({ success: true });
@@ -6349,7 +6363,8 @@ app.get('/api/shoutout-followers/:username', async (req, res) => {
 // ── SHOUTOUT OVERLAY ──
 // ── YouTube Player Overlay ──
 // Clave del overlay: firma del usuario. Va en el link de OBS (?key=...) y protege los endpoints que modifican la cola.
-// Los links viejos (sin key) siguen funcionando mientras YT_OVERLAY_ENFORCE no sea "1".
+// Los links viejos (sin key) ya no pueden cambiar la cola. Si hiciera falta volver atrás: YT_OVERLAY_ENFORCE=0.
+const YT_CLAVE = process.env.YT_OVERLAY_ENFORCE !== '0';
 const YT_OVERLAY_SECRET = process.env.OVERLAY_SECRET || SESSION_SECRET || EVENTSUB_SECRET;
 function ytOverlayKey(username) {
   return crypto.createHmac('sha256', YT_OVERLAY_SECRET).update('yt-overlay:' + String(username || '').toLowerCase()).digest('hex').slice(0, 24);
@@ -6359,7 +6374,7 @@ function ytOverlayKeyOk(channel, key) {
     const a = Buffer.from(String(key)), b = Buffer.from(ytOverlayKey(channel));
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
-  return process.env.YT_OVERLAY_ENFORCE !== '1';
+  return !YT_CLAVE;
 }
 
 // Escritura segura de youtube_config (compare-and-swap con el campo "rev") — evita que dos cambios simultáneos se pisen
@@ -6636,7 +6651,7 @@ app.get('/api/youtube/overlay-url', (req, res) => {
   const username = req.session?.user?.username;
   if (!username) return res.status(401).json({ error: 'No autorizado' });
   const u = username.toLowerCase();
-  res.json({ url: `${BASE_URL}/overlay/youtube/${u}?channel=${u}&key=${ytOverlayKey(u)}`, enforced: process.env.YT_OVERLAY_ENFORCE === '1' });
+  res.json({ url: `${BASE_URL}/overlay/youtube/${u}?channel=${u}&key=${ytOverlayKey(u)}`, enforced: YT_CLAVE });
 });
 
 // Control de reproducción: pausar/reanudar/saltar/volumen

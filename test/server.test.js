@@ -16,7 +16,7 @@ const get = (p, cookie) => fetch(URL_ + p, { redirect: 'manual', headers: cookie
 const archivos = {}, borrados = [];
 let ports;
 async function start() {
-  app = fork(path.join(__dirname, '..', 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, EVENTSUB_SECRET: EV, BOT_SECRET: 'b', BOT_URL: `http://127.0.0.1:${ports.bot}`, SUPABASE_URL: `http://127.0.0.1:${ports.sb}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'x', TWITCH_SECRET: 'x' } });
+  app = fork(path.join(__dirname, '..', 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, LEMONSQUEEZY_WEBHOOK_SECRET: 'ls', LEMONSQUEEZY_VARIANT_ANNUAL: '12', EVENTSUB_SECRET: EV, BOT_SECRET: 'b', BOT_URL: `http://127.0.0.1:${ports.bot}`, SUPABASE_URL: `http://127.0.0.1:${ports.sb}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'x', TWITCH_SECRET: 'x' } });
   app.out = ''; app.stdout.on('data', d => app.out += d); app.stderr.on('data', d => app.out += d);
   assert.ok(await until(() => get('/').then(r => r.ok).catch(() => false)), app.out);
 }
@@ -107,6 +107,39 @@ test('opiniones: solo tras 3 directos, con permiso y publicadas por el admin', a
   await post('/api/opinion', luna, { ...buena, text: 'Cambié de idea por completo' }); assert.deepEqual(await publicas(), [], 'al cambiarla se revisa de nuevo');
   await post('/api/opinion', luna, { borrar: true }); assert.equal(fila().review, undefined); assert.equal(fila().showcase, false);
   db.streamers = db.streamers.filter(x => x.id < 80); db.web_sessions = db.web_sessions.filter(x => !['80', '81'].includes(x.data?.user?.id)); if (sums) db.stream_summaries = sums; else delete db.stream_summaries;
+});
+
+test('ninguna llave sale al navegador', async () => {
+  const yo = db.streamers[0], llaves = { access_token: 'LLAVE1', refresh_token: 'LLAVE2', spotify_token: 'LLAVE3', spotify_refresh: 'LLAVE4', spotify_client_secret: 'LLAVE5', custom_bot_token: 'LLAVE6', custom_bot_refresh: 'LLAVE7', spotify_client_id: 'idpub' };
+  Object.assign(yo, llaves);
+  const t = await (await get('/api/streamer', COOKIE)).text(), s = JSON.parse(t).streamer;
+  assert.ok(!t.includes('LLAVE'), t.match(/.{30}LLAVE\d/)?.[0]); assert.equal(s.spotify_token, true); assert.equal(s.spotify_client_id, 'idpub');
+  const guarda = (b) => fetch(URL_ + '/api/spotify/credentials', { method: 'POST', headers: { cookie: COOKIE, 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  assert.equal((await guarda({ spotify_client_id: 'idpub', spotify_client_secret: '' })).status, 200); assert.equal(yo.spotify_client_secret, 'LLAVE5');
+  assert.equal((await guarda({ spotify_client_id: 'otro', spotify_client_secret: '' })).status, 400);
+  for (const k of Object.keys(llaves)) delete yo[k];
+});
+
+test('avisos de pago: firma, fecha real y suscripciones viejas', async () => {
+  const yo = db.streamers[0], antes = { ...yo }, DIA = 864e5;
+  const manda = (event_name, id, attrs, firma) => { const body = JSON.stringify({ meta: { event_name, custom_data: { twitch_id: '1' } }, data: { id, attributes: { variant_id: 12, customer_id: 5, ...attrs } } });
+    return fetch(URL_ + '/webhooks/lemonsqueezy', { method: 'POST', body, headers: { 'Content-Type': 'application/json', 'x-signature': firma ?? crypto.createHmac('sha256', 'ls').update(body).digest('hex') } }); };
+  const activa = (dias) => ({ status: 'active', renews_at: new Date(Date.now() + dias * DIA).toISOString() });
+  for (const f of ['', 'falsa', 'a'.repeat(64)]) assert.equal((await manda('subscription_created', '9', activa(365), f)).status, 401);
+  assert.equal(yo.plan, 'free');
+  assert.equal((await manda('subscription_created', '9', activa(365))).status, 200); assert.equal(yo.plan, 'pro');
+  await manda('subscription_updated', '9', activa(20)); // cambió la tarjeta cuando le quedaban 20 días
+  assert.ok(Math.abs(Date.parse(yo.plan_expires_at) - Date.now() - 21 * DIA) < 6e4, yo.plan_expires_at);
+  await manda('subscription_expired', '8', { status: 'expired' }); assert.equal(yo.plan, 'pro', 'una suscripción vieja quitó el Pro');
+  await manda('subscription_expired', '9', { status: 'expired' }); assert.equal(yo.plan, 'free');
+  for (const k of Object.keys(yo)) if (!(k in antes)) delete yo[k]; Object.assign(yo, antes);
+});
+
+test('el overlay de YouTube no se maneja sin la clave del link', async () => {
+  const p = (b) => fetch(URL_ + '/api/youtube/queue/next', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  assert.equal((await p({ channel: 'nee' })).status, 403); assert.equal((await p({ channel: 'nee', key: 'x'.repeat(24) })).status, 403);
+  const url = new URL((await (await get('/api/youtube/overlay-url', COOKIE)).json()).url);
+  assert.notEqual((await p({ channel: 'nee', key: url.searchParams.get('key') })).status, 403);
 });
 
 test('guardar algo en el dashboard avisa al bot', async () => {

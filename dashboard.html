@@ -6027,7 +6027,7 @@ function renderMain() {
           <div>
             <div style="font-size:11px;font-weight:500;color:var(--text-dim);margin-bottom:5px;">Client Secret</div>
             <div style="display:flex;gap:6px;">
-              <input class="form-input" id="spotifyClientSecret" type="password" value="${s.spotify_client_secret||''}" placeholder="Tu Client Secret" style="flex:1;font-size:12px;">
+              <input class="form-input" id="spotifyClientSecret" type="password" value="" autocomplete="off" placeholder="${s.spotify_client_secret ? 'Ya está guardado' : 'Tu Client Secret'}" style="flex:1;font-size:12px;">
               <button type="button" onclick="const i=document.getElementById('spotifyClientSecret');i.type=i.type==='password'?'text':'password'" style="background:var(--bg3);border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm);padding:0 10px;color:var(--text-dim);cursor:pointer;font-size:12px;">👁</button>
             </div>
           </div>
@@ -7543,7 +7543,7 @@ function renderMain() {
         <div class="form-group"><label class="form-label">Nombre de usuario del bot</label><input class="form-input" id="customBotUsername" value="${s.custom_bot_username||''}" placeholder="Ej: MiCanalBot (sin @)"></div>
         <div class="form-group">
           <label class="form-label">OAuth Token del bot</label>
-          <input class="form-input" id="customBotToken" type="password" value="${s.custom_bot_token||''}" placeholder="oauth:xxxxxxxxxxxxxxxxx">
+          <input class="form-input" id="customBotToken" type="password" value="" autocomplete="off" placeholder="${s.custom_bot_token ? 'Ya está guardado' : 'oauth:xxxxxxxxxxxxxxxxx'}">
           <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">⚠️ Nunca compartas este token con nadie — da acceso a la cuenta del bot</div>
         </div>
         <div style="display:flex;gap:8px">
@@ -8565,7 +8565,7 @@ async function saveSocials(){
 
 async function copyBotConnectLink(){try{const r=await fetch('/api/custom-bot-connect-link');const j=await r.json();if(!j.url)throw new Error(j.error||'');try{await navigator.clipboard.writeText(j.url);showToast('Enlace copiado ✓ Pégalo en una ventana de incógnito');}catch(e){prompt('Copia este enlace y ábrelo en incógnito:',j.url);}}catch(e){showToast(e.message||'No se pudo generar el enlace','error');}}
 async function copyBotAuthLink(){try{const r=await fetch('/api/custom-bot-auth-link');const j=await r.json();if(!j.url)throw 0;try{await navigator.clipboard.writeText(j.url);showToast('Enlace copiado ✓ Pégalo en una ventana de incógnito');}catch(e){prompt('Copia este enlace y ábrelo en incógnito:',j.url);}}catch(e){showToast('No se pudo generar el enlace','error');}}
-async function saveCustomBot(){const username=document.getElementById('customBotUsername')?.value.trim();const token=document.getElementById('customBotToken')?.value.trim();if(!username||!token){showToast('Completa ambos campos','error');return;}if(!token.startsWith('oauth:')){showToast('El token debe empezar con oauth:','error');return;}const res=await fetch('/api/custom-bot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({custom_bot_username:username,custom_bot_token:token})});res.ok?(showToast('Bot guardado ✓'),setTimeout(()=>location.reload(),1500)):showToast('Error','error');}
+async function saveCustomBot(){const username=document.getElementById('customBotUsername')?.value.trim();const token=document.getElementById('customBotToken')?.value.trim();if(!token&&streamerData.custom_bot_token&&username===streamerData.custom_bot_username){showToast('Tu bot ya está guardado ✓');return;}if(!username||!token){showToast('Completa ambos campos','error');return;}if(!token.startsWith('oauth:')){showToast('El token debe empezar con oauth:','error');return;}const res=await fetch('/api/custom-bot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({custom_bot_username:username,custom_bot_token:token})});res.ok?(showToast('Bot guardado ✓'),setTimeout(()=>location.reload(),1500)):showToast('Error','error');}
 async function removeCustomBot(){if(!confirm('¿Quitar el bot personalizado?'))return;const res=await fetch('/api/custom-bot',{method:'DELETE'});res.ok?(showToast('Bot eliminado'),setTimeout(()=>location.reload(),1500)):showToast('Error','error');}
 
 async function registerAlerts() {
@@ -9211,9 +9211,9 @@ function refreshYTHistory() {
 async function saveSpotifyCredentials() {
   const spotify_client_id = document.getElementById('spotifyClientId')?.value.trim();
   const spotify_client_secret = document.getElementById('spotifyClientSecret')?.value.trim();
-  if (!spotify_client_id || !spotify_client_secret) { showToast('Completa ambos campos','error'); return; }
+  if (!spotify_client_id || (!spotify_client_secret && !(streamerData.spotify_client_secret && streamerData.spotify_client_id === spotify_client_id))) { showToast('Completa ambos campos','error'); return; }
   const res = await fetch('/api/spotify/credentials', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ spotify_client_id, spotify_client_secret }) });
-  if(res.ok) { streamerData.spotify_client_id = spotify_client_id; showToast('Credenciales guardadas ✓'); }
+  if(res.ok) { streamerData.spotify_client_id = spotify_client_id; streamerData.spotify_client_secret = true; showToast('Credenciales guardadas ✓'); }
   else showToast('Error al guardar','error');
 }
 
