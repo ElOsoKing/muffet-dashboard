@@ -181,3 +181,14 @@ test('TikTok: en pruebas solo lo ve el admin; el permiso lo termina el bot y nun
   pedidos.length = 0; await pide('/api/discord', 'nee', 'DELETE'); assert.equal(pedidos[0][0], '/tiktok-soltar');
   for (const [p, m] of [['/auth/tiktok'], ['/tiktok/callback'], ['/api/discord/tiktok', 'POST'], ['/api/discord/tiktok', 'DELETE']]) assert.equal((await pide(p, null, m)).status, 302);
 });
+test('eliminar una cuenta desde Admin también le quita el permiso a TikTok, y si el bot falla se borra igual', async () => {
+  db.streamers.push({ id: 70, twitch_id: '70', twitch_username: 'jefa', role: 'admin', approved: true, feature_flags: {} });
+  const hasta = new Date(Date.now() + 36e5).toISOString(); db.web_sessions.push({ sid: sha('jefa'), expires_at: hasta, data: { cookie: { expires: hasta, path: '/' }, user: { id: '70', username: 'jefa', role: 'admin', approved: true } } });
+  const borra = async (id, tt, falla) => {
+    db.streamers.push({ id: +id, twitch_id: id, twitch_username: 'c' + id, role: 'streamer', approved: true, feature_flags: {} }); db.discord_guilds.push({ twitch_id: id, guild_id: '5', tt_open_id: tt });
+    pedidos.length = 0; codigo = falla ? 'x' : null; const r = await pide('/api/admin/delete/' + id, 'jefa', 'POST', { confirm: 'c' + id }); codigo = null;
+    assert.equal(r.status, 200); assert.ok(!db.discord_guilds.some((x) => x.twitch_id === id) && !db.streamers.some((x) => x.twitch_id === id));
+    return pedidos.filter((p) => p[0] === '/tiktok-soltar').map((p) => JSON.parse(p[1]).twitch_id);
+  };
+  assert.deepEqual(await borra('71', 'tt'), ['71']); assert.deepEqual(await borra('72', null), []); assert.deepEqual(await borra('73', 'tt', true), ['73']);
+});

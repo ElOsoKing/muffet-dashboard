@@ -34,6 +34,8 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
   }
   const ERRORES = { 'sin-bot': 'El bot ya no está en tu server. Conéctalo otra vez.', 'sin-canal': 'Elige un canal para los avisos.', permisos: 'Al bot le faltan permisos en ese canal.', 'permisos-canal': 'Al bot le falta permiso para crear el canal o escribir en él.', creando: 'Ya lo estoy haciendo, espera un momento.', 'semana-vacia': 'Todavía no hay directos ni propinas de los últimos 7 días para resumir.', 'sin-videos': 'Ese canal de YouTube todavía no tiene videos públicos.', 'sin-tiktoks': 'Esa cuenta de TikTok todavía no tiene videos públicos.', tiktok: 'El permiso de TikTok venció. Conéctalo otra vez.' };
   const avisaBot = (ruta, datos) => bot(ruta, datos).catch((e) => console.error('[discord]', ruta, e.message)); // si no contesta, el bot lo ve solo en su próxima vuelta
+  // Que TikTok también olvide el permiso. Va antes de borrar la fila: ahí lo guarda el bot
+  const soltarTikTok = async (id) => { if ((await fila(id))?.tt_open_id) await avisaBot('/tiktok-soltar', { twitch_id: id }); };
   const error = (res, e) => res.status(e.codigo ? 409 : 502).json({ error: ERRORES[e.codigo] || 'El bot de Discord no responde. Intenta en un momento.' });
 
   // Discord dice qué server autorizó la persona. Si frena a esta página (429: Render comparte su dirección con otras), lo pregunta el bot desde la suya, con su propia clave
@@ -164,7 +166,7 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
 
   app.delete('/api/discord', requireAuth, async (req, res) => {
     try {
-      if ((await fila(yo(req)))?.tt_open_id) await avisaBot('/tiktok-soltar', { twitch_id: yo(req) }); // que TikTok también olvide el permiso
+      await soltarTikTok(yo(req));
       const r = await db('DELETE', `twitch_id=eq.${encodeURIComponent(yo(req))}`);
       if (!r.ok) throw new Error('No se pudo desconectar');
       await fetch(`${SUPABASE_URL}/rest/v1/discord_role_grants?twitch_id=eq.${encodeURIComponent(yo(req))}`, { method: 'DELETE', headers: sbHeaders }).catch(() => {}); // los roles se quedan puestos, pero ya no son cosa del bot
@@ -339,5 +341,5 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
       res.redirect('/dashboard?discord=twitch');
     } catch (e) { console.error('[discord] permiso de Twitch:', e.message); res.redirect('/dashboard?discord=errortwitch'); }
   }
-  return { permisoTwitch };
+  return { permisoTwitch, soltarTikTok };
 };

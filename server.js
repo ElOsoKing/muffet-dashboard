@@ -1320,6 +1320,7 @@ app.post('/api/admin/delete/:id', requireAdmin, async (req, res) => {
     // 2) Ajustes sueltos y archivos: mejor esfuerzo (nunca rompen la respuesta)
     for (const t of ['missions_config', 'viewer_missions']) await fetch(`${SUPABASE_URL}/rest/v1/${t}?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }).catch(() => {});
     try { await fetch(`${SUPABASE_URL}/rest/v1/stream_summaries?channel=eq.${encodeURIComponent(login)}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } }); } catch (e) {}
+    await discord.soltarTikTok(String(row.twitch_id)).catch(e => console.error('[eliminar cuenta] TikTok', e.message)); // antes de borrar su fila de discord_guilds
     // Propinas, notas de voz y sesiones de los paneles (la política de privacidad promete borrarlas)
     for (const q of [`tips?streamer=eq.${encodeURIComponent(login)}`, `voice_notes?streamer=eq.${encodeURIComponent(login)}`, `dock_sessions?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_guilds?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_links?twitch_user_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_role_grants?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`, `discord_sent?twitch_id=eq.${encodeURIComponent(row.twitch_id)}`]) {
       await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { method: 'DELETE', headers: { ...sbHeaders, 'Prefer': 'return=minimal' } })
