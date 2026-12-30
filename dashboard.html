@@ -4401,11 +4401,7 @@ function renderMain() {
         <a href="https://discord.gg/6DCDS3Sfet" target="_blank" style="font-size:11px;color:var(--purple-light);text-decoration:none;display:flex;align-items:center;gap:4px;">💬 Ver historial en Discord →</a>
       </div>
       <div class="panel-body" style="padding:0;">
-        ${(() => { const update = {
-            version: 'v4.0',
-            date: '29 Diciembre 2026',
-            badge: 'nuevo',
-            items: [
+        ${(() => { const antes = { version: 'v4.0', items: [
               '🎮 Discord: avisa en tu server cuando prendes directo, da solo los roles de VIP y mod, publica tus apoyos y un resumen de la semana. También pone música en el canal de voz con /play y /radio',
               '🔔 Alertas personalizadas: follows, subs, bits, raids y propinas con plantillas listas, tus imágenes y sonidos, y una voz que lee los mensajes',
               '🧩 Escenas: acomoda todos tus overlays en una pantalla y pon un solo link en OBS. Cambia de escena desde el chat con !escena',
@@ -4420,6 +4416,14 @@ function renderMain() {
               '🌎 El dashboard y la página ahora también en inglés, con página de inicio nueva y todo más rápido',
               '🔒 Más seguridad, página de privacidad y tickets de soporte en nuestro Discord',
               '⭐ Ya puedes dejar tu opinión de SilklyBot desde Inicio. ¡Nos ayuda mucho!',
+            ] };
+          const lista = (xs) => xs.map(item => `<div style="font-size:12px;color:var(--text-dim);display:flex;align-items:flex-start;gap:8px;"><span style="color:var(--text-muted);flex-shrink:0;">•</span><span>${item}</span></div>`).join('');
+          const update = {
+            version: 'v4.1',
+            date: '30 Diciembre 2026',
+            badge: 'nuevo',
+            items: [
+              '🎬 Discord: SilklyBot avisa en tu server cuando subes un video a YouTube o a TikTok. Conéctalos en la sección Discord. Para otras redes, usa /video y pega el link.',
             ]
           }; return `
           <div style="padding:16px 20px;">
@@ -4429,8 +4433,9 @@ function renderMain() {
               <span style="font-size:11px;color:var(--text-muted);margin-left:auto;">${update.date}</span>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;">
-              ${update.items.map(item => `<div style="font-size:12px;color:var(--text-dim);display:flex;align-items:flex-start;gap:8px;"><span style="color:var(--text-muted);flex-shrink:0;">•</span>${item}</div>`).join('')}
+              ${lista(update.items)}
             </div>
+            <details style="margin-top:14px;"><summary style="font-size:12px;color:var(--purple-light);cursor:pointer;padding:8px 0;"><span>Ver lo de la versión anterior</span> (${antes.version})</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${lista(antes.items)}</div></details>
           </div>`; })()}
       </div>
     </div>
