@@ -3,9 +3,9 @@ const { test, before, after } = require('node:test'), assert = require('node:ass
 const http = require('node:http'), path = require('node:path'), crypto = require('node:crypto'), { fork } = require('node:child_process');
 const PORT = 26000 + Math.floor(Math.random() * 1000), U = `http://127.0.0.1:${PORT}`, KEY = 'k', sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
 const cookie = (sid) => 'connect.sid=' + encodeURIComponent(`s:${sid}.` + crypto.createHmac('sha256', KEY).update(sid).digest('base64').replace(/=+$/, ''));
-let app, sb, ext, tabla = true, dentro = true, codigo = null; const db = { streamers: [], web_sessions: [], discord_guilds: [] }, pedidos = [];
+let app, sb, ext, tabla = true, dentro = true, codigo = null; const UC = 'UC' + 'a'.repeat(22), db = { streamers: [], web_sessions: [], discord_guilds: [] }, pedidos = [];
 const pide = (p, sid, metodo = 'GET', b) => fetch(U + p, { method: metodo, redirect: 'manual', headers: { ...(sid ? { cookie: cookie(sid) } : {}), 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
-const server = (fn) => new Promise((ok) => { const s = http.createServer((q, r) => { let b = ''; q.on('data', (c) => b += c); q.on('end', () => fn(q, b, (c, o) => { r.writeHead(c, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); })); }); s.listen(0, '127.0.0.1', () => ok(s)); });
+const server = (fn) => new Promise((ok) => { const s = http.createServer((q, r) => { let b = ''; q.on('data', (c) => b += c); q.on('end', () => fn(q, b, (c, o, html) => { r.writeHead(c, { 'Content-Type': 'application/json' }); r.end(html || JSON.stringify(o)); })); }); s.listen(0, '127.0.0.1', () => ok(s)); });
 before(async () => {
   for (const [id, n] of [['1', 'nee'], ['2', 'wolf']]) {
     db.streamers.push({ id: +id, twitch_id: id, twitch_username: n, role: 'streamer', approved: true, plan: 'free', feature_flags: {} });
@@ -26,6 +26,8 @@ before(async () => {
   });
   ext = await server((q, b, manda) => { // Discord y el bot de Discord
     pedidos.push([q.url, b, q.headers.authorization]);
+    if (q.url.startsWith('/yt/')) { const h = new URL(q.url, 'http://x').searchParams.get('forHandle'), id = new URL(q.url, 'http://x').searchParams.get('id'); return h === '@cuota' ? manda(403, {}) : manda(200, { items: h === '@wolf' || id === UC ? [{ id: UC, snippet: { title: 'Wolf', customUrl: '@wolf' } }] : [] }); }
+    if (q.url.startsWith('/web/')) return manda(200, null, `<link rel="canonical" href="https://www.youtube.com/channel/${UC}">`);
     if (q.url === '/api/oauth2/token') return b.includes('code=frenado') ? manda(429, {}) : manda(b.includes('code=bueno') ? 200 : 400, b.includes('code=bueno') ? { access_token: 'x', guild: { id: '55555', name: 'La Cueva' } } : {});
     if (JSON.parse(b).secret !== 'b') return manda(403, {});
     if (q.url === '/canjear') assert.deepEqual(Object.keys(JSON.parse(b)).sort(), ['code', 'redirect_uri', 'secret']); // la clave de Discord no viaja
@@ -35,7 +37,7 @@ before(async () => {
     manda(200, q.url === '/servidor' ? { dentro, nombre: 'La Cueva', canales: [{ id: 'c1', nombre: 'avisos', grupo: '', falta: [], menciona: true }], ocultos: 0, puede: { roles: true, canales: true }, roles: [{ id: 'r1', nombre: 'Avisos', mencionable: true }, { id: 'r2', nombre: 'Admin', fuerte: true }, { id: 'r3', nombre: 'Alto', alto: true }] } : { ok: true });
   });
   const X = `http://127.0.0.1:${ext.address().port}`;
-  app = fork(path.join(__dirname, '..', 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, BOT_SECRET: 'b', BOT_URL: 'http://127.0.0.1:9', SUPABASE_URL: `http://127.0.0.1:${sb.address().port}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'id', BASE_URL: U, DISCORD_CLIENT_ID: 'cid', DISCORD_CLIENT_SECRET: 'sec', DISCORD_BOT_URL: X, DISCORD_API: X + '/api' } });
+  app = fork(path.join(__dirname, '..', 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, BOT_SECRET: 'b', BOT_URL: 'http://127.0.0.1:9', SUPABASE_URL: `http://127.0.0.1:${sb.address().port}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'id', BASE_URL: U, DISCORD_CLIENT_ID: 'cid', DISCORD_CLIENT_SECRET: 'sec', DISCORD_BOT_URL: X, DISCORD_API: X + '/api', YOUTUBE_API_KEY: 'y', YT_API: X + '/yt', YT_WEB: X + '/web' } });
   for (let i = 0; i < 100; i++) { if (await pide('/').then((r) => r.ok).catch(() => false)) break; await new Promise((r) => setTimeout(r, 80)); }
 });
 after(() => { app?.kill('SIGKILL'); sb.close(); ext.close(); });
@@ -143,4 +145,19 @@ test('avisos y resumen: solo canales del server, y al encender se cuenta desde a
   f().week_from = 'antes'; await g({ week_on: true, week_channel: 'c1' }); assert.equal(f().week_from, 'antes'); await g({ week_on: true, week_channel: 'c1', week_hour: 9, events: { tips: true, goals: true } }); assert.notEqual(f().week_from, 'antes'); assert.notEqual(f().events_from, 'antes');
   await pide('/api/discord/probar', 'wolf', 'POST', { que: 'semana' }); assert.deepEqual([pedidos.at(-1)[0], JSON.parse(pedidos.at(-1)[1]).que, JSON.parse(pedidos.at(-1)[1]).twitch_id], ['/probar-evento', 'semana', '2']);
   assert.equal((await pide('/api/discord/eventos', null, 'POST', B)).status, 302);
+});
+
+test('videos de YouTube: el canal se comprueba, solo canales y roles del server, y los videos de antes no salen', async () => {
+  await vuelta('nee'); const f = () => db.discord_guilds.find((x) => x.twitch_id === '1'), B = { yt_on: true, yt_url: 'https://www.youtube.com/@wolf/videos', yt_channel: 'c1', yt_role: 'r1', yt_message: ' hola ' };
+  const g = async (b) => (await pide('/api/discord/videos', 'nee', 'POST', { ...B, ...b })).status;
+  assert.deepEqual([await g({ yt_channel: 'ajeno' }), await g({ yt_role: 'ajeno' }), await g({ yt_channel: '' }), await g({ yt_url: '' })], [400, 400, 409, 400]);
+  for (const x of ['https://malo.com/@wolf', 'https://www.youtube.com/watch?v=abc', 'youtube.com/@noexiste', 'youtube.com.malo.com/@wolf', '@%E0%A4%A']) assert.equal(await g({ yt_url: x }), 400, x);
+  assert.equal(f().yt_on, undefined); assert.equal(await g({ twitch_id: '2' }), 200);
+  assert.deepEqual([f().yt_on, f().yt_id, f().yt_name, f().yt_url, f().yt_channel, f().yt_role, f().yt_message], [true, UC, 'Wolf', 'https://www.youtube.com/@wolf', 'c1', 'r1', 'hola']); assert.ok(f().yt_from);
+  f().yt_from = 'antes'; pedidos.length = 0; assert.equal(await g({ yt_url: f().yt_url }), 200); assert.equal(f().yt_from, 'antes'); assert.ok(!pedidos.some(([u]) => u.startsWith('/yt/'))); // el mismo canal no se vuelve a preguntar
+  await g({ yt_on: false }); await g({}); assert.notEqual(f().yt_from, 'antes');
+  assert.equal(await g({ yt_url: 'youtube.com/@cuota' }), 200); assert.deepEqual([f().yt_id, f().yt_url], [UC, 'https://www.youtube.com/@cuota']); // sin cuota, lo saca de la página del canal
+  assert.equal(await g({ yt_on: false, yt_url: '' }), 200); assert.equal(f().yt_id, null);
+  assert.ok(!(await (await pide('/api/discord', 'nee')).text()).includes('yt_from')); assert.equal((await pide('/api/discord/videos', null, 'POST', B)).status, 302);
+  await g({}); f().guild_id = '777'; await vuelta('nee'); assert.deepEqual([f().yt_on, f().yt_channel, f().yt_id], [false, null, UC]);
 });

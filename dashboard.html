@@ -2108,7 +2108,37 @@ function renderDiscord() {
     <div class="form-group"><label class="form-label" for="dcMsg">Mensaje</label><textarea class="form-input" id="dcMsg" maxlength="500" rows="2" placeholder="${DC_MSG}" onchange="dcGuardar()">${esc(c.live_message || '')}</textarea>
       <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> <code>{juego}</code> <code>{link}</code></div></div>
     <button class="btn btn-secondary" style="min-height:44px;" onclick="dcProbar(this)" ${canal ? '' : 'disabled'}>Mandar aviso de prueba</button>
-    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`) + dcEventos(panel, aviso) + dcRoles(panel, aviso);
+    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`) + dcVideos(panel, aviso) + dcEventos(panel, aviso) + dcRoles(panel, aviso);
+}
+// Videos nuevos de YouTube
+const DC_YT_MSG = '¡{canal} subió un video nuevo! 🎬';
+function dcVideos(panel, aviso) {
+  const { config: c, servidor: s } = dcData, canal = s.canales.find(x => x.id === c.yt_channel), rol = s.roles.find(x => x.id === c.yt_role);
+  const canales = '<option value="">—</option>' + [...new Set(s.canales.map(x => x.grupo))].map(n => { const o = s.canales.filter(x => x.grupo === n).map(x => `<option value="${x.id}" ${x.id === c.yt_channel ? 'selected' : ''}># ${esc(x.nombre)}</option>`).join(''); return n ? `<optgroup label="${esc(n)}">${o}</optgroup>` : o; }).join('');
+  const roles = `<option value="">A nadie</option><option value="everyone" ${c.yt_role === 'everyone' ? 'selected' : ''}>@everyone</option>` + s.roles.map(x => `<option value="${x.id}" translate="no" ${x.id === c.yt_role ? 'selected' : ''}>@${esc(x.nombre)}</option>`).join('');
+  return panel(`${canal?.falta.length ? aviso(`Al bot le faltan permisos en ese canal: <b>${canal.falta.map(p => `<span>${esc(p)}</span>`).join(', ')}</b>`) : c.yt_channel && !canal ? aviso(DC_ERR['sin-canal']) : DC_ERR[c.yt_error] ? aviso(DC_ERR[c.yt_error]) : ''}
+    ${canal && !canal.menciona && c.yt_role && !rol?.mencionable ? aviso('El aviso saldrá, pero en ese canal no le sonará a nadie. En los permisos del canal, dale a SilklyBot el de mencionar roles.') : ''}
+    <div class="toggle-row" style="gap:12px;margin-bottom:14px;"><div style="flex:1;min-width:0;"><div class="toggle-label">Avisar cuando subo un video a YouTube</div><div class="toggle-sub">También los Shorts. Los videos que ya tenías no salen.</div></div>
+      <label class="toggle"><input type="checkbox" id="dcYtOn" ${c.yt_on ? 'checked' : ''} aria-label="Avisar cuando subo un video a YouTube" onchange="dcGuardarVideos()"><span class="toggle-slider"></span></label></div>
+    <div class="form-group"><label class="form-label" for="dcYtUrl">Tu canal de YouTube</label><input class="form-input" id="dcYtUrl" maxlength="200" inputmode="url" autocomplete="off" spellcheck="false" translate="no" placeholder="youtube.com/@tucanal" value="${esc(c.yt_url || '')}" onchange="dcGuardarVideos()">
+      ${c.yt_name ? `<div style="font-size:12px;color:var(--text-dim);margin-top:6px;"><span>Canal encontrado:</span> <b translate="no">${esc(c.yt_name)}</b></div>` : ''}</div>
+    <div class="form-group"><label class="form-label" for="dcYtCanal">Canal de Discord</label><select class="form-input" id="dcYtCanal" translate="no" onchange="dcGuardarVideos()">${canales}</select></div>
+    <div class="form-group"><label class="form-label" for="dcYtRol">A quién le suena</label><select class="form-input" id="dcYtRol" onchange="dcGuardarVideos()">${roles}</select></div>
+    <div class="form-group"><label class="form-label" for="dcYtMsg">Mensaje</label><textarea class="form-input" id="dcYtMsg" maxlength="500" rows="2" placeholder="${DC_YT_MSG}" onchange="dcGuardarVideos()">${esc(c.yt_message || '')}</textarea>
+      <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> <code>{link}</code></div></div>
+    <button class="btn btn-secondary" style="min-height:44px;" onclick="dcProbar(this,'video')" ${c.yt_channel && c.yt_id ? '' : 'disabled'}>Probar con mi último video</button>
+    <div style="font-size:12px;color:var(--text-dim);margin-top:12px;line-height:1.6;"><span>¿Subiste algo a TikTok, Instagram u otro sitio? Escribe este comando en tu Discord, pega el link y el bot lo publica:</span> <code translate="no" style="white-space:nowrap;">/video</code></div>`);
+}
+function dcGuardarVideos() {
+  const v = (i) => document.getElementById(i), datos = { yt_on: v('dcYtOn').checked, yt_url: v('dcYtUrl').value.trim(), yt_channel: v('dcYtCanal').value, yt_role: v('dcYtRol').value, yt_message: v('dcYtMsg').value };
+  if (datos.yt_on && (!datos.yt_url || !datos.yt_channel)) {
+    if (dcData.config.yt_on) datos.yt_on = false; // borró el link o el canal: se apaga
+    else { v('dcYtOn').checked = false; showToast(datos.yt_url ? 'Elige un canal para los avisos.' : 'Pon el link de tu canal de YouTube', 'error'); v(datos.yt_url ? 'dcYtCanal' : 'dcYtUrl').focus(); return dcCola; }
+  }
+  return dcCola = dcCola.then(async () => {
+    try { const d = await dcPide('POST', '/api/discord/videos', datos); Object.assign(dcData.config, datos, { yt_url: d.yt_url, yt_name: d.yt_name, yt_id: d.yt_url ? dcData.config.yt_id || 'si' : null, yt_error: null }); showToast('Guardado ✓'); dcPintar(); }
+    catch (e) { showToast(e.message, 'error'); await loadDiscord(); const n = v('dcYtUrl'); if (n) n.value = datos.yt_url; } // que pueda corregir lo que escribió
+  });
 }
 // Avisos de propinas, notas de voz, metas y subatón, y el resumen semanal
 const DC_EV = [['tips', '💸', 'Propinas'], ['voice', '🎙️', 'Notas de voz aprobadas'], ['goals', '🎯', 'Metas cumplidas'], ['subathon', '⏱️', 'Subatón: cuando empieza y termina']];

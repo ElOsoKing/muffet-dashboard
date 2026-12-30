@@ -1,6 +1,6 @@
 // ══════════════════════════════════════════
 //  DISCORD: conectar el server del streamer y elegir cómo avisa cuando está en vivo.
-//  También los roles de VIP y mod, el canal #vincular, los avisos de propinas, notas, metas y subatón, y el resumen semanal.
+//  También los roles de VIP y mod, el canal #vincular, los avisos de propinas, notas, metas y subatón, el resumen semanal y los videos nuevos de YouTube.
 //  La página guarda los ajustes en la tabla discord_guilds; quien avisa y pone los roles es el bot de Discord (repo silkly-discord).
 //  El server sale de la respuesta de Discord, nunca del navegador: solo lo conecta quien puede administrarlo.
 // ══════════════════════════════════════════
@@ -9,8 +9,10 @@ const BOT = (process.env.DISCORD_BOT_URL || '').replace(/\/$/, '');
 const API = process.env.DISCORD_API || 'https://discord.com/api/v10'; // se cambia solo en las pruebas
 const PERMISOS = 1024 + 2048 + 16384 + 131072; // ver canales, enviar mensajes, insertar enlaces y mencionar roles
 const PERMISOS_ROLES = PERMISOS + 16 + 268435456; // además: crear el canal #vincular y dar roles. Solo se piden si el streamer lo quiere
-const COLS = 'guild_id,guild_name,live_on,live_channel,live_role,live_message,last_error,roles_on,vip_role,mod_role,link_channel,link_text,roles_error,twitch_refresh,events_channel,events,events_from,events_error,week_on,week_channel,week_day,week_hour,week_tz,week_from,week_error';
+const COLS = 'guild_id,guild_name,live_on,live_channel,live_role,live_message,last_error,roles_on,vip_role,mod_role,link_channel,link_text,roles_error,twitch_refresh,events_channel,events,events_from,events_error,week_on,week_channel,week_day,week_hour,week_tz,week_from,week_error,yt_on,yt_url,yt_id,yt_name,yt_channel,yt_role,yt_message,yt_from,yt_error';
 const EVENTOS = ['tips', 'voice', 'goals', 'subathon'];
+
+const YT_API = process.env.YT_API || 'https://www.googleapis.com/youtube/v3', YT_WEB = process.env.YT_WEB || 'https://www.youtube.com'; // se cambian solo en las pruebas
 
 const path = require('path');
 
@@ -30,7 +32,7 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
     if (!r.ok) throw Object.assign(new Error('bot ' + r.status), { codigo: d.codigo });
     return d;
   }
-  const ERRORES = { 'sin-bot': 'El bot ya no está en tu server. Conéctalo otra vez.', 'sin-canal': 'Elige un canal para los avisos.', permisos: 'Al bot le faltan permisos en ese canal.', 'permisos-canal': 'Al bot le falta permiso para crear el canal o escribir en él.', creando: 'Ya lo estoy haciendo, espera un momento.', 'semana-vacia': 'Todavía no hay directos ni propinas de los últimos 7 días para resumir.' };
+  const ERRORES = { 'sin-bot': 'El bot ya no está en tu server. Conéctalo otra vez.', 'sin-canal': 'Elige un canal para los avisos.', permisos: 'Al bot le faltan permisos en ese canal.', 'permisos-canal': 'Al bot le falta permiso para crear el canal o escribir en él.', creando: 'Ya lo estoy haciendo, espera un momento.', 'semana-vacia': 'Todavía no hay directos ni propinas de los últimos 7 días para resumir.', 'sin-videos': 'Ese canal de YouTube todavía no tiene videos públicos.' };
   const avisaBot = (ruta, datos) => bot(ruta, datos).catch((e) => console.error('[discord]', ruta, e.message)); // si no contesta, el bot lo ve solo en su próxima vuelta
   const error = (res, e) => res.status(e.codigo ? 409 : 502).json({ error: ERRORES[e.codigo] || 'El bot de Discord no responde. Intenta en un momento.' });
 
@@ -106,7 +108,7 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
       const antes = await fila(yo(req));
       if (antes?.falta) throw new Error('falta la tabla discord_guilds');
       const datos = { twitch_id: yo(req), guild_id: g.id, guild_name: String(g.name || '').slice(0, 100), last_error: null };
-      if (antes && antes.guild_id !== g.id) Object.assign(datos, { live_on: false, live_channel: null, live_role: null, roles_on: false, vip_role: null, mod_role: null, link_channel: null, link_message: null, roles_error: null, events_channel: null, events_error: null, week_on: false, week_channel: null, week_error: null }); // otro server: sus canales y roles son otros
+      if (antes && antes.guild_id !== g.id) Object.assign(datos, { live_on: false, live_channel: null, live_role: null, roles_on: false, vip_role: null, mod_role: null, link_channel: null, link_message: null, roles_error: null, events_channel: null, events_error: null, week_on: false, week_channel: null, week_error: null, yt_on: false, yt_channel: null, yt_role: null, yt_error: null }); // otro server: sus canales y roles son otros
       const up = await db('POST', 'on_conflict=twitch_id', datos);
       if (!up.ok) throw new Error('Supabase ' + up.status);
       res.redirect('/dashboard?discord=ok');
@@ -120,7 +122,7 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
       const f = await fila(yo(req));
       if (f?.falta) return res.json({ listo: false });
       if (!f) return res.json({ listo: true, conectado: false });
-      const { twitch_refresh, events_from, week_from, ...config } = f; // ese permiso nunca sale de aquí
+      const { twitch_refresh, events_from, week_from, yt_from, ...config } = f; // ese permiso nunca sale de aquí
       config.twitch = !!twitch_refresh;
       const servidor = await bot('/servidor', { guild_id: f.guild_id }).catch(() => null); // null = el bot no responde
       res.json({ listo: true, conectado: true, config, servidor, error: ERRORES[f.last_error] || null });
@@ -154,7 +156,7 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
     if (Date.now() - (pruebas.get(yo(req)) || 0) < 10000) return res.status(429).json({ error: 'Espera unos segundos para probar otra vez' });
     if (pruebas.size > 500) pruebas.clear();
     pruebas.set(yo(req), Date.now());
-    const que = ['aviso', 'semana'].includes(req.body?.que) ? req.body.que : null; // null = el aviso de directo
+    const que = ['aviso', 'semana', 'video'].includes(req.body?.que) ? req.body.que : null; // null = el aviso de directo
     try { await (que ? bot('/probar-evento', { twitch_id: yo(req), que }) : bot('/probar', { twitch_id: yo(req) })); res.json({ success: true }); } catch (e) { error(res, e); }
   });
 
@@ -216,6 +218,54 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
       const up = await db('PATCH', `twitch_id=eq.${encodeURIComponent(yo(req))}`, cambios);
       if (!up.ok || !(await up.json()).length) throw new Error('No se pudo guardar');
       res.json({ success: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // ── Videos nuevos de YouTube ──
+  // Del link que pega el streamer al canal de verdad. null = no se reconoce
+  async function canalYT(link) {
+    const t = String(link || '').trim().slice(0, 200), m = t.match(/^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/(?:channel\/(UC[\w-]{22})|(@[^\/?#\s]{3,60}))(?:[\/?#].*)?$/i) || t.match(/^(?:(UC[\w-]{22})|(@[^\/?#\s]{3,60}))$/);
+    if (!m) return null;
+    let nombre = m[2] || ''; try { nombre = decodeURIComponent(nombre); } catch (e) { return null; }
+    if (process.env.YOUTUBE_API_KEY) {
+      const r = await fetch(`${YT_API}/channels?part=snippet&${m[1] ? 'id=' + m[1] : 'forHandle=' + encodeURIComponent(nombre)}&key=${process.env.YOUTUBE_API_KEY}`, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+      if (r?.ok) {
+        const c = (await r.json()).items?.[0]; if (!c) return null;
+        return { yt_id: c.id, yt_name: String(c.snippet?.title || '').slice(0, 100), yt_url: 'https://www.youtube.com/' + (c.snippet?.customUrl || 'channel/' + c.id) };
+      }
+    }
+    // Sin la clave de YouTube, o si se acabó la cuota del día: la dirección oficial sale en la página del canal
+    const r = await fetch(`${YT_WEB}/${m[1] ? 'channel/' + m[1] : encodeURI(nombre)}`, { headers: { 'Accept-Language': 'es' }, signal: AbortSignal.timeout(8000) });
+    if (r.status === 404) return null;
+    const h = r.ok ? await r.text() : '', id = h.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})"/)?.[1];
+    if (!id || (m[1] && m[1] !== id)) throw new Error('YouTube no respondió');
+    return { yt_id: id, yt_name: nombre || 'YouTube', yt_url: `https://www.youtube.com/${nombre || 'channel/' + id}` };
+  }
+  app.post('/api/discord/videos', requireAuth, async (req, res) => {
+    let f, s;
+    try {
+      f = await fila(yo(req));
+      if (!f || f.falta) return res.status(400).json({ error: 'Primero conecta tu server de Discord' });
+      s = await bot('/servidor', { guild_id: f.guild_id });
+    } catch (e) { return error(res, e); }
+    if (!s.dentro) return error(res, { codigo: 'sin-bot' });
+    try {
+      const b = req.body || {}, link = String(b.yt_url || '').trim(), canal = String(b.yt_channel || ''), rol = String(b.yt_role || ''), on = b.yt_on === true;
+      if (canal && !s.canales.some((x) => x.id === canal)) return res.status(400).json({ error: 'Ese canal no es de tu server' });
+      if (rol && rol !== 'everyone' && !s.roles.some((x) => x.id === rol)) return res.status(400).json({ error: 'Ese rol no es de tu server' });
+      if (on && !canal) return error(res, { codigo: 'sin-canal' });
+      let yt = { yt_id: f.yt_id || null, yt_name: f.yt_name || null, yt_url: f.yt_url || null };
+      if (!link) yt = { yt_id: null, yt_name: null, yt_url: null };
+      else if (link !== f.yt_url) {
+        try { yt = await canalYT(link); } catch (e) { return res.status(502).json({ error: 'YouTube no responde. Intenta en un momento.' }); }
+        if (!yt) return res.status(400).json({ error: 'No encontré ese canal de YouTube. Copia el link que lleva @, como youtube.com/@tucanal' });
+      }
+      if (on && !yt.yt_id) return res.status(400).json({ error: 'Pon el link de tu canal de YouTube' });
+      const cambios = { ...yt, yt_on: on, yt_channel: canal || null, yt_role: rol || null, yt_message: String(b.yt_message || '').trim().slice(0, 500) || null, yt_error: null };
+      if (on && (!f.yt_on || !f.yt_from || f.yt_id !== yt.yt_id)) cambios.yt_from = new Date().toISOString(); // los videos de antes no salen
+      const up = await db('PATCH', `twitch_id=eq.${encodeURIComponent(yo(req))}`, cambios);
+      if (!up.ok || !(await up.json()).length) throw new Error('No se pudo guardar');
+      res.json({ success: true, yt_name: yt.yt_name, yt_url: yt.yt_url });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
