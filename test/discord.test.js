@@ -34,6 +34,7 @@ before(async () => {
     if (q.url === '/canjear' && /^yo/.test(JSON.parse(b).code)) return manda(200, JSON.parse(b).code === 'yomal' ? { status: 400, guild: null, usuario: null } : { status: 200, guild: null, usuario: { id: JSON.parse(b).code.slice(2), name: 'dc' + JSON.parse(b).code.slice(2) } });
     if (q.url === '/canjear') return manda(200, JSON.parse(b).code === 'frenado' ? { status: 200, guild: { id: '66666', name: 'Otro' } } : { status: 400, guild: null });
     if (codigo) return manda(409, { codigo });
+    if (q.url === '/pana') { const l = JSON.parse(b).login; return l === 'nadie' ? manda(409, { codigo: 'sin-pana' }) : manda(200, { id: l === 'nee' ? '1' : 'p' + l, login: l, name: l.toUpperCase(), extra: 'x' }); }
     if (q.url === '/tiktok-clave') return manda(200, { clave: 'pub', estado: tk });
     manda(200, q.url === '/servidor' ? { tiktok: tk, dentro, nombre: 'La Cueva', canales: [{ id: 'c1', nombre: 'avisos', grupo: '', falta: [], menciona: true }], ocultos: 0, puede: { roles: true, canales: true }, roles: [{ id: 'r1', nombre: 'Avisos', mencionable: true }, { id: 'r2', nombre: 'Admin', fuerte: true }, { id: 'r3', nombre: 'Alto', alto: true }] } : { ok: true });
   });
@@ -191,4 +192,20 @@ test('eliminar una cuenta desde Admin también le quita el permiso a TikTok, y s
     return pedidos.filter((p) => p[0] === '/tiktok-soltar').map((p) => JSON.parse(p[1]).twitch_id);
   };
   assert.deepEqual(await borra('71', 'tt'), ['71']); assert.deepEqual(await borra('72', null), []); assert.deepEqual(await borra('73', 'tt', true), ['73']);
+});
+test('amigos en directo: la lista, el canal y el rol son del que entró', async () => {
+  if (!db.discord_guilds.some((x) => x.twitch_id === '1')) await vuelta('nee');
+  const f = () => db.discord_guilds.find((x) => x.twitch_id === '1'), p = async (b, sid = 'nee') => { const r = await pide('/api/discord/pana', sid, 'POST', b); return [r.status, (await r.json()).pals?.length]; }, g = async (b) => (await pide('/api/discord/panas', 'nee', 'POST', { pals_channel: 'c1', ...b })).status;
+  assert.equal(await g({ pals_on: true }), 409); // sin nadie en la lista
+  assert.deepEqual(await p({ canal: 'https://www.twitch.tv/YoSoyZark?sr=a' }), [200, 1]); assert.deepEqual(f().pals, [{ id: 'pyosoyzark', login: 'yosoyzark', name: 'YOSOYZARK' }]);
+  assert.deepEqual(await p({ canal: '@wolfito' }), [200, 2]);
+  for (const canal of ['yosoyzark', 'nee', 'https://otra.com/zark', 'a b', '', 'twitch.tv/']) assert.equal((await p({ canal }))[0] >= 400, true, canal);
+  assert.equal((await p({ canal: 'nadie' }))[0], 409); assert.equal(f().pals.length, 2);
+  assert.equal(await g({ pals_channel: 'ajeno' }), 400); assert.equal(await g({ pals_role: 'ajeno' }), 400); assert.equal(await g({ pals_on: true, pals_channel: '' }), 409);
+  f().pals_error = 'permisos'; assert.equal(await g({ pals_on: true, pals_role: 'r1', pals_message: ' hola ', pals: [], guild_id: '9' }), 200);
+  assert.deepEqual([f().pals_on, f().pals_channel, f().pals_role, f().pals_message, f().pals_error, f().pals.length, f().guild_id], [true, 'c1', 'r1', 'hola', null, 2, '55555']);
+  f().pals = [...Array(15).keys()].map((i) => ({ id: 'x' + i, login: 'x' + i })); assert.equal((await p({ canal: 'otromas' }))[0], 400);
+  f().pals = [{ id: 'x1', login: 'x1' }]; f().guild_id = '777'; await vuelta('nee'); assert.deepEqual([f().pals_on, f().pals_channel, f().pals.length], [false, null, 1]); // otro server
+  await g({ pals_on: true }); assert.deepEqual(await p({ quitar: 'x1' }), [200, 0]); assert.equal(f().pals_on, false);
+  for (const r of ['/api/discord/panas', '/api/discord/pana']) assert.equal((await pide(r, null, 'POST')).status, 302);
 });

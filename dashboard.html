@@ -2111,12 +2111,12 @@ function renderDiscord() {
     <div class="form-group"><label class="form-label" for="dcMsg">Mensaje</label><textarea class="form-input" id="dcMsg" maxlength="500" rows="2" placeholder="${DC_MSG}" onchange="dcGuardar()">${esc(c.live_message || '')}</textarea>
       <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> <code>{juego}</code> <code>{link}</code></div></div>
     <button class="btn btn-secondary" style="min-height:44px;" onclick="dcProbar(this)" ${canal ? '' : 'disabled'}>Mandar aviso de prueba</button>
-    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`) + dcVideos(panel, aviso) + (s.tiktok || c.tiktok ? dcTikTok(panel, aviso) : '') + dcEventos(panel, aviso) + dcRoles(panel, aviso);
+    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`) + dcPanas(panel, aviso) + dcVideos(panel, aviso) + (s.tiktok || c.tiktok ? dcTikTok(panel, aviso) : '') + dcEventos(panel, aviso) + dcRoles(panel, aviso);
 }
 // Videos nuevos de YouTube
 const DC_YT_MSG = '¡{canal} subió un video nuevo! 🎬';
-// Lo que comparten YouTube y TikTok: avisos de permisos, canal, rol y mensaje. p = yt o tt
-function dcRed(aviso, p, id, guardar, ejemplo) {
+// Lo que comparten YouTube, TikTok y los amigos: avisos de permisos, canal, rol y mensaje. p = yt, tt o pals
+function dcRed(aviso, p, id, guardar, ejemplo, juego = '') {
   const { config: c, servidor: s } = dcData, suCanal = c[p + '_channel'], suRol = c[p + '_role'], mal = c[p + '_error'], canal = s.canales.find(x => x.id === suCanal), rol = s.roles.find(x => x.id === suRol);
   const canales = '<option value="">—</option>' + [...new Set(s.canales.map(x => x.grupo))].map(n => { const o = s.canales.filter(x => x.grupo === n).map(x => `<option value="${x.id}" ${x.id === suCanal ? 'selected' : ''}># ${esc(x.nombre)}</option>`).join(''); return n ? `<optgroup label="${esc(n)}">${o}</optgroup>` : o; }).join('');
   const roles = `<option value="">A nadie</option><option value="everyone" ${suRol === 'everyone' ? 'selected' : ''}>@everyone</option>` + s.roles.map(x => `<option value="${x.id}" translate="no" ${x.id === suRol ? 'selected' : ''}>@${esc(x.nombre)}</option>`).join('');
@@ -2128,8 +2128,44 @@ function dcRed(aviso, p, id, guardar, ejemplo) {
     campos: `<div class="form-group"><label class="form-label" for="${id}Canal">Canal de Discord</label><select class="form-input" id="${id}Canal" translate="no" onchange="${guardar}()">${canales}</select></div>
     <div class="form-group"><label class="form-label" for="${id}Rol">A quién le suena</label><select class="form-input" id="${id}Rol" onchange="${guardar}()">${roles}</select></div>
     <div class="form-group"><label class="form-label" for="${id}Msg">Mensaje</label><textarea class="form-input" id="${id}Msg" maxlength="500" rows="2" placeholder="${ejemplo}" onchange="${guardar}()">${esc(c[p + '_message'] || '')}</textarea>
-      <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> <code>{link}</code></div></div>`,
+      <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> ${juego}<code>{link}</code></div></div>`,
   };
+}
+// Directos de los amigos: una lista de canales de Twitch, con su propio canal de Discord, rol y mensaje
+function dcPanas(panel, aviso) {
+  const c = dcData.config, pals = c.pals || [], r = dcRed(aviso, 'pals', 'dcPana', 'dcGuardarPanas', DC_MSG, '<code>{juego}</code> ');
+  return panel(`${r.avisos}${r.llave('Avisar cuando un amigo prende directo', 'Sirve con cualquier canal de Twitch, aunque no use SilklyBot.')}
+    <div class="form-group"><label class="form-label" for="dcPanaNuevo">Canales de tus amigos</label>
+      ${pals.map(p => `<div style="display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;margin-bottom:6px;background:var(--bg3);border-radius:var(--radius-sm);"><a href="https://twitch.tv/${esc(p.login)}" target="_blank" rel="noopener" translate="no" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text);font-size:13px;font-weight:600;text-decoration:none;">${esc(p.name || p.login)}</a><button class="btn btn-secondary btn-sm" style="min-height:36px;" data-quitar="${esc(p.id)}" onclick="dcPana({ quitar: this.dataset.quitar })">Quitar</button></div>`).join('')}
+      ${pals.length < 15 ? `<div style="display:flex;gap:8px;"><input class="form-input" id="dcPanaNuevo" style="flex:1;min-width:0;" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" translate="no" placeholder="twitch.tv/tuamigo" onkeydown="if(event.key==='Enter')dcAgregarPana()"><button class="btn btn-primary" style="min-height:44px;" onclick="dcAgregarPana()">Agregar canal</button></div>` : '<div style="font-size:12px;color:var(--text-dim);">Llegaste al máximo de 15 canales</div>'}</div>
+    ${r.campos}
+    <button class="btn btn-secondary" style="min-height:44px;" onclick="dcProbar(this,'panas')" ${c.pals_channel && pals.length ? '' : 'disabled'}>Probar con el primero de la lista</button>
+    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`);
+}
+function dcAgregarPana() {
+  const n = document.getElementById('dcPanaNuevo'), canal = n.value.trim(); if (!canal) return n.focus();
+  return dcPana({ canal });
+}
+function dcPana(datos) {
+  return dcCola = dcCola.then(async () => {
+    try {
+      const d = await dcPide('POST', '/api/discord/pana', datos); dcData.config.pals = d.pals; if (!d.pals.length) dcData.config.pals_on = false;
+      showToast('Guardado ✓'); dcPintar();
+    } catch (e) { showToast(e.message, 'error'); }
+    if (datos.canal) document.getElementById('dcPanaNuevo')?.focus();
+  });
+}
+function dcGuardarPanas() {
+  const v = (i) => document.getElementById(i), datos = { pals_on: v('dcPanaOn').checked, pals_channel: v('dcPanaCanal').value, pals_role: v('dcPanaRol').value, pals_message: v('dcPanaMsg').value };
+  const hay = (dcData.config.pals || []).length;
+  if (datos.pals_on && (!hay || !datos.pals_channel)) {
+    if (dcData.config.pals_on) datos.pals_on = false; // quitó el canal: se apaga
+    else { v('dcPanaOn').checked = false; showToast(hay ? 'Elige un canal para los avisos.' : 'Agrega primero el canal de un amigo.', 'error'); v(hay ? 'dcPanaCanal' : 'dcPanaNuevo').focus(); return dcCola; }
+  }
+  return dcCola = dcCola.then(async () => {
+    try { await dcPide('POST', '/api/discord/panas', datos); Object.assign(dcData.config, datos, { pals_error: null }); showToast('Guardado ✓'); dcPintar(); }
+    catch (e) { showToast(e.message, 'error'); loadDiscord(); }
+  });
 }
 function dcVideos(panel, aviso) {
   const c = dcData.config, r = dcRed(aviso, 'yt', 'dcYt', 'dcGuardarVideos', DC_YT_MSG);
@@ -2247,7 +2283,8 @@ async function dcApartado(b) {
 }
 // Volver a dibujar sin perder un mensaje que se está escribiendo
 function dcPintar() {
-  const t = document.getElementById('dcTexto')?.value; renderDiscord();
+  const t = document.getElementById('dcTexto')?.value, a = document.getElementById('dcPanaNuevo')?.value; renderDiscord();
+  const m = document.getElementById('dcPanaNuevo'); if (m && a && !(dcData.config.pals || []).some(p => a.toLowerCase().includes(p.login))) m.value = a; // lo que estaba escribiendo
   const n = document.getElementById('dcTexto'); if (n && t !== undefined) n.value = t;
 }
 async function dcPide(metodo, ruta, datos) {
