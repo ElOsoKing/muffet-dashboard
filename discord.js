@@ -1,6 +1,6 @@
 // ══════════════════════════════════════════
 //  DISCORD: conectar el server del streamer y elegir cómo avisa cuando está en vivo.
-//  También los roles de VIP y mod, el canal #vincular, los avisos de propinas, notas, metas y subatón, el resumen semanal y los videos nuevos de YouTube.
+//  También los roles de VIP y mod, el canal #vincular, los avisos de propinas, notas, metas y subatón, el resumen semanal y los videos nuevos de YouTube y TikTok.
 //  La página guarda los ajustes en la tabla discord_guilds; quien avisa y pone los roles es el bot de Discord (repo silkly-discord).
 //  El server sale de la respuesta de Discord, nunca del navegador: solo lo conecta quien puede administrarlo.
 // ══════════════════════════════════════════
@@ -9,7 +9,7 @@ const BOT = (process.env.DISCORD_BOT_URL || '').replace(/\/$/, '');
 const API = process.env.DISCORD_API || 'https://discord.com/api/v10'; // se cambia solo en las pruebas
 const PERMISOS = 1024 + 2048 + 16384 + 131072; // ver canales, enviar mensajes, insertar enlaces y mencionar roles
 const PERMISOS_ROLES = PERMISOS + 16 + 268435456; // además: crear el canal #vincular y dar roles. Solo se piden si el streamer lo quiere
-const COLS = 'guild_id,guild_name,live_on,live_channel,live_role,live_message,last_error,roles_on,vip_role,mod_role,link_channel,link_text,roles_error,twitch_refresh,events_channel,events,events_from,events_error,week_on,week_channel,week_day,week_hour,week_tz,week_from,week_error,yt_on,yt_url,yt_id,yt_name,yt_channel,yt_role,yt_message,yt_from,yt_error';
+const COLS = 'guild_id,guild_name,live_on,live_channel,live_role,live_message,last_error,roles_on,vip_role,mod_role,link_channel,link_text,roles_error,twitch_refresh,events_channel,events,events_from,events_error,week_on,week_channel,week_day,week_hour,week_tz,week_from,week_error,yt_on,yt_url,yt_id,yt_name,yt_channel,yt_role,yt_message,yt_from,yt_error,tt_on,tt_open_id,tt_name,tt_channel,tt_role,tt_message,tt_from,tt_error';
 const EVENTOS = ['tips', 'voice', 'goals', 'subathon'];
 
 const YT_API = process.env.YT_API || 'https://www.googleapis.com/youtube/v3', YT_WEB = process.env.YT_WEB || 'https://www.youtube.com'; // se cambian solo en las pruebas
@@ -32,7 +32,7 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
     if (!r.ok) throw Object.assign(new Error('bot ' + r.status), { codigo: d.codigo });
     return d;
   }
-  const ERRORES = { 'sin-bot': 'El bot ya no está en tu server. Conéctalo otra vez.', 'sin-canal': 'Elige un canal para los avisos.', permisos: 'Al bot le faltan permisos en ese canal.', 'permisos-canal': 'Al bot le falta permiso para crear el canal o escribir en él.', creando: 'Ya lo estoy haciendo, espera un momento.', 'semana-vacia': 'Todavía no hay directos ni propinas de los últimos 7 días para resumir.', 'sin-videos': 'Ese canal de YouTube todavía no tiene videos públicos.' };
+  const ERRORES = { 'sin-bot': 'El bot ya no está en tu server. Conéctalo otra vez.', 'sin-canal': 'Elige un canal para los avisos.', permisos: 'Al bot le faltan permisos en ese canal.', 'permisos-canal': 'Al bot le falta permiso para crear el canal o escribir en él.', creando: 'Ya lo estoy haciendo, espera un momento.', 'semana-vacia': 'Todavía no hay directos ni propinas de los últimos 7 días para resumir.', 'sin-videos': 'Ese canal de YouTube todavía no tiene videos públicos.', 'sin-tiktoks': 'Esa cuenta de TikTok todavía no tiene videos públicos.', tiktok: 'El permiso de TikTok venció. Conéctalo otra vez.' };
   const avisaBot = (ruta, datos) => bot(ruta, datos).catch((e) => console.error('[discord]', ruta, e.message)); // si no contesta, el bot lo ve solo en su próxima vuelta
   const error = (res, e) => res.status(e.codigo ? 409 : 502).json({ error: ERRORES[e.codigo] || 'El bot de Discord no responde. Intenta en un momento.' });
 
@@ -108,7 +108,7 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
       const antes = await fila(yo(req));
       if (antes?.falta) throw new Error('falta la tabla discord_guilds');
       const datos = { twitch_id: yo(req), guild_id: g.id, guild_name: String(g.name || '').slice(0, 100), last_error: null };
-      if (antes && antes.guild_id !== g.id) Object.assign(datos, { live_on: false, live_channel: null, live_role: null, roles_on: false, vip_role: null, mod_role: null, link_channel: null, link_message: null, roles_error: null, events_channel: null, events_error: null, week_on: false, week_channel: null, week_error: null, yt_on: false, yt_channel: null, yt_role: null, yt_error: null }); // otro server: sus canales y roles son otros
+      if (antes && antes.guild_id !== g.id) Object.assign(datos, { live_on: false, live_channel: null, live_role: null, roles_on: false, vip_role: null, mod_role: null, link_channel: null, link_message: null, roles_error: null, events_channel: null, events_error: null, week_on: false, week_channel: null, week_error: null, yt_on: false, yt_channel: null, yt_role: null, yt_error: null, tt_on: false, tt_channel: null, tt_role: null }); // otro server: sus canales y roles son otros
       const up = await db('POST', 'on_conflict=twitch_id', datos);
       if (!up.ok) throw new Error('Supabase ' + up.status);
       res.redirect('/dashboard?discord=ok');
@@ -122,9 +122,11 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
       const f = await fila(yo(req));
       if (f?.falta) return res.json({ listo: false });
       if (!f) return res.json({ listo: true, conectado: false });
-      const { twitch_refresh, events_from, week_from, yt_from, ...config } = f; // ese permiso nunca sale de aquí
+      const { twitch_refresh, events_from, week_from, yt_from, tt_from, tt_open_id, ...config } = f; // ese permiso nunca sale de aquí
       config.twitch = !!twitch_refresh;
+      config.tiktok = !!tt_open_id;
       const servidor = await bot('/servidor', { guild_id: f.guild_id }).catch(() => null); // null = el bot no responde
+      if (servidor) servidor.tiktok = !!servidor.tiktok && (servidor.tiktok === 'abierto' || req.session.user.role === 'admin'); // en pruebas, solo lo ve el admin
       res.json({ listo: true, conectado: true, config, servidor, error: ERRORES[f.last_error] || null });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -156,12 +158,13 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
     if (Date.now() - (pruebas.get(yo(req)) || 0) < 10000) return res.status(429).json({ error: 'Espera unos segundos para probar otra vez' });
     if (pruebas.size > 500) pruebas.clear();
     pruebas.set(yo(req), Date.now());
-    const que = ['aviso', 'semana', 'video'].includes(req.body?.que) ? req.body.que : null; // null = el aviso de directo
+    const que = ['aviso', 'semana', 'video', 'tiktok'].includes(req.body?.que) ? req.body.que : null; // null = el aviso de directo
     try { await (que ? bot('/probar-evento', { twitch_id: yo(req), que }) : bot('/probar', { twitch_id: yo(req) })); res.json({ success: true }); } catch (e) { error(res, e); }
   });
 
   app.delete('/api/discord', requireAuth, async (req, res) => {
     try {
+      if ((await fila(yo(req)))?.tt_open_id) await avisaBot('/tiktok-soltar', { twitch_id: yo(req) }); // que TikTok también olvide el permiso
       const r = await db('DELETE', `twitch_id=eq.${encodeURIComponent(yo(req))}`);
       if (!r.ok) throw new Error('No se pudo desconectar');
       await fetch(`${SUPABASE_URL}/rest/v1/discord_role_grants?twitch_id=eq.${encodeURIComponent(yo(req))}`, { method: 'DELETE', headers: sbHeaders }).catch(() => {}); // los roles se quedan puestos, pero ya no son cosa del bot
@@ -267,6 +270,49 @@ module.exports = function montarDiscord({ app, requireAuth, newOauthState, takeO
       if (!up.ok || !(await up.json()).length) throw new Error('No se pudo guardar');
       res.json({ success: true, yt_name: yt.yt_name, yt_url: yt.yt_url });
     } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // ── TikTok: la persona da permiso para ver sus videos públicos. El permiso lo termina y lo guarda el bot; aquí no se ve nunca ──
+  const VUELTA_TT = BASE_URL + '/tiktok/callback';
+  app.get('/auth/tiktok', requireAuth, async (req, res) => {
+    try {
+      const f = await fila(yo(req)), t = f && !f.falta ? await bot('/tiktok-clave', {}) : null;
+      if (!t?.clave || !t.estado || (t.estado !== 'abierto' && req.session.user.role !== 'admin')) return res.redirect('/dashboard?discord=errortiktok');
+      const q = new URLSearchParams({ client_key: t.clave, response_type: 'code', scope: 'user.info.basic,video.list', redirect_uri: VUELTA_TT, state: newOauthState(req, 'tiktok'), disable_auto_auth: '1' });
+      req.session.save(() => res.redirect('https://www.tiktok.com/v2/auth/authorize/?' + q));
+    } catch (e) { console.error('[tiktok]', e.message); res.redirect('/dashboard?discord=errortiktok'); }
+  });
+  app.get('/tiktok/callback', requireAuth, async (req, res) => {
+    const mio = takeOauthState(req, 'tiktok');
+    if (req.query.error === 'access_denied') return res.redirect('/dashboard?discord=ver');
+    if (!mio || !req.query.code) return res.redirect('/dashboard?discord=errortiktok');
+    try { await bot('/tiktok-conectar', { twitch_id: yo(req), code: String(req.query.code), redirect_uri: VUELTA_TT }); res.redirect('/dashboard?discord=tiktok'); }
+    catch (e) { console.error('[tiktok]', e.codigo || e.message); res.redirect('/dashboard?discord=' + (e.codigo === 'tiktok-permisos' ? 'tiktokpermisos' : 'errortiktok')); }
+  });
+  app.post('/api/discord/tiktok', requireAuth, async (req, res) => {
+    let f, s;
+    try {
+      f = await fila(yo(req));
+      if (!f || f.falta) return res.status(400).json({ error: 'Primero conecta tu server de Discord' });
+      s = await bot('/servidor', { guild_id: f.guild_id });
+    } catch (e) { return error(res, e); }
+    if (!s.dentro) return error(res, { codigo: 'sin-bot' });
+    try {
+      const b = req.body || {}, canal = String(b.tt_channel || ''), rol = String(b.tt_role || ''), on = b.tt_on === true;
+      if (canal && !s.canales.some((x) => x.id === canal)) return res.status(400).json({ error: 'Ese canal no es de tu server' });
+      if (rol && rol !== 'everyone' && !s.roles.some((x) => x.id === rol)) return res.status(400).json({ error: 'Ese rol no es de tu server' });
+      if (on && !canal) return error(res, { codigo: 'sin-canal' });
+      if (on && !f.tt_open_id) return res.status(400).json({ error: 'Primero conecta tu TikTok' });
+      const cambios = { tt_on: on, tt_channel: canal || null, tt_role: rol || null, tt_message: String(b.tt_message || '').trim().slice(0, 500) || null };
+      if (f.tt_error !== 'tiktok') cambios.tt_error = null; // el permiso vencido solo se arregla conectando otra vez
+      if (on && (!f.tt_on || !f.tt_from)) cambios.tt_from = new Date().toISOString(); // los videos de antes no salen
+      const up = await db('PATCH', `twitch_id=eq.${encodeURIComponent(yo(req))}`, cambios);
+      if (!up.ok || !(await up.json()).length) throw new Error('No se pudo guardar');
+      res.json({ success: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.delete('/api/discord/tiktok', requireAuth, async (req, res) => {
+    try { await bot('/tiktok-soltar', { twitch_id: yo(req) }); res.json({ success: true }); } catch (e) { error(res, e); }
   });
 
   // ── El canal #vincular, con su mensaje y su botón: lo crea o lo actualiza el bot ──

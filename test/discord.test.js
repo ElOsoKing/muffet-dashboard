@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test'), assert = require('node:ass
 const http = require('node:http'), path = require('node:path'), crypto = require('node:crypto'), { fork } = require('node:child_process');
 const PORT = 26000 + Math.floor(Math.random() * 1000), U = `http://127.0.0.1:${PORT}`, KEY = 'k', sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
 const cookie = (sid) => 'connect.sid=' + encodeURIComponent(`s:${sid}.` + crypto.createHmac('sha256', KEY).update(sid).digest('base64').replace(/=+$/, ''));
-let app, sb, ext, tabla = true, dentro = true, codigo = null; const UC = 'UC' + 'a'.repeat(22), db = { streamers: [], web_sessions: [], discord_guilds: [] }, pedidos = [];
+let app, sb, ext, tabla = true, dentro = true, codigo = null, tk = 'pruebas'; const UC = 'UC' + 'a'.repeat(22), db = { streamers: [], web_sessions: [], discord_guilds: [] }, pedidos = [];
 const pide = (p, sid, metodo = 'GET', b) => fetch(U + p, { method: metodo, redirect: 'manual', headers: { ...(sid ? { cookie: cookie(sid) } : {}), 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
 const server = (fn) => new Promise((ok) => { const s = http.createServer((q, r) => { let b = ''; q.on('data', (c) => b += c); q.on('end', () => fn(q, b, (c, o, html) => { r.writeHead(c, { 'Content-Type': 'application/json' }); r.end(html || JSON.stringify(o)); })); }); s.listen(0, '127.0.0.1', () => ok(s)); });
 before(async () => {
@@ -34,7 +34,8 @@ before(async () => {
     if (q.url === '/canjear' && /^yo/.test(JSON.parse(b).code)) return manda(200, JSON.parse(b).code === 'yomal' ? { status: 400, guild: null, usuario: null } : { status: 200, guild: null, usuario: { id: JSON.parse(b).code.slice(2), name: 'dc' + JSON.parse(b).code.slice(2) } });
     if (q.url === '/canjear') return manda(200, JSON.parse(b).code === 'frenado' ? { status: 200, guild: { id: '66666', name: 'Otro' } } : { status: 400, guild: null });
     if (codigo) return manda(409, { codigo });
-    manda(200, q.url === '/servidor' ? { dentro, nombre: 'La Cueva', canales: [{ id: 'c1', nombre: 'avisos', grupo: '', falta: [], menciona: true }], ocultos: 0, puede: { roles: true, canales: true }, roles: [{ id: 'r1', nombre: 'Avisos', mencionable: true }, { id: 'r2', nombre: 'Admin', fuerte: true }, { id: 'r3', nombre: 'Alto', alto: true }] } : { ok: true });
+    if (q.url === '/tiktok-clave') return manda(200, { clave: 'pub', estado: tk });
+    manda(200, q.url === '/servidor' ? { tiktok: tk, dentro, nombre: 'La Cueva', canales: [{ id: 'c1', nombre: 'avisos', grupo: '', falta: [], menciona: true }], ocultos: 0, puede: { roles: true, canales: true }, roles: [{ id: 'r1', nombre: 'Avisos', mencionable: true }, { id: 'r2', nombre: 'Admin', fuerte: true }, { id: 'r3', nombre: 'Alto', alto: true }] } : { ok: true });
   });
   const X = `http://127.0.0.1:${ext.address().port}`;
   app = fork(path.join(__dirname, '..', 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, BOT_SECRET: 'b', BOT_URL: 'http://127.0.0.1:9', SUPABASE_URL: `http://127.0.0.1:${sb.address().port}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'id', BASE_URL: U, DISCORD_CLIENT_ID: 'cid', DISCORD_CLIENT_SECRET: 'sec', DISCORD_BOT_URL: X, DISCORD_API: X + '/api', YOUTUBE_API_KEY: 'y', YT_API: X + '/yt', YT_WEB: X + '/web' } });
@@ -160,4 +161,23 @@ test('videos de YouTube: el canal se comprueba, solo canales y roles del server,
   assert.equal(await g({ yt_on: false, yt_url: '' }), 200); assert.equal(f().yt_id, null);
   assert.ok(!(await (await pide('/api/discord', 'nee')).text()).includes('yt_from')); assert.equal((await pide('/api/discord/videos', null, 'POST', B)).status, 302);
   await g({}); f().guild_id = '777'; await vuelta('nee'); assert.deepEqual([f().yt_on, f().yt_channel, f().yt_id], [false, null, UC]);
+});
+
+test('TikTok: en pruebas solo lo ve el admin; el permiso lo termina el bot y nunca sale de la página', async () => {
+  await vuelta('nee'); const f = () => db.discord_guilds.find((x) => x.twitch_id === '1'), ir = async (p, sid = 'nee') => (await pide(p, sid)).headers.get('location'), ve = async () => (await (await pide('/api/discord', 'nee')).json());
+  assert.equal((await ve()).servidor.tiktok, false); assert.equal(await ir('/auth/tiktok'), '/dashboard?discord=errortiktok');
+  tk = 'abierto'; assert.equal((await ve()).servidor.tiktok, true); assert.equal(await ir('/auth/tiktok', 'wolf'), '/dashboard?discord=errortiktok'); // sin server conectado
+  const l = new URL(await ir('/auth/tiktok')); assert.equal(l.origin + l.pathname, 'https://www.tiktok.com/v2/auth/authorize/'); assert.deepEqual(['client_key', 'scope', 'redirect_uri'].map((k) => l.searchParams.get(k)), ['pub', 'user.info.basic,video.list', U + '/tiktok/callback']);
+  assert.equal(await ir('/tiktok/callback?code=x&state=tiktok.falso'), '/dashboard?discord=errortiktok'); const st = l.searchParams.get('state');
+  assert.equal(await ir('/tiktok/callback?code=x&state=' + st, 'wolf'), '/dashboard?discord=errortiktok'); // el código de otro no sirve
+  assert.equal(await ir('/tiktok/callback?code=x&twitch_id=2&state=' + st), '/dashboard?discord=tiktok'); assert.deepEqual([pedidos.at(-1)[0], JSON.parse(pedidos.at(-1)[1]).twitch_id], ['/tiktok-conectar', '1']);
+  assert.equal(await ir('/tiktok/callback?code=x&state=' + st), '/dashboard?discord=errortiktok');
+  const g = async (b) => (await pide('/api/discord/tiktok', 'nee', 'POST', { tt_on: true, tt_channel: 'c1', ...b })).status;
+  assert.equal(await g(), 400); Object.assign(f(), { tt_open_id: 'o1', tt_name: 'Oso', tt_access: 'LLAVE', tt_refresh: 'LLAVE' });
+  assert.deepEqual([await g({ tt_channel: 'ajeno' }), await g({ tt_role: 'ajeno' }), await g({ tt_channel: '' }), await g({ tt_role: 'r1', tt_open_id: 'x' })], [400, 400, 409, 200]); assert.deepEqual([f().tt_on, f().tt_channel, f().tt_role, f().tt_open_id], [true, 'c1', 'r1', 'o1']); assert.ok(f().tt_from);
+  f().tt_from = 'antes'; f().tt_error = 'tiktok'; await g(); assert.deepEqual([f().tt_from, f().tt_error], ['antes', 'tiktok']);
+  const t = JSON.stringify(await ve()); assert.ok(!t.includes('tt_open_id') && !t.includes('tt_from') && !/select=[^&]*tt_(access|refresh)/.test(t)); assert.equal(JSON.parse(t).config.tiktok, true);
+  assert.equal((await pide('/api/discord/tiktok', 'nee', 'DELETE')).status, 200); assert.equal(pedidos.at(-1)[0], '/tiktok-soltar');
+  pedidos.length = 0; await pide('/api/discord', 'nee', 'DELETE'); assert.equal(pedidos[0][0], '/tiktok-soltar');
+  for (const [p, m] of [['/auth/tiktok'], ['/tiktok/callback'], ['/api/discord/tiktok', 'POST'], ['/api/discord/tiktok', 'DELETE']]) assert.equal((await pide(p, null, m)).status, 302);
 });

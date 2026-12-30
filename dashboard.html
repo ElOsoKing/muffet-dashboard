@@ -847,6 +847,9 @@ async function loadData() {
     else if (dcVuelta === 'twitch') showToast('Permiso de Twitch listo ✓ Ahora elige los roles');
     else if (dcVuelta === 'otracuenta') showToast('Diste el permiso con otra cuenta de Twitch. Usa la de tu canal', 'error');
     else if (dcVuelta === 'errortwitch') showToast('Twitch no dio el permiso. Intenta otra vez', 'error');
+    else if (dcVuelta === 'tiktok') showToast('TikTok conectado ✓');
+    else if (dcVuelta === 'tiktokpermisos') showToast('Para avisar, SilklyBot necesita ver tus videos públicos. Conéctalo otra vez y deja marcados los dos permisos.', 'error');
+    else if (dcVuelta === 'errortiktok') showToast('No se pudo conectar TikTok. Intenta otra vez.', 'error');
     else if (dcVuelta === 'error') showToast('No se pudo conectar Discord. Intenta otra vez', 'error');
   }
   showSection(savedSection);
@@ -2108,26 +2111,60 @@ function renderDiscord() {
     <div class="form-group"><label class="form-label" for="dcMsg">Mensaje</label><textarea class="form-input" id="dcMsg" maxlength="500" rows="2" placeholder="${DC_MSG}" onchange="dcGuardar()">${esc(c.live_message || '')}</textarea>
       <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> <code>{juego}</code> <code>{link}</code></div></div>
     <button class="btn btn-secondary" style="min-height:44px;" onclick="dcProbar(this)" ${canal ? '' : 'disabled'}>Mandar aviso de prueba</button>
-    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`) + dcVideos(panel, aviso) + dcEventos(panel, aviso) + dcRoles(panel, aviso);
+    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">La prueba sale en ese canal, pero no le suena a nadie.</div>`) + dcVideos(panel, aviso) + (s.tiktok || c.tiktok ? dcTikTok(panel, aviso) : '') + dcEventos(panel, aviso) + dcRoles(panel, aviso);
 }
 // Videos nuevos de YouTube
 const DC_YT_MSG = '¡{canal} subió un video nuevo! 🎬';
+// Lo que comparten YouTube y TikTok: avisos de permisos, canal, rol y mensaje. p = yt o tt
+function dcRed(aviso, p, id, guardar, ejemplo) {
+  const { config: c, servidor: s } = dcData, suCanal = c[p + '_channel'], suRol = c[p + '_role'], mal = c[p + '_error'], canal = s.canales.find(x => x.id === suCanal), rol = s.roles.find(x => x.id === suRol);
+  const canales = '<option value="">—</option>' + [...new Set(s.canales.map(x => x.grupo))].map(n => { const o = s.canales.filter(x => x.grupo === n).map(x => `<option value="${x.id}" ${x.id === suCanal ? 'selected' : ''}># ${esc(x.nombre)}</option>`).join(''); return n ? `<optgroup label="${esc(n)}">${o}</optgroup>` : o; }).join('');
+  const roles = `<option value="">A nadie</option><option value="everyone" ${suRol === 'everyone' ? 'selected' : ''}>@everyone</option>` + s.roles.map(x => `<option value="${x.id}" translate="no" ${x.id === suRol ? 'selected' : ''}>@${esc(x.nombre)}</option>`).join('');
+  return {
+    avisos: (canal?.falta.length ? aviso(`Al bot le faltan permisos en ese canal: <b>${canal.falta.map(x => `<span>${esc(x)}</span>`).join(', ')}</b>`) : suCanal && !canal ? aviso(DC_ERR['sin-canal']) : DC_ERR[mal] ? aviso(DC_ERR[mal]) : '')
+      + (canal && !canal.menciona && suRol && !rol?.mencionable ? aviso('El aviso saldrá, pero en ese canal no le sonará a nadie. En los permisos del canal, dale a SilklyBot el de mencionar roles.') : ''),
+    llave: (t, sub) => `<div class="toggle-row" style="gap:12px;margin-bottom:14px;"><div style="flex:1;min-width:0;"><div class="toggle-label">${t}</div><div class="toggle-sub">${sub}</div></div>
+      <label class="toggle"><input type="checkbox" id="${id}On" ${c[p + '_on'] ? 'checked' : ''} aria-label="${t}" onchange="${guardar}()"><span class="toggle-slider"></span></label></div>`,
+    campos: `<div class="form-group"><label class="form-label" for="${id}Canal">Canal de Discord</label><select class="form-input" id="${id}Canal" translate="no" onchange="${guardar}()">${canales}</select></div>
+    <div class="form-group"><label class="form-label" for="${id}Rol">A quién le suena</label><select class="form-input" id="${id}Rol" onchange="${guardar}()">${roles}</select></div>
+    <div class="form-group"><label class="form-label" for="${id}Msg">Mensaje</label><textarea class="form-input" id="${id}Msg" maxlength="500" rows="2" placeholder="${ejemplo}" onchange="${guardar}()">${esc(c[p + '_message'] || '')}</textarea>
+      <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> <code>{link}</code></div></div>`,
+  };
+}
 function dcVideos(panel, aviso) {
-  const { config: c, servidor: s } = dcData, canal = s.canales.find(x => x.id === c.yt_channel), rol = s.roles.find(x => x.id === c.yt_role);
-  const canales = '<option value="">—</option>' + [...new Set(s.canales.map(x => x.grupo))].map(n => { const o = s.canales.filter(x => x.grupo === n).map(x => `<option value="${x.id}" ${x.id === c.yt_channel ? 'selected' : ''}># ${esc(x.nombre)}</option>`).join(''); return n ? `<optgroup label="${esc(n)}">${o}</optgroup>` : o; }).join('');
-  const roles = `<option value="">A nadie</option><option value="everyone" ${c.yt_role === 'everyone' ? 'selected' : ''}>@everyone</option>` + s.roles.map(x => `<option value="${x.id}" translate="no" ${x.id === c.yt_role ? 'selected' : ''}>@${esc(x.nombre)}</option>`).join('');
-  return panel(`${canal?.falta.length ? aviso(`Al bot le faltan permisos en ese canal: <b>${canal.falta.map(p => `<span>${esc(p)}</span>`).join(', ')}</b>`) : c.yt_channel && !canal ? aviso(DC_ERR['sin-canal']) : DC_ERR[c.yt_error] ? aviso(DC_ERR[c.yt_error]) : ''}
-    ${canal && !canal.menciona && c.yt_role && !rol?.mencionable ? aviso('El aviso saldrá, pero en ese canal no le sonará a nadie. En los permisos del canal, dale a SilklyBot el de mencionar roles.') : ''}
-    <div class="toggle-row" style="gap:12px;margin-bottom:14px;"><div style="flex:1;min-width:0;"><div class="toggle-label">Avisar cuando subo un video a YouTube</div><div class="toggle-sub">También los Shorts. Los videos que ya tenías no salen.</div></div>
-      <label class="toggle"><input type="checkbox" id="dcYtOn" ${c.yt_on ? 'checked' : ''} aria-label="Avisar cuando subo un video a YouTube" onchange="dcGuardarVideos()"><span class="toggle-slider"></span></label></div>
+  const c = dcData.config, r = dcRed(aviso, 'yt', 'dcYt', 'dcGuardarVideos', DC_YT_MSG);
+  return panel(`${r.avisos}${r.llave('Avisar cuando subo un video a YouTube', 'También los Shorts. Los videos que ya tenías no salen.')}
     <div class="form-group"><label class="form-label" for="dcYtUrl">Tu canal de YouTube</label><input class="form-input" id="dcYtUrl" maxlength="200" inputmode="url" autocomplete="off" spellcheck="false" translate="no" placeholder="youtube.com/@tucanal" value="${esc(c.yt_url || '')}" onchange="dcGuardarVideos()">
       ${c.yt_name ? `<div style="font-size:12px;color:var(--text-dim);margin-top:6px;"><span>Canal encontrado:</span> <b translate="no">${esc(c.yt_name)}</b></div>` : ''}</div>
-    <div class="form-group"><label class="form-label" for="dcYtCanal">Canal de Discord</label><select class="form-input" id="dcYtCanal" translate="no" onchange="dcGuardarVideos()">${canales}</select></div>
-    <div class="form-group"><label class="form-label" for="dcYtRol">A quién le suena</label><select class="form-input" id="dcYtRol" onchange="dcGuardarVideos()">${roles}</select></div>
-    <div class="form-group"><label class="form-label" for="dcYtMsg">Mensaje</label><textarea class="form-input" id="dcYtMsg" maxlength="500" rows="2" placeholder="${DC_YT_MSG}" onchange="dcGuardarVideos()">${esc(c.yt_message || '')}</textarea>
-      <div style="font-size:11px;color:var(--text-dim);margin-top:6px;line-height:1.7;"><span>Puedes usar</span> <code>{canal}</code> <code>{titulo}</code> <code>{link}</code></div></div>
+    ${r.campos}
     <button class="btn btn-secondary" style="min-height:44px;" onclick="dcProbar(this,'video')" ${c.yt_channel && c.yt_id ? '' : 'disabled'}>Probar con mi último video</button>
     <div style="font-size:12px;color:var(--text-dim);margin-top:12px;line-height:1.6;"><span>¿Subiste algo a TikTok, Instagram u otro sitio? Escribe este comando en tu Discord, pega el link y el bot lo publica:</span> <code translate="no" style="white-space:nowrap;">/video</code></div>`);
+}
+// TikTok: aquí no se pega un link, la persona entra con su cuenta y da permiso
+const DC_TT_MSG = '¡{canal} subió un TikTok nuevo! 🎬';
+function dcTikTok(panel, aviso) {
+  const c = dcData.config, conectar = (t) => `<a class="btn btn-primary" style="text-decoration:none;min-height:44px;display:inline-flex;align-items:center;" href="/auth/tiktok">${t}</a>`;
+  if (!c.tiktok) return panel(`<div class="toggle-label">Avisar cuando subo un video a TikTok</div><div class="toggle-sub" style="margin-bottom:14px;line-height:1.6;">Entras con tu TikTok y das permiso para ver tu nombre y tus videos públicos. SilklyBot no puede publicar ni borrar nada en tu cuenta.</div>${conectar('Conectar mi TikTok')}`);
+  const r = dcRed(aviso, 'tt', 'dcTt', 'dcGuardarTikTok', DC_TT_MSG);
+  return panel(`${c.tt_error === 'tiktok' ? aviso('El permiso de TikTok venció. Conéctalo otra vez.') + `<div style="margin-bottom:14px;">${conectar('Conectar otra vez')}</div>` : ''}${r.avisos}${r.llave('Avisar cuando subo un video a TikTok', 'Solo los públicos. Los videos que ya tenías no salen.')}
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;font-size:13px;color:var(--text-dim);"><div style="flex:1;min-width:140px;"><span>Cuenta conectada:</span> <b translate="no" style="color:var(--text);">${esc(c.tt_name || 'TikTok')}</b></div><button class="btn btn-secondary btn-sm" style="min-height:36px;" onclick="dcSoltarTikTok()">Desconectar TikTok</button></div>
+    ${r.campos}
+    <button class="btn btn-secondary" style="min-height:44px;" onclick="dcProbar(this,'tiktok')" ${c.tt_channel ? '' : 'disabled'}>Probar con mi último TikTok</button>`);
+}
+function dcGuardarTikTok() {
+  const v = (i) => document.getElementById(i), datos = { tt_on: v('dcTtOn').checked, tt_channel: v('dcTtCanal').value, tt_role: v('dcTtRol').value, tt_message: v('dcTtMsg').value };
+  if (datos.tt_on && !datos.tt_channel) {
+    if (dcData.config.tt_on) datos.tt_on = false; // quitó el canal: se apaga
+    else { v('dcTtOn').checked = false; showToast('Elige un canal para los avisos.', 'error'); v('dcTtCanal').focus(); return dcCola; }
+  }
+  return dcCola = dcCola.then(async () => {
+    try { await dcPide('POST', '/api/discord/tiktok', datos); Object.assign(dcData.config, datos); if (dcData.config.tt_error !== 'tiktok') dcData.config.tt_error = null; showToast('Guardado ✓'); dcPintar(); }
+    catch (e) { showToast(e.message, 'error'); loadDiscord(); }
+  });
+}
+async function dcSoltarTikTok() {
+  if (!confirm('¿Desconectar tu TikTok? Dejan de salir los avisos y se borra el permiso.')) return;
+  try { await dcPide('DELETE', '/api/discord/tiktok'); showToast('Desconectado ✓'); loadDiscord(); } catch (e) { showToast(e.message, 'error'); }
 }
 function dcGuardarVideos() {
   const v = (i) => document.getElementById(i), datos = { yt_on: v('dcYtOn').checked, yt_url: v('dcYtUrl').value.trim(), yt_channel: v('dcYtCanal').value, yt_role: v('dcYtRol').value, yt_message: v('dcYtMsg').value };
