@@ -5,7 +5,19 @@ const path = require('path');
 const fs = require('fs');
 
 // ── Avisos de fallas a Discord (ver avisos.js) ──
-const avisos = require('./avisos')({ webhook: process.env.DISCORD_ALERT_WEBHOOK, app: 'Página / dashboard' });
+const ALERTAS = process.env.DISCORD_ALERT_WEBHOOK;
+const avisos = require('./avisos')({ app: 'Página / dashboard', send: ALERTAS ? async (embed) => (await discordPost(ALERTAS, { username: 'SilklyBot · Avisos', embeds: [embed], allowed_mentions: { parse: [] } })).ok : null });
+// Manda un mensaje a un webhook de Discord. Si Discord frena a la página (429: Render comparte su dirección con otras páginas), lo manda el bot desde la suya
+async function discordPost(url, body) {
+  const pide = (u, b) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000), body: JSON.stringify(b) });
+  const r = await pide(url, body).catch(() => null);
+  if (r && r.status !== 429 && r.status < 500) { if (!r.ok) console.error('[discord] el webhook respondió', r.status); return { ok: r.ok, status: r.status }; }
+  try {
+    const x = await (await pide(`${BOT_BASE}/discord`, { secret: BOT_SECRET, url, body })).json();
+    if (!x.ok) console.error('[discord] tampoco pudo el bot:', x.status || 'sin respuesta');
+    return { ok: x.ok === true, status: x.status || r?.status || 0 };
+  } catch (e) { console.error('[discord] el bot no contestó:', e.name); return { ok: false, status: r?.status || 0 }; }
+}
 // ── Red de seguridad: un error suelto en una petición no debe tumbar la página para todos ──
 process.on('unhandledRejection', (e) => { avisos.fallo('error:' + String(e?.message).slice(0, 60), 'Error inesperado en la página', e?.message); console.error('🚨 [unhandledRejection]', e?.message || e, String(e?.stack || '').slice(0, 500)); });
 process.on('uncaughtException', (e) => {
@@ -646,8 +658,8 @@ app.post('/api/opinion', requireAuth, async (req, res) => {
     _ttlCache.delete('opiniones');
     const n = flags.review;
     if (n && n.status === 'pending' && n.at !== antes?.at && process.env.DISCORD_WEBHOOK_URL) {
-      fetch(process.env.DISCORD_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000), body: JSON.stringify({ allowed_mentions: { parse: [] },
-        embeds: [{ title: '⭐ Nueva opinión de SilklyBot', description: `**${row.twitch_username}** dejó su opinión. Revísala en Admin → Opiniones.`, color: 0xf0c060 }] }) }).catch(() => {});
+      discordPost(process.env.DISCORD_WEBHOOK_URL, { allowed_mentions: { parse: [] },
+        embeds: [{ title: '⭐ Nueva opinión de SilklyBot', description: `**${row.twitch_username}** dejó su opinión. Revísala en Admin → Opiniones.`, color: 0xf0c060 }] });
     }
     res.json({ success: true, review: n || null });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -991,10 +1003,7 @@ app.get('/auth/twitch/callback', async (req, res) => {
 
       // Notificar nuevo registro en Discord
       if (!isAdmin && process.env.DISCORD_WEBHOOK_URL) {
-        fetch(process.env.DISCORD_WEBHOOK_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        discordPost(process.env.DISCORD_WEBHOOK_URL, {
             embeds: [{
               title: '🕷️ Nuevo streamer registrado',
               description: `**${twitchUser.display_name}** acaba de unirse a SilklyBot`,
@@ -1007,8 +1016,7 @@ app.get('/auth/twitch/callback', async (req, res) => {
               timestamp: new Date().toISOString(),
               footer: { text: 'SilklyBot Dashboard' }
             }]
-          })
-        }).catch(e => console.error('[Discord webhook]', e.message));
+        });
       }
     } else {
       const upd = { access_token: tokenData.access_token, refresh_token: tokenData.refresh_token };
@@ -1254,17 +1262,9 @@ app.post('/api/admin/changelog', requireAdmin, async (req, res) => {
         footer: { text: `SilklyBot • ${date}` }
       }]
     };
-    const r = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (r.ok || r.status === 204) { adminLog(req, 'publicar novedades', null, version); res.json({ success: true }); }
-    else {
-      const body = await r.text().catch(() => '');
-      console.error('Discord changelog webhook:', r.status, body.slice(0, 300));
-      res.status(400).json({ error: 'Discord respondió ' + r.status + (body ? ': ' + body.slice(0, 120) : '') });
-    }
+    const r = await discordPost(webhookUrl, payload);
+    if (r.ok) { adminLog(req, 'publicar novedades', null, version); res.json({ success: true }); }
+    else res.status(400).json({ error: r.status === 429 ? 'Discord está frenando los mensajes. Intenta en unos minutos' : 'Discord no aceptó el mensaje (' + r.status + ')' });
   } catch(err) { console.error('Discord changelog:', err.message); res.status(500).json({ error: err.message }); }
 });
 
@@ -1455,10 +1455,10 @@ app.post('/api/admin/avisos/probar', requireAdmin, async (req, res) => {
 app.post('/api/internal/aviso', async (req, res) => {
   const d = req.body || {};
   if (!sameText(d.secret, BOT_SECRET)) return res.status(403).end();
-  if (!process.env.DISCORD_ALERT_WEBHOOK || !d.embed?.title) return res.json({ ok: false });
-  const e = d.embed, r = await fetch(process.env.DISCORD_ALERT_WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
-    body: JSON.stringify({ username: 'SilklyBot · Avisos', allowed_mentions: { parse: [] }, embeds: [{ title: String(e.title).slice(0, 250), description: String(e.description || '').slice(0, 600) || undefined, color: Number(e.color) || undefined, footer: { text: 'Bot de Twitch' }, timestamp: new Date().toISOString() }] }) }).catch(() => null);
-  res.json({ ok: !!r?.ok });
+  if (!ALERTAS || !d.embed?.title) return res.json({ ok: false });
+  const e = d.embed, r = await discordPost(ALERTAS,
+    { username: 'SilklyBot · Avisos', allowed_mentions: { parse: [] }, embeds: [{ title: String(e.title).slice(0, 250), description: String(e.description || '').slice(0, 600) || undefined, color: Number(e.color) || undefined, footer: { text: 'Bot de Twitch' }, timestamp: new Date().toISOString() }] });
+  res.json({ ok: r.ok });
 });
 app.get('/api/admin/log', requireAdmin, async (req, res) => {
   try {
@@ -2895,9 +2895,9 @@ async function dockEnsureStreamer(u) {
     role: 'dock', approved: false,
   });
   if (process.env.DISCORD_WEBHOOK_URL) {
-    fetch(process.env.DISCORD_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ embeds: [{
+    discordPost(process.env.DISCORD_WEBHOOK_URL, { embeds: [{
       title: '🧩 Nuevo usuario del panel de OBS', description: `**${u.display_name}** entró al panel de chat (todavía sin el bot en su chat)`, color: 0x8b5cf6,
-      fields: [{ name: 'Canal', value: `[twitch.tv/${u.login}](https://twitch.tv/${u.login})`, inline: true }], timestamp: new Date().toISOString() }] }) }).catch(() => {});
+      fields: [{ name: 'Canal', value: `[twitch.tv/${u.login}](https://twitch.tv/${u.login})`, inline: true }], timestamp: new Date().toISOString() }] });
   }
   return st;
 }

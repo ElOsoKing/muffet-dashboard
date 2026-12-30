@@ -13,10 +13,10 @@ async function until(fn, ms = 8000) { const t = Date.now(); while (Date.now() - 
 const listen = (s) => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address().port)));
 const cookieDe = (sid) => 'connect.sid=' + encodeURIComponent(`s:${sid}.` + crypto.createHmac('sha256', KEY).update(sid).digest('base64').replace(/=+$/, ''));
 const get = (p, cookie) => fetch(URL_ + p, { redirect: 'manual', headers: cookie ? { cookie } : {} });
-const archivos = {}, borrados = [];
+const archivos = {}, borrados = [], webhook = [];
 let ports;
 async function start() {
-  app = fork(path.join(__dirname, '..', 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, LEMONSQUEEZY_WEBHOOK_SECRET: 'ls', LEMONSQUEEZY_VARIANT_ANNUAL: '12', EVENTSUB_SECRET: EV, BOT_SECRET: 'b', BOT_URL: `http://127.0.0.1:${ports.bot}`, SUPABASE_URL: `http://127.0.0.1:${ports.sb}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'x', TWITCH_SECRET: 'x' } });
+  app = fork(path.join(__dirname, '..', 'server.js'), [], { silent: true, env: { PATH: process.env.PATH, PORT, SESSION_SECRET: KEY, LEMONSQUEEZY_WEBHOOK_SECRET: 'ls', DISCORD_CHANGELOG_WEBHOOK: `http://127.0.0.1:${ports.sb}/webhook`, LEMONSQUEEZY_VARIANT_ANNUAL: '12', EVENTSUB_SECRET: EV, BOT_SECRET: 'b', BOT_URL: `http://127.0.0.1:${ports.bot}`, SUPABASE_URL: `http://127.0.0.1:${ports.sb}`, SUPABASE_KEY: 'k', TWITCH_CLIENT_ID: 'x', TWITCH_SECRET: 'x' } });
   app.out = ''; app.stdout.on('data', d => app.out += d); app.stderr.on('data', d => app.out += d);
   assert.ok(await until(() => get('/').then(r => r.ok).catch(() => false)), app.out);
 }
@@ -37,6 +37,7 @@ before(async () => {
     if (u.pathname.startsWith('/storage/') && q.method === 'DELETE') { borrados.push(...JSON.parse(b).prefixes); return send(200, []); }
     if (t === 'streamers' && q.method === 'GET') lecturas++;
     if (t === 'web_sessions' && sinTabla) return send(404, { code: 'PGRST205' });
+    if (t === 'webhook') { webhook.push(b); return webhook.frena ? (r.writeHead(429, { 'Content-Type': 'text/html' }), r.end('<html>')) : (r.writeHead(204), r.end()); }
     const T = db[t] || (db[t] = []);
     const rows = T.filter(x => [...u.searchParams].every(([k, v]) => v.startsWith('eq.') ? String(x[k]) === v.slice(3) : v.startsWith('lt.') ? x[k] < v.slice(3) : true));
     if (q.method === 'POST') { const d = JSON.parse(b), old = d.sid && T.find(x => x.sid === d.sid); old ? Object.assign(old, d) : T.push(d); return send(201, [d]); }
@@ -44,7 +45,7 @@ before(async () => {
     if (q.method === 'DELETE') { rows.forEach(x => T.splice(T.indexOf(x), 1)); return send(200, []); }
     send(200, rows);
   }); });
-  bot = http.createServer((q, r) => { let b = ''; q.on('data', c => b += c); q.on('end', () => { if (botDown) { r.writeHead(503); return r.end(); } recibidos.push(JSON.parse(b)); r.end('ok'); }); });
+  bot = http.createServer((q, r) => { let b = ''; q.on('data', c => b += c); q.on('end', () => { if (botDown) { r.writeHead(503); return r.end(); } recibidos.push(JSON.parse(b)); r.end(q.url === '/discord' ? '{"ok":true,"status":204}' : 'ok'); }); });
   ports = { sb: await listen(sb), bot: await listen(bot) };
   await start();
 });
@@ -140,6 +141,17 @@ test('el overlay de YouTube no se maneja sin la clave del link', async () => {
   assert.equal((await p({ channel: 'nee' })).status, 403); assert.equal((await p({ channel: 'nee', key: 'x'.repeat(24) })).status, 403);
   const url = new URL((await (await get('/api/youtube/overlay-url', COOKIE)).json()).url);
   assert.notEqual((await p({ channel: 'nee', key: url.searchParams.get('key') })).status, 403);
+});
+
+test('novedades: si Discord frena a la página, las manda el bot, una sola vez', async () => {
+  const sid = 's-nov'; db.streamers.push({ id: 70, twitch_id: '70', twitch_username: 'jefx', approved: true, role: 'admin', feature_flags: {} });
+  db.web_sessions.push({ sid: crypto.createHash('sha256').update(sid).digest('hex'), expires_at: new Date(Date.now() + 3600e3).toISOString(), data: { cookie: { originalMaxAge: 86400000, expires: new Date(Date.now() + 3600e3).toISOString(), httpOnly: true, path: '/' }, user: { id: '70', username: 'jefx', role: 'admin', approved: true } } });
+  const pub = () => fetch(URL_ + '/api/admin/changelog', { method: 'POST', headers: { cookie: cookieDe(sid), 'Content-Type': 'application/json' }, body: JSON.stringify({ version: 'v9', date: 'hoy', items: ['algo'] }) });
+  const alBot = () => recibidos.filter(x => x.url?.endsWith('/webhook')).length;
+  assert.equal((await pub()).status, 200); assert.equal(webhook.length, 1); assert.equal(alBot(), 0);
+  webhook.frena = true; assert.equal((await pub()).status, 200); assert.equal(alBot(), 1); assert.ok(recibidos.find(x => x.url?.endsWith('/webhook')).body.embeds[0].title.includes('v9'));
+  botDown = true; const r = await pub(); assert.equal(r.status, 400); assert.ok(!(await r.text()).includes('webhook')); botDown = false; webhook.frena = false;
+  db.streamers = db.streamers.filter(x => x.id !== 70); db.web_sessions = db.web_sessions.filter(x => x.data?.user?.id !== '70');
 });
 
 test('guardar algo en el dashboard avisa al bot', async () => {
